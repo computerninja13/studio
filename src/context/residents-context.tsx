@@ -2,7 +2,8 @@
 "use client";
 
 import React, { createContext, useContext, useReducer, ReactNode, useMemo } from "react";
-import { residents as initialResidents, pendingApprovals as initialPendingApprovals } from "@/lib/data";
+import { residents as initialResidents, pendingApprovals as initialPendingApprovals, alerts as initialAlerts } from "@/lib/data";
+import { format } from "date-fns";
 
 type Resident = {
   id: string;
@@ -21,26 +22,46 @@ type PendingApproval = {
     requestDate: string;
 };
 
+type Alert = {
+    id: string;
+    category: string;
+    title: string;
+    timestamp: string;
+    author: string;
+    description: string;
+    image?: string;
+    imageHint?: string;
+};
+
+type PendingAlert = {
+    id: string;
+    title: string;
+    category: string;
+    description: string;
+    author: string;
+};
+
 type ResidentsState = {
   residents: Resident[];
   pendingApprovals: PendingApproval[];
+  alerts: Alert[];
+  pendingAlerts: PendingAlert[];
 };
 
 type Action = 
-  | {
-      type: "APPROVE_USER";
-      payload: { id: string };
-    }
-  | {
-      type: "DENY_USER";
-      payload: { id: string };
-    };
+  | { type: "APPROVE_USER"; payload: { id: string }; }
+  | { type: "DENY_USER"; payload: { id: string }; }
+  | { type: "ADD_PENDING_ALERT"; payload: PendingAlert; }
+  | { type: "APPROVE_ALERT"; payload: { id: string }; }
+  | { type: "DENY_ALERT"; payload: { id: string }; };
 
 type Dispatch = (action: Action) => void;
 
 const initialState: ResidentsState = {
   residents: initialResidents,
   pendingApprovals: initialPendingApprovals,
+  alerts: initialAlerts,
+  pendingAlerts: [],
 };
 
 const ResidentsStateContext = createContext<ResidentsState | undefined>(undefined);
@@ -72,6 +93,32 @@ function residentsReducer(state: ResidentsState, action: Action): ResidentsState
         ...state,
         pendingApprovals: state.pendingApprovals.filter(p => p.id !== action.payload.id),
       };
+    case "ADD_PENDING_ALERT":
+        return {
+            ...state,
+            pendingAlerts: [...state.pendingAlerts, action.payload],
+        };
+    case "APPROVE_ALERT": {
+        const alertToApprove = state.pendingAlerts.find(a => a.id === action.payload.id);
+        if (!alertToApprove) return state;
+
+        const newAlert: Alert = {
+            id: `alert-${new Date().getTime()}`,
+            timestamp: format(new Date(), "PP"),
+            ...alertToApprove,
+        };
+        
+        return {
+            ...state,
+            alerts: [newAlert, ...state.alerts],
+            pendingAlerts: state.pendingAlerts.filter(a => a.id !== action.payload.id),
+        };
+    }
+    case "DENY_ALERT":
+        return {
+            ...state,
+            pendingAlerts: state.pendingAlerts.filter(a => a.id !== action.payload.id),
+        };
     default:
       return state;
   }
