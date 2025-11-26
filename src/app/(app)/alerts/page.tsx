@@ -73,9 +73,10 @@ export default function AlertsPage() {
 
   const getBadgeVariant = (category: string) => {
     switch (category) {
-      case "Lost Pet":
+      case "Lost/Found Pet":
+      case "Suspicious Activity":
         return "destructive";
-      case "Found Item":
+      case "Lost/Found Item":
         return "secondary";
       case "Announcement":
         return "default";
@@ -130,8 +131,9 @@ export default function AlertsPage() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="Announcement">Announcement</SelectItem>
-                    <SelectItem value="Lost Pet">Lost Pet</SelectItem>
-                    <SelectItem value="Found Item">Found Item</SelectItem>
+                    <SelectItem value="Lost/Found Pet">Lost/Found Pet</SelectItem>
+                    <SelectItem value="Lost/Found Item">Lost/Found Item</SelectItem>
+                    <SelectItem value="Suspicious Activity">Suspicious Activity</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
