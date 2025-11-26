@@ -22,12 +22,13 @@ import {
 } from "@/components/ui/select";
 import { Bell, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useUser, useUserDispatch } from "@/context/user-context";
 
 export default function SettingsPage() {
   const { toast } = useToast();
-  const [emailNotifications, setEmailNotifications] = useState(true);
-  const [pushNotifications, setPushNotifications] = useState(false);
-  const [notificationFrequency, setNotificationFrequency] = useState("immediately");
+  const user = useUser();
+  const dispatch = useUserDispatch();
+
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -51,6 +52,16 @@ export default function SettingsPage() {
       variant: "destructive",
     });
   };
+
+  const handleNotificationChange = (key: string, value: boolean | string) => {
+    if (dispatch) {
+      dispatch({
+        type: 'update_notification_settings',
+        payload: { [key]: value }
+      })
+    }
+  }
+
 
   return (
     <>
@@ -79,8 +90,8 @@ export default function SettingsPage() {
                 </div>
               </div>
               <Switch
-                checked={emailNotifications}
-                onCheckedChange={setEmailNotifications}
+                checked={user.notifications.emailNotifications}
+                onCheckedChange={(checked) => handleNotificationChange('emailNotifications', checked)}
               />
             </div>
             <div className="flex items-center justify-between p-4 rounded-lg border">
@@ -94,16 +105,16 @@ export default function SettingsPage() {
                 </div>
               </div>
               <Switch
-                checked={pushNotifications}
-                onCheckedChange={setPushNotifications}
+                checked={user.notifications.pushNotifications}
+                onCheckedChange={(checked) => handleNotificationChange('pushNotifications', checked)}
               />
             </div>
             <Separator />
             <div className="space-y-2">
               <Label>Notification Frequency</Label>
               <Select
-                value={notificationFrequency}
-                onValueChange={setNotificationFrequency}
+                value={user.notifications.notificationFrequency}
+                onValueChange={(value) => handleNotificationChange('notificationFrequency', value)}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Select frequency" />
