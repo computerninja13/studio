@@ -1,0 +1,150 @@
+export const addresses = [
+  "123 Maple St",
+  "456 Oak Ave",
+  "789 Pine Ln",
+  "101 Elm Ct",
+  "212 Birch Rd",
+  "333 Cedar Dr",
+  "444 Walnut Pl",
+  "555 Spruce Way",
+];
+
+export const pendingApprovals = [
+  {
+    id: "user-1",
+    name: "Alice Johnson",
+    email: "alice@example.com",
+    address: "123 Maple St",
+    requestDate: "2024-07-28",
+  },
+  {
+    id: "user-2",
+    name: "Bob Williams",
+    email: "bob@example.com",
+    address: "456 Oak Ave",
+    requestDate: "2024-07-27",
+  },
+];
+
+export const residents = [
+  {
+    id: "res-1",
+    name: "The Smith Family",
+    address: "789 Pine Ln",
+    members: ["John Smith", "Jane Smith"],
+    contact: "jsmith@example.com",
+    avatar: "https://picsum.photos/seed/res1/100/100",
+  },
+  {
+    id: "res-2",
+    name: "Maria Garcia",
+    address: "101 Elm Ct",
+    members: ["Maria Garcia"],
+    contact: "mgarcia@example.com",
+    avatar: "https://picsum.photos/seed/res2/100/100",
+  },
+  {
+    id: "res-3",
+    name: "The Chen Family",
+    address: "212 Birch Rd",
+    members: ["David Chen", "Emily Chen", "Leo Chen"],
+    contact: "dchen@example.com",
+    avatar: "https://picsum.photos/seed/res3/100/100",
+  },
+    {
+    id: "res-4",
+    name: "Sam Jones",
+    address: "333 Cedar Dr",
+    members: ["Sam Jones"],
+    contact: "sjones@example.com",
+    avatar: "https://picsum.photos/seed/res4/100/100",
+  },
+];
+
+export const newsletters = [
+  {
+    id: "news-1",
+    title: "Summer 2024 Edition",
+    date: "July 15, 2024",
+    excerpt: "Recap of the annual block party, park cleanup results, and a welcome to our new neighbors...",
+    content: "Full content of the Summer 2024 newsletter. This would contain detailed articles, photos, and announcements."
+  },
+  {
+    id: "news-2",
+    title: "Spring 2024 Edition",
+    date: "April 20, 2024",
+    excerpt: "Information about the upcoming garage sale, reminders about landscaping rules, and an interview with a long-time resident...",
+    content: "Full content of the Spring 2024 newsletter."
+  },
+  {
+    id: "news-3",
+    title: "Winter 2023 Edition",
+    date: "January 10, 2024",
+    excerpt: "Holiday decorating contest winners, snow removal policies, and a feature on local winter activities...",
+    content: "Full content of the Winter 2023 newsletter."
+  },
+];
+
+export const events = [
+  {
+    id: "event-1",
+    title: "Annual Block Party",
+    date: "August 17, 2024",
+    time: "2:00 PM - 7:00 PM",
+    location: "Community Green",
+    description: "Join us for food, music, and games! It's a great opportunity to meet your neighbors.",
+    image: "https://picsum.photos/seed/101/600/400",
+    imageHint: "community party"
+  },
+  {
+    id: "event-2",
+    title: "Neighborhood Park Cleanup",
+    date: "September 7, 2024",
+    time: "9:00 AM - 12:00 PM",
+    location: "Maplewood Park",
+    description: "Let's work together to keep our park beautiful. Gloves and bags will be provided.",
+    image: "https://picsum.photos/seed/102/600/400",
+    imageHint: "park cleanup"
+  },
+  {
+    id: "event-3",
+    title: "Outdoor Movie Night",
+    date: "September 21, 2024",
+    time: "8:00 PM",
+    location: "Community Green",
+    description: "Bring a blanket and enjoy a family-friendly movie under the stars. Popcorn will be served!",
+    image: "https://picsum.photos/seed/103/600/400",
+    imageHint: "outdoor movie"
+  },
+];
+
+export const alerts = [
+  {
+    id: "alert-1",
+    category: "Lost Pet",
+    title: "Lost Dog: Golden Retriever 'Buddy'",
+    timestamp: "2 hours ago",
+    author: "Jane Smith",
+    description: "Our dog, Buddy, went missing this afternoon near Pine Lane. He's very friendly and has a blue collar. Please contact us if you see him.",
+    image: "https://picsum.photos/seed/dog1/400/300",
+    imageHint: "golden retriever"
+  },
+  {
+    id: "alert-2",
+    category: "Found Item",
+    title: "Found: Set of Keys",
+    timestamp: "1 day ago",
+    author: "Admin",
+    description: "A set of car and house keys were found on the sidewalk on Oak Ave. Please contact the association to claim.",
+    image: "https://picsum.photos/seed/keys1/400/300",
+    imageHint: "keys"
+  },
+  {
+    id: "alert-3",
+    category: "Announcement",
+    title: "Road Closure on Elm Ct",
+    timestamp: "3 days ago",
+    author: "Admin",
+    description: "Please be aware that Elm Court will be closed for repaving on Friday from 8 AM to 5 PM. Please move your vehicles.",
+  },
+];

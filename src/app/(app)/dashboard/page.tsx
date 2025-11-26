@@ -1,0 +1,146 @@
+import Link from 'next/link';
+import {
+  Activity,
+  ArrowUpRight,
+  BookUser,
+  CalendarDays,
+  Newspaper,
+} from "lucide-react";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { alerts, residents } from '@/lib/data';
+
+export default function Dashboard() {
+  const recentAlerts = alerts.slice(0, 3);
+  
+  return (
+    <>
+      <div className="flex items-center">
+        <h1 className="text-lg font-semibold md:text-2xl font-headline">Dashboard</h1>
+      </div>
+      <div
+        className="flex flex-1 rounded-lg border border-dashed shadow-sm"
+      >
+        <div className="flex flex-col gap-4 p-4 w-full">
+            <div className="grid gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-4">
+            <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">
+                    Residents
+                </CardTitle>
+                <BookUser className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                <div className="text-2xl font-bold">{residents.length} Households</div>
+                <p className="text-xs text-muted-foreground">
+                    Currently in the directory
+                </p>
+                </CardContent>
+            </Card>
+            <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">
+                    Upcoming Events
+                </CardTitle>
+                <CalendarDays className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                <div className="text-2xl font-bold">3 Events</div>
+                <p className="text-xs text-muted-foreground">
+                    Scheduled for this summer
+                </p>
+                </CardContent>
+            </Card>
+            <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Newsletters</CardTitle>
+                <Newspaper className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                <div className="text-2xl font-bold">3 Published</div>
+                <p className="text-xs text-muted-foreground">
+                    Catch up on the latest news
+                </p>
+                </CardContent>
+            </Card>
+            <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Active Alerts</CardTitle>
+                <Activity className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                <div className="text-2xl font-bold">{alerts.length} Alerts</div>
+                <p className="text-xs text-muted-foreground">
+                    Currently active in the neighborhood
+                </p>
+                </CardContent>
+            </Card>
+            </div>
+            <div className="grid gap-4 md:gap-8 lg:grid-cols-2 xl:grid-cols-3">
+            <Card className="xl:col-span-2">
+                <CardHeader className="flex flex-row items-center">
+                <div className="grid gap-2">
+                    <CardTitle>Recent Alerts</CardTitle>
+                    <CardDescription>
+                    The latest updates and announcements in your neighborhood.
+                    </CardDescription>
+                </div>
+                <Button asChild size="sm" className="ml-auto gap-1">
+                    <Link href="/alerts">
+                    View All
+                    <ArrowUpRight className="h-4 w-4" />
+                    </Link>
+                </Button>
+                </CardHeader>
+                <CardContent>
+                <Table>
+                    <TableHeader>
+                    <TableRow>
+                        <TableHead>Alert</TableHead>
+                        <TableHead className="hidden sm:table-cell">Type</TableHead>
+                        <TableHead className="text-right">Date</TableHead>
+                    </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                    {recentAlerts.map(alert => (
+                        <TableRow key={alert.id}>
+                            <TableCell>
+                            <div className="font-medium">{alert.title}</div>
+                            <div className="hidden text-sm text-muted-foreground md:inline">
+                                by {alert.author}
+                            </div>
+                            </TableCell>
+                            <TableCell className="hidden sm:table-cell">
+                                <Badge className="text-xs" variant={alert.category === 'Announcement' ? 'default' : alert.category === 'Lost Pet' ? 'destructive' : 'secondary'}>
+                                    {alert.category}
+                                </Badge>
+                            </TableCell>
+                            <TableCell className="text-right">{alert.timestamp}</TableCell>
+                        </TableRow>
+                    ))}
+                    </TableBody>
+                </Table>
+                </CardContent>
+            </Card>
+            </div>
+        </div>
+      </div>
+    </>
+  );
+}

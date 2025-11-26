@@ -1,0 +1,131 @@
+"use client";
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Check, ChevronsUpDown, Home } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+} from "@/components/ui/command";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
+import { addresses } from "@/lib/data";
+import { useToast } from '@/hooks/use-toast';
+
+export default function PendingApprovalPage() {
+  const router = useRouter();
+  const { toast } = useToast();
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState("");
+  const [requestSent, setRequestSent] = useState(false);
+  
+
+  const handleSubmit = () => {
+    if (!value) {
+      toast({
+        title: "No Address Selected",
+        description: "Please select your address from the list.",
+        variant: "destructive",
+      });
+      return;
+    }
+    // In a real app, you'd submit this request to your backend.
+    console.log("Requesting to join for address:", value);
+    setRequestSent(true);
+    toast({
+        title: "Request Sent!",
+        description: "Your request has been sent to the association admin for approval.",
+      });
+  };
+
+  return (
+    <div className="flex min-h-screen items-center justify-center p-4">
+      <Card className="w-full max-w-lg shadow-2xl">
+        <CardHeader className="text-center">
+          <Home className="mx-auto h-12 w-12 text-primary" />
+          <CardTitle className="mt-4 text-2xl font-bold font-headline tracking-tight">
+            {requestSent ? "Request Sent!" : "One Last Step!"}
+          </CardTitle>
+          <CardDescription>
+            {requestSent 
+              ? "Your request to join the neighborhood hub has been sent. You will be notified once an admin has approved your account." 
+              : "To complete your registration, please select your address to request access to the neighborhood hub."}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {requestSent ? (
+            <div className="text-center">
+              <p className="text-muted-foreground mb-4">You can now close this page. We'll email you at your registered address upon approval.</p>
+              <Button onClick={() => router.push('/')}>Back to Login</Button>
+            </div>
+          ) : (
+            <div className="space-y-6">
+              <div className="space-y-2">
+                <p className="font-medium">Select Your Address</p>
+                <Popover open={open} onOpenChange={setOpen}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="outline"
+                      role="combobox"
+                      aria-expanded={open}
+                      className="w-full justify-between"
+                    >
+                      {value
+                        ? addresses.find((address) => address.toLowerCase() === value)
+                        : "Select address..."}
+                      <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0">
+                    <Command>
+                      <CommandInput placeholder="Search address..." />
+                      <CommandEmpty>No address found.</CommandEmpty>
+                      <CommandGroup>
+                        {addresses.map((address) => (
+                          <CommandItem
+                            key={address}
+                            value={address}
+                            onSelect={(currentValue) => {
+                              setValue(currentValue === value ? "" : currentValue);
+                              setOpen(false);
+                            }}
+                          >
+                            <Check
+                              className={cn(
+                                "mr-2 h-4 w-4",
+                                value === address.toLowerCase() ? "opacity-100" : "opacity-0"
+                              )}
+                            />
+                            {address}
+                          </CommandItem>
+                        ))}
+                      </CommandGroup>
+                    </Command>
+                  </PopoverContent>
+                </Popover>
+              </div>
+              <Button onClick={handleSubmit} className="w-full">
+                Request to Join
+              </Button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
