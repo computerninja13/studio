@@ -86,7 +86,7 @@ export default function PendingApprovalPage() {
                       className="w-full justify-between"
                     >
                       {value
-                        ? addresses.find((address) => address.toLowerCase() === value)
+                        ? addresses.find((address) => address.toLowerCase() === value.toLowerCase())
                         : "Select address..."}
                       <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                     </Button>
@@ -108,7 +108,7 @@ export default function PendingApprovalPage() {
                             <Check
                               className={cn(
                                 "mr-2 h-4 w-4",
-                                value === address.toLowerCase() ? "opacity-100" : "opacity-0"
+                                value.toLowerCase() === address.toLowerCase() ? "opacity-100" : "opacity-0"
                               )}
                             />
                             {address}
