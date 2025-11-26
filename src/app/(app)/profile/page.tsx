@@ -14,11 +14,13 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { User, Mail } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 
 export default function ProfilePage() {
   const initialUserAvatar = PlaceHolderImages.find((img) => img.id === "user-1");
   const [avatarPreview, setAvatarPreview] = useState<string | null>(initialUserAvatar?.imageUrl || null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { toast } = useToast();
 
   const handlePhotoChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -33,6 +35,14 @@ export default function ProfilePage() {
 
   const handleButtonClick = () => {
     fileInputRef.current?.click();
+  };
+
+  const handleSaveChanges = () => {
+    // In a real app, you would handle saving the data to a backend here.
+    toast({
+      title: "Changes Saved",
+      description: "Your profile has been updated successfully.",
+    });
   };
 
 
@@ -81,7 +91,7 @@ export default function ProfilePage() {
               <Input id="email" type="email" defaultValue="john.doe@example.com" className="pl-10" />
             </div>
           </div>
-          <Button>Save Changes</Button>
+          <Button onClick={handleSaveChanges}>Save Changes</Button>
         </CardContent>
       </Card>
     </>
