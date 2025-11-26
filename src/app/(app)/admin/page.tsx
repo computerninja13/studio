@@ -51,18 +51,16 @@ export default function AdminPage() {
 
 
   return (
-    <div className="min-h-screen bg-muted/40 p-4 sm:p-10">
-       <div className="max-w-7xl mx-auto">
-        <Link href="/dashboard" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary mb-4">
-            <ArrowLeft className="w-4 h-4" />
-            Back to Hub
-        </Link>
+    <>
+        <div className="flex items-center">
+            <h1 className="text-lg font-semibold md:text-2xl font-headline">Admin Panel</h1>
+        </div>
         <Card>
           <CardHeader>
             <div className="flex items-center gap-3">
-              <Shield className="w-8 h-8 text-primary" />
+              <Shield className="w-6 h-6 text-primary" />
               <div>
-                <CardTitle className="text-2xl font-bold font-headline">Admin Panel</CardTitle>
+                <CardTitle className="text-xl font-bold font-headline">Approve New Residents</CardTitle>
                 <CardDescription>
                   Review and approve new resident requests.
                 </CardDescription>
@@ -111,7 +109,6 @@ export default function AdminPage() {
             </Table>
           </CardContent>
         </Card>
-      </div>
-    </div>
+    </>
   );
 }

@@ -49,7 +49,7 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center p-4">
+    <main className="flex min-h-screen flex-col items-center justify-center p-4 bg-muted/40">
       <div className="w-full max-w-md">
         <Card className="shadow-2xl">
           <CardHeader className="space-y-1 text-center">
@@ -110,9 +110,6 @@ export default function LoginPage() {
             </p>
           </CardFooter>
         </Card>
-         <p className="text-center text-sm text-muted-foreground mt-4">
-            <Link href="/admin" className="underline hover:text-primary">Admin View</Link>
-          </p>
       </div>
     </main>
   );
