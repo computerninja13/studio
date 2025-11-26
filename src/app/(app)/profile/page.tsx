@@ -12,17 +12,21 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { User, Mail } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useUser, useUserDispatch } from "@/context/user-context";
 
 export default function ProfilePage() {
-  const initialUserAvatar = PlaceHolderImages.find((img) => img.id === "user-1");
-  const [avatarPreview, setAvatarPreview] = useState<string | null>(initialUserAvatar?.imageUrl || null);
-  const [name, setName] = useState("John Doe");
-  const [email, setEmail] = useState("john.doe@example.com");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
+
+  const user = useUser();
+  const dispatch = useUserDispatch();
+
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(user.avatar);
+  const [name, setName] = useState(user.name);
+  const [email, setEmail] = useState(user.email);
+
 
   const handlePhotoChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -40,7 +44,17 @@ export default function ProfilePage() {
   };
 
   const handleSaveChanges = () => {
-    // In a real app, you would handle saving the data to a backend here.
+    if (dispatch) {
+      dispatch({
+        type: 'update_user',
+        payload: {
+          name,
+          email,
+          avatar: avatarPreview
+        }
+      });
+    }
+    
     toast({
       title: "Changes Saved",
       description: "Your profile has been updated successfully.",
@@ -68,7 +82,7 @@ export default function ProfilePage() {
               {avatarPreview && (
                 <AvatarImage src={avatarPreview} alt="User avatar" data-ai-hint="person portrait" />
               )}
-              <AvatarFallback>JD</AvatarFallback>
+              <AvatarFallback>{name.charAt(0)}</AvatarFallback>
             </Avatar>
             <Button variant="outline" onClick={handleButtonClick}>Change Photo</Button>
             <input 
