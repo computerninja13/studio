@@ -8,7 +8,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Input } from "@/componentsui/input";
+import { Input } from "@/components/ui/input";
 import { residents } from "@/lib/data";
 import { Mail, Search, User } from 'lucide-react';
 
