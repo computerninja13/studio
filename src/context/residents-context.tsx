@@ -29,7 +29,7 @@ type Alert = {
     timestamp: string;
     author: string;
     description: string;
-    image?: string;
+    image?: string | null;
     imageHint?: string;
 };
 
@@ -39,6 +39,8 @@ type PendingAlert = {
     category: string;
     description: string;
     author: string;
+    image?: string | null;
+    imageHint?: string;
 };
 
 type ResidentsState = {

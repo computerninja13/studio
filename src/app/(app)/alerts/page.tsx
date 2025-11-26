@@ -31,8 +31,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { PlusCircle } from "lucide-react";
-import { useState } from "react";
+import { PlusCircle, Image as ImageIcon } from "lucide-react";
+import { useState, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
 
 export default function AlertsPage() {
@@ -40,11 +40,30 @@ export default function AlertsPage() {
   const dispatch = useResidentsDispatch();
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
-  const [newAlert, setNewAlert] = useState({
+  
+  const initialNewAlertState = {
     title: "",
     category: "Announcement",
     description: "",
-  });
+    image: null as string | null,
+    imageHint: "",
+  };
+
+  const [newAlert, setNewAlert] = useState(initialNewAlertState);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+
+  const handlePhotoChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setNewAlert({...newAlert, image: reader.result as string});
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
 
   const handleCreateAlert = () => {
     if (!newAlert.title || !newAlert.description) {
@@ -59,14 +78,18 @@ export default function AlertsPage() {
       dispatch({ type: "ADD_PENDING_ALERT", payload: {
         id: `pa-${new Date().getTime()}`,
         author: "Current User", // In a real app, this would be the logged in user
-        ...newAlert,
+        title: newAlert.title,
+        category: newAlert.category,
+        description: newAlert.description,
+        image: newAlert.image,
+        imageHint: newAlert.imageHint,
       } });
       toast({
         title: "Alert Submitted",
         description: "Your alert has been sent to an admin for approval.",
       });
       setOpen(false);
-      setNewAlert({ title: "", category: "Announcement", description: "" });
+      setNewAlert(initialNewAlertState);
     }
   };
 
@@ -98,7 +121,7 @@ export default function AlertsPage() {
               Create Alert
             </Button>
           </DialogTrigger>
-          <DialogContent className="sm:max-w-[425px]">
+          <DialogContent className="sm:max-w-md">
             <DialogHeader>
               <DialogTitle>Create New Alert</DialogTitle>
               <DialogDescription>
@@ -107,26 +130,25 @@ export default function AlertsPage() {
               </DialogDescription>
             </DialogHeader>
             <div className="grid gap-4 py-4">
-              <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="title" className="text-right">
+              <div className="space-y-2">
+                <Label htmlFor="title">
                   Title
                 </Label>
                 <Input
                   id="title"
                   value={newAlert.title}
                   onChange={(e) => setNewAlert({ ...newAlert, title: e.target.value })}
-                  className="col-span-3"
                 />
               </div>
-              <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="category" className="text-right">
+              <div className="space-y-2">
+                <Label htmlFor="category">
                   Category
                 </Label>
                 <Select
                   value={newAlert.category}
                   onValueChange={(value) => setNewAlert({ ...newAlert, category: value })}
                 >
-                  <SelectTrigger className="col-span-3">
+                  <SelectTrigger>
                     <SelectValue placeholder="Select a category" />
                   </SelectTrigger>
                   <SelectContent>
@@ -137,21 +159,41 @@ export default function AlertsPage() {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="grid grid-cols-4 items-start gap-4">
-                <Label htmlFor="description" className="text-right pt-2">
+               <div className="space-y-2">
+                <Label htmlFor="description">
                   Description
                 </Label>
                 <Textarea
                   id="description"
                   value={newAlert.description}
                   onChange={(e) => setNewAlert({ ...newAlert, description: e.target.value })}
-                  className="col-span-3"
-                  rows={4}
+                  rows={3}
+                />
+              </div>
+              <div className="space-y-2">
+                 <Label>Image (Optional)</Label>
+                 {newAlert.image ? (
+                    <div className="relative aspect-video w-full">
+                        <Image src={newAlert.image} alt="Alert preview" fill className="rounded-md object-cover"/>
+                        <Button variant="destructive" size="sm" className="absolute top-2 right-2" onClick={() => setNewAlert({...newAlert, image: null})}>Remove</Button>
+                    </div>
+                 ) : (
+                    <Button variant="outline" className="w-full" onClick={() => fileInputRef.current?.click()}>
+                        <ImageIcon className="mr-2 h-4 w-4"/>
+                        Upload Image
+                    </Button>
+                 )}
+                <Input 
+                    type="file" 
+                    ref={fileInputRef}
+                    onChange={handlePhotoChange}
+                    className="hidden"
+                    accept="image/*"
                 />
               </div>
             </div>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+              <Button type="button" variant="outline" onClick={() => { setOpen(false); setNewAlert(initialNewAlertState)}}>Cancel</Button>
               <Button type="submit" onClick={handleCreateAlert}>Submit for Approval</Button>
             </DialogFooter>
           </DialogContent>
