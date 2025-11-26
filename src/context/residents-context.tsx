@@ -2,7 +2,7 @@
 "use client";
 
 import React, { createContext, useContext, useReducer, ReactNode, useMemo } from "react";
-import { residents as initialResidents, pendingApprovals as initialPendingApprovals, alerts as initialAlerts } from "@/lib/data";
+import { residents as initialResidents, pendingApprovals as initialPendingApprovals, alerts as initialAlerts, rulesAndTips as initialRulesAndTips } from "@/lib/data";
 import { format } from "date-fns";
 
 type Resident = {
@@ -43,11 +43,21 @@ type PendingAlert = {
     imageHint?: string;
 };
 
+type RuleAndTip = {
+    id: string;
+    title: string;
+    description: string;
+    image?: string | null;
+    imageHint?: string;
+    pdfUrl?: string;
+};
+
 type ResidentsState = {
   residents: Resident[];
   pendingApprovals: PendingApproval[];
   alerts: Alert[];
   pendingAlerts: PendingAlert[];
+  rulesAndTips: RuleAndTip[];
 };
 
 type Action = 
@@ -55,7 +65,8 @@ type Action =
   | { type: "DENY_USER"; payload: { id: string }; }
   | { type: "ADD_PENDING_ALERT"; payload: PendingAlert; }
   | { type: "APPROVE_ALERT"; payload: { id: string }; }
-  | { type: "DENY_ALERT"; payload: { id: string }; };
+  | { type: "DENY_ALERT"; payload: { id: string }; }
+  | { type: "ADD_RULE"; payload: RuleAndTip };
 
 type Dispatch = (action: Action) => void;
 
@@ -64,6 +75,7 @@ const initialState: ResidentsState = {
   pendingApprovals: initialPendingApprovals,
   alerts: initialAlerts,
   pendingAlerts: [],
+  rulesAndTips: initialRulesAndTips,
 };
 
 const ResidentsStateContext = createContext<ResidentsState | undefined>(undefined);
@@ -121,6 +133,11 @@ function residentsReducer(state: ResidentsState, action: Action): ResidentsState
             ...state,
             pendingAlerts: state.pendingAlerts.filter(a => a.id !== action.payload.id),
         };
+    case "ADD_RULE":
+      return {
+        ...state,
+        rulesAndTips: [action.payload, ...state.rulesAndTips],
+      };
     default:
       return state;
   }

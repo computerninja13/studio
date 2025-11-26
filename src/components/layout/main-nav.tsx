@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   Newspaper,
   Shield,
+  Gavel,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -21,6 +22,7 @@ const navItems = [
   { href: "/directory", icon: BookUser, label: "Directory" },
   { href: "/newsletters", icon: Newspaper, label: "Newsletters" },
   { href: "/events", icon: CalendarDays, label: "Events" },
+  { href: "/rules", icon: Gavel, label: "Rules & Tips"},
   { href: "/payments", icon: CreditCard, label: "Payments" },
   {
     href: "/alerts",

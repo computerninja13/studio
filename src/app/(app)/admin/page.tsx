@@ -20,14 +20,30 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Shield, ArrowLeft, Megaphone } from "lucide-react";
+import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon } from "lucide-react";
 import { useResidents, useResidentsDispatch } from "@/context/residents-context";
 import { Separator } from "@/components/ui/separator";
+import { useState, useRef } from "react";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import Image from "next/image";
 
 export default function AdminPage() {
   const { pendingApprovals, pendingAlerts } = useResidents();
   const dispatch = useResidentsDispatch();
   const { toast } = useToast();
+  const [ruleDialogOpen, setRuleDialogOpen] = useState(false);
+  const initialNewRuleState = {
+    title: "",
+    description: "",
+    image: null as string | null,
+    pdf: null as File | null,
+  };
+  const [newRule, setNewRule] = useState(initialNewRuleState);
+  const ruleImageInputRef = useRef<HTMLInputElement>(null);
+  const rulePdfInputRef = useRef<HTMLInputElement>(null);
 
   const handleApprove = (id: string) => {
     if (dispatch) {
@@ -68,6 +84,51 @@ export default function AdminPage() {
         description: "The alert has been rejected.",
         variant: "destructive",
       });
+    }
+  };
+
+  const handleRuleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setNewRule({...newRule, image: reader.result as string});
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleRulePdfChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      setNewRule({...newRule, pdf: file});
+    }
+  };
+
+  const handleCreateRule = () => {
+     if (!newRule.title || !newRule.description) {
+      toast({
+        title: "Missing Information",
+        description: "Please fill out title and description.",
+        variant: "destructive",
+      });
+      return;
+    }
+    if (dispatch) {
+      dispatch({ type: 'ADD_RULE', payload: {
+        id: `rule-${new Date().getTime()}`,
+        title: newRule.title,
+        description: newRule.description,
+        image: newRule.image,
+        pdfUrl: newRule.pdf ? URL.createObjectURL(newRule.pdf) : undefined,
+        imageHint: "rule tip",
+      }});
+      toast({
+        title: "Rule Added",
+        description: "The new rule or tip has been published.",
+      });
+      setRuleDialogOpen(false);
+      setNewRule(initialNewRuleState);
     }
   };
 
@@ -186,6 +247,87 @@ export default function AdminPage() {
                 </TableBody>
                 </Table>
             </CardContent>
+            </Card>
+
+            <Card>
+                <CardHeader>
+                    <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                            <FileText className="w-6 h-6 text-primary" />
+                            <div>
+                                <CardTitle className="text-xl font-bold font-headline">Manage Rules & Tips</CardTitle>
+                                <CardDescription>
+                                Add, edit, or remove rules and tips for the community.
+                                </CardDescription>
+                            </div>
+                        </div>
+                         <Dialog open={ruleDialogOpen} onOpenChange={setRuleDialogOpen}>
+                            <DialogTrigger asChild>
+                                <Button>
+                                    <PlusCircle className="mr-2 h-4 w-4" />
+                                    Add Rule/Tip
+                                </Button>
+                            </DialogTrigger>
+                            <DialogContent className="sm:max-w-lg">
+                                <DialogHeader>
+                                <DialogTitle>Add New Rule or Tip</DialogTitle>
+                                <DialogDescription>
+                                    Fill out the details below to add a new entry.
+                                </DialogDescription>
+                                </DialogHeader>
+                                <div className="grid gap-4 py-4">
+                                <div className="space-y-2">
+                                    <Label htmlFor="rule-title">Title</Label>
+                                    <Input id="rule-title" value={newRule.title} onChange={(e) => setNewRule({ ...newRule, title: e.target.value })} />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="rule-description">Description</Label>
+                                    <Textarea id="rule-description" value={newRule.description} onChange={(e) => setNewRule({ ...newRule, description: e.target.value })} rows={4} />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label>Image (Optional)</Label>
+                                    {newRule.image ? (
+                                        <div className="relative aspect-video w-full">
+                                            <Image src={newRule.image} alt="Rule preview" fill className="rounded-md object-cover"/>
+                                            <Button variant="destructive" size="sm" className="absolute top-2 right-2" onClick={() => setNewRule({...newRule, image: null})}>Remove</Button>
+                                        </div>
+                                    ) : (
+                                        <Button variant="outline" className="w-full" onClick={() => ruleImageInputRef.current?.click()}>
+                                            <ImageIcon className="mr-2 h-4 w-4"/>
+                                            Upload Image
+                                        </Button>
+                                    )}
+                                    <Input type="file" ref={ruleImageInputRef} onChange={handleRuleImageChange} className="hidden" accept="image/*" />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label>PDF Document (Optional)</Label>
+                                    {newRule.pdf ? (
+                                         <div className="flex items-center justify-between p-2 border rounded-md">
+                                            <span className="text-sm text-muted-foreground truncate">{newRule.pdf.name}</span>
+                                            <Button variant="destructive" size="sm" onClick={() => setNewRule({...newRule, pdf: null})}>Remove</Button>
+                                        </div>
+                                    ) : (
+                                        <Button variant="outline" className="w-full" onClick={() => rulePdfInputRef.current?.click()}>
+                                            <FileText className="mr-2 h-4 w-4"/>
+                                            Upload PDF
+                                        </Button>
+                                    )}
+                                    <Input type="file" ref={rulePdfInputRef} onChange={handleRulePdfChange} className="hidden" accept=".pdf" />
+                                </div>
+                                </div>
+                                <DialogFooter>
+                                <Button type="button" variant="outline" onClick={() => { setRuleDialogOpen(false); setNewRule(initialNewRuleState)}}>Cancel</Button>
+                                <Button type="submit" onClick={handleCreateRule}>Add Rule</Button>
+                                </DialogFooter>
+                            </DialogContent>
+                        </Dialog>
+                    </div>
+                </CardHeader>
+                <CardContent>
+                    <p className="text-sm text-muted-foreground text-center py-8">
+                        Management of existing rules will be available here soon.
+                    </p>
+                </CardContent>
             </Card>
         </div>
     </>

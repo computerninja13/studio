@@ -1,3 +1,4 @@
+
 export const addresses = [
   "123 Maple St",
   "456 Oak Ave",
@@ -148,3 +149,21 @@ export const alerts = [
     description: "Please be aware that Elm Court will be closed for repaving on Friday from 8 AM to 5 PM. Please move your vehicles.",
   },
 ];
+
+export const rulesAndTips = [
+    {
+        id: "rule-1",
+        title: "Trash & Recycling Guidelines",
+        description: "Trash and recycling bins should be placed at the curb no earlier than 6 PM the evening before pickup and brought back in by 8 PM on pickup day. Please ensure all trash is bagged and lids are securely closed to prevent animals from getting into them.",
+        image: "https://picsum.photos/seed/trash1/600/400",
+        imageHint: "trash recycling bins",
+        pdfUrl: "/pdfs/trash-guidelines.pdf"
+    },
+    {
+        id: "rule-2",
+        title: "Parking Rules",
+        description: "On-street parking is permitted on one side of the street only, following the posted signs. Please do not block driveways or sidewalks. Guest parking is available in designated areas. No parking on lawns is permitted at any time.",
+        image: "https://picsum.photos/seed/parking1/600/400",
+        imageHint: "street parking cars",
+    }
+]

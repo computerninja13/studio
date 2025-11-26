@@ -36,7 +36,7 @@ export default function PaymentsPage() {
               Annual Dues are $300 and due prior to July 15th. Note: This does not apply to members of Silver Lake Park Association who have a different payment procedure in place.
             </p>
             <p>
-              You can pay your dues securely online using our payment portal, powered by Autobooks. Please have your invoice number ready if you have received one.
+              You can pay your dues securely online using our payment portal, powered by Autobooks. The preferred payment method is direct transfer from your bank account.  The other option is to pay with credit or debit card which the association will accrue a fee.  Specify "Dues" in the description.
             </p>
           </CardContent>
         </Card>
