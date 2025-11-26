@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -6,6 +7,7 @@ import {
   Bell,
   BookUser,
   CalendarDays,
+  CreditCard,
   LayoutDashboard,
   Newspaper,
   Shield,
@@ -19,6 +21,7 @@ const navItems = [
   { href: "/directory", icon: BookUser, label: "Directory" },
   { href: "/newsletters", icon: Newspaper, label: "Newsletters" },
   { href: "/events", icon: CalendarDays, label: "Events" },
+  { href: "/payments", icon: CreditCard, label: "Payments" },
   {
     href: "/alerts",
     icon: Bell,
