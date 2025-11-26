@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import {
   Card,
   CardContent,
@@ -18,8 +21,37 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Bell, Trash2 } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 
 export default function SettingsPage() {
+  const { toast } = useToast();
+  const [emailNotifications, setEmailNotifications] = useState(true);
+  const [pushNotifications, setPushNotifications] = useState(false);
+  const [notificationFrequency, setNotificationFrequency] = useState("immediately");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+
+  const handleUpdatePassword = () => {
+    // Add password update logic here
+    toast({
+      title: "Password Updated",
+      description: "Your password has been changed successfully.",
+    });
+    setCurrentPassword("");
+    setNewPassword("");
+    setConfirmPassword("");
+  };
+
+  const handleDeleteAccount = () => {
+    // Add account deletion logic here
+    toast({
+      title: "Account Deletion Requested",
+      description: "A confirmation has been sent to your email.",
+      variant: "destructive",
+    });
+  };
+
   return (
     <>
       <div className="flex items-center">
@@ -37,39 +69,52 @@ export default function SettingsPage() {
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="flex items-center justify-between p-4 rounded-lg border">
-                <div className="flex items-center gap-3">
-                    <Bell className="w-5 h-5 text-muted-foreground" />
-                    <div>
-                        <p className="font-medium">Email Notifications</p>
-                        <p className="text-sm text-muted-foreground">Receive updates via email.</p>
-                    </div>
+              <div className="flex items-center gap-3">
+                <Bell className="w-5 h-5 text-muted-foreground" />
+                <div>
+                  <p className="font-medium">Email Notifications</p>
+                  <p className="text-sm text-muted-foreground">
+                    Receive updates via email.
+                  </p>
                 </div>
-                <Switch defaultChecked />
+              </div>
+              <Switch
+                checked={emailNotifications}
+                onCheckedChange={setEmailNotifications}
+              />
             </div>
-             <div className="flex items-center justify-between p-4 rounded-lg border">
-                <div className="flex items-center gap-3">
-                    <Bell className="w-5 h-5 text-muted-foreground" />
-                    <div>
-                        <p className="font-medium">Push Notifications</p>
-                        <p className="text-sm text-muted-foreground">Get notified on your devices.</p>
-                    </div>
+            <div className="flex items-center justify-between p-4 rounded-lg border">
+              <div className="flex items-center gap-3">
+                <Bell className="w-5 h-5 text-muted-foreground" />
+                <div>
+                  <p className="font-medium">Push Notifications</p>
+                  <p className="text-sm text-muted-foreground">
+                    Get notified on your devices.
+                  </p>
                 </div>
-                <Switch />
+              </div>
+              <Switch
+                checked={pushNotifications}
+                onCheckedChange={setPushNotifications}
+              />
             </div>
             <Separator />
-             <div className="space-y-2">
-                <Label>Notification Frequency</Label>
-                <Select defaultValue="immediately">
-                    <SelectTrigger>
-                        <SelectValue placeholder="Select frequency" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="immediately">Immediately</SelectItem>
-                        <SelectItem value="daily">Daily Digest</SelectItem>
-                        <SelectItem value="weekly">Weekly Digest</SelectItem>
-                        <SelectItem value="never">Never</SelectItem>
-                    </SelectContent>
-                </Select>
+            <div className="space-y-2">
+              <Label>Notification Frequency</Label>
+              <Select
+                value={notificationFrequency}
+                onValueChange={setNotificationFrequency}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select frequency" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="immediately">Immediately</SelectItem>
+                  <SelectItem value="daily">Daily Digest</SelectItem>
+                  <SelectItem value="weekly">Weekly Digest</SelectItem>
+                  <SelectItem value="never">Never</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           </CardContent>
         </Card>
@@ -77,23 +122,38 @@ export default function SettingsPage() {
           <CardHeader>
             <CardTitle>Change Password</CardTitle>
             <CardDescription>
-                Update your password. Make sure it's a strong one!
+              Update your password. Make sure it's a strong one!
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-             <div className="space-y-2">
-                <Label htmlFor="current-password">Current Password</Label>
-                <Input id="current-password" type="password" />
-             </div>
-             <div className="space-y-2">
-                <Label htmlFor="new-password">New Password</Label>
-                <Input id="new-password" type="password" />
-             </div>
-             <div className="space-y-2">
-                <Label htmlFor="confirm-password">Confirm New Password</Label>
-                <Input id="confirm-password" type="password" />
-             </div>
-             <Button>Update Password</Button>
+            <div className="space-y-2">
+              <Label htmlFor="current-password">Current Password</Label>
+              <Input
+                id="current-password"
+                type="password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="new-password">New Password</Label>
+              <Input
+                id="new-password"
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="confirm-password">Confirm New Password</Label>
+              <Input
+                id="confirm-password"
+                type="password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+              />
+            </div>
+            <Button onClick={handleUpdatePassword}>Update Password</Button>
           </CardContent>
         </Card>
 
@@ -106,18 +166,19 @@ export default function SettingsPage() {
           </CardHeader>
           <CardContent>
             <div className="flex items-center justify-between">
-                <div>
-                    <p className="font-medium">Delete Account</p>
-                    <p className="text-sm text-muted-foreground">Permanently delete your account and all associated data.</p>
-                </div>
-                <Button variant="destructive">
-                    <Trash2 className="mr-2 h-4 w-4" />
-                    Delete My Account
-                </Button>
+              <div>
+                <p className="font-medium">Delete Account</p>
+                <p className="text-sm text-muted-foreground">
+                  Permanently delete your account and all associated data.
+                </p>
+              </div>
+              <Button variant="destructive" onClick={handleDeleteAccount}>
+                <Trash2 className="mr-2 h-4 w-4" />
+                Delete My Account
+              </Button>
             </div>
           </CardContent>
         </Card>
-
       </div>
     </>
   );
