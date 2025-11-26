@@ -1,6 +1,6 @@
+
 "use client"
 
-import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,31 +19,34 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { pendingApprovals as initialApprovals } from "@/lib/data";
 import { useToast } from "@/hooks/use-toast";
 import { Shield, ArrowLeft } from "lucide-react";
+import { useResidents, useResidentsDispatch } from "@/context/residents-context";
 
 export default function AdminPage() {
-  const [approvals, setApprovals] = useState(initialApprovals);
+  const { pendingApprovals } = useResidents();
+  const dispatch = useResidentsDispatch();
   const { toast } = useToast();
 
   const handleApprove = (id: string) => {
-    // In a real app, this would be an API call.
-    setApprovals(approvals.filter((approval) => approval.id !== id));
-    toast({
-      title: "User Approved",
-      description: "The user now has access to the Neighborhood Hub.",
-    });
+    if (dispatch) {
+      dispatch({ type: 'APPROVE_USER', payload: { id } });
+      toast({
+        title: "User Approved",
+        description: "The user now has access to the Neighborhood Hub.",
+      });
+    }
   };
 
   const handleDeny = (id: string) => {
-    // In a real app, this would be an API call.
-    setApprovals(approvals.filter((approval) => approval.id !== id));
-    toast({
-      title: "User Denied",
-      description: "The user's request has been denied.",
-      variant: "destructive",
-    });
+    if (dispatch) {
+      dispatch({ type: 'DENY_USER', payload: { id } });
+      toast({
+        title: "User Denied",
+        description: "The user's request has been denied.",
+        variant: "destructive",
+      });
+    }
   };
 
 
@@ -78,8 +81,8 @@ export default function AdminPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {approvals.length > 0 ? (
-                  approvals.map((approval) => (
+                {pendingApprovals.length > 0 ? (
+                  pendingApprovals.map((approval) => (
                     <TableRow key={approval.id}>
                       <TableCell className="font-medium">{approval.name}</TableCell>
                       <TableCell>{approval.email}</TableCell>

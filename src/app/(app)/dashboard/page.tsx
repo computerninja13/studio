@@ -1,3 +1,6 @@
+
+"use client";
+
 import Link from 'next/link';
 import {
   Activity,
@@ -24,10 +27,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { alerts, residents } from '@/lib/data';
+import { alerts } from '@/lib/data';
+import { useResidents } from '@/context/residents-context';
 
 export default function Dashboard() {
   const recentAlerts = alerts.slice(0, 3);
+  const { residents } = useResidents();
   
   return (
     <>

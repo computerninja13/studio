@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useMemo } from 'react';
@@ -9,11 +10,12 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { residents } from "@/lib/data";
 import { Mail, Search, User } from 'lucide-react';
+import { useResidents } from '@/context/residents-context';
 
 export default function DirectoryPage() {
     const [searchTerm, setSearchTerm] = useState("");
+    const { residents } = useResidents();
 
     const filteredResidents = useMemo(() => {
         if (!searchTerm) return residents;
@@ -22,7 +24,7 @@ export default function DirectoryPage() {
             resident.address.toLowerCase().includes(searchTerm.toLowerCase()) ||
             resident.members.some(member => member.toLowerCase().includes(searchTerm.toLowerCase()))
         );
-    }, [searchTerm]);
+    }, [searchTerm, residents]);
 
   return (
     <>
