@@ -45,9 +45,10 @@ export default function RulesAndTipsPage() {
                         </CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-4">
-                        <p className="text-muted-foreground">
-                            {rule.description}
-                        </p>
+                        <div 
+                          className="prose dark:prose-invert max-w-none text-muted-foreground" 
+                          dangerouslySetInnerHTML={{ __html: rule.description }} 
+                        />
                         {rule.pdfUrl && (
                             <Button asChild>
                                 <Link href={rule.pdfUrl} target="_blank" download>

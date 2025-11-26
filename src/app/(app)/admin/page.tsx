@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon } from "lucide-react";
+import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil } from "lucide-react";
 import { useResidents, useResidentsDispatch } from "@/context/residents-context";
 import { Separator } from "@/components/ui/separator";
 import { useState, useRef } from "react";
@@ -29,9 +29,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import Image from "next/image";
+import { WysiwygEditor } from "@/components/ui/wysiwyg-editor";
 
 export default function AdminPage() {
-  const { pendingApprovals, pendingAlerts } = useResidents();
+  const { pendingApprovals, pendingAlerts, rulesAndTips } = useResidents();
   const dispatch = useResidentsDispatch();
   const { toast } = useToast();
   const [ruleDialogOpen, setRuleDialogOpen] = useState(false);
@@ -268,7 +269,7 @@ export default function AdminPage() {
                                     Add Rule/Tip
                                 </Button>
                             </DialogTrigger>
-                            <DialogContent className="sm:max-w-lg">
+                            <DialogContent className="sm:max-w-2xl">
                                 <DialogHeader>
                                 <DialogTitle>Add New Rule or Tip</DialogTitle>
                                 <DialogDescription>
@@ -282,7 +283,7 @@ export default function AdminPage() {
                                 </div>
                                 <div className="space-y-2">
                                     <Label htmlFor="rule-description">Description</Label>
-                                    <Textarea id="rule-description" value={newRule.description} onChange={(e) => setNewRule({ ...newRule, description: e.target.value })} rows={4} />
+                                    <WysiwygEditor value={newRule.description} onChange={(value) => setNewRule({ ...newRule, description: value })} />
                                 </div>
                                 <div className="space-y-2">
                                     <Label>Image (Optional)</Label>
@@ -324,9 +325,43 @@ export default function AdminPage() {
                     </div>
                 </CardHeader>
                 <CardContent>
-                    <p className="text-sm text-muted-foreground text-center py-8">
-                        Management of existing rules will be available here soon.
-                    </p>
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Title</TableHead>
+                                <TableHead>Has Image</TableHead>
+                                <TableHead>Has PDF</TableHead>
+                                <TableHead className="text-right">Actions</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {rulesAndTips.length > 0 ? (
+                                rulesAndTips.map((rule) => (
+                                    <TableRow key={rule.id}>
+                                        <TableCell className="font-medium">{rule.title}</TableCell>
+                                        <TableCell>{rule.image ? "Yes" : "No"}</TableCell>
+                                        <TableCell>{rule.pdfUrl ? "Yes" : "No"}</TableCell>
+                                        <TableCell className="text-right space-x-2">
+                                            <Button variant="outline" size="sm">
+                                                <Pencil className="mr-2 h-4 w-4" />
+                                                Edit
+                                            </Button>
+                                            <Button variant="destructive" size="sm">
+                                                 <Trash2 className="mr-2 h-4 w-4" />
+                                                Delete
+                                            </Button>
+                                        </TableCell>
+                                    </TableRow>
+                                ))
+                            ) : (
+                                <TableRow>
+                                    <TableCell colSpan={4} className="h-24 text-center">
+                                        No rules or tips have been added yet.
+                                    </TableCell>
+                                </TableRow>
+                            )}
+                        </TableBody>
+                    </Table>
                 </CardContent>
             </Card>
         </div>
