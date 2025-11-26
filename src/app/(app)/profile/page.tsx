@@ -1,3 +1,6 @@
+"use client";
+
+import { useState, useRef } from "react";
 import {
   Card,
   CardContent,
@@ -13,7 +16,25 @@ import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { User, Mail } from "lucide-react";
 
 export default function ProfilePage() {
-  const userAvatar = PlaceHolderImages.find((img) => img.id === "user-1");
+  const initialUserAvatar = PlaceHolderImages.find((img) => img.id === "user-1");
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(initialUserAvatar?.imageUrl || null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handlePhotoChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setAvatarPreview(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleButtonClick = () => {
+    fileInputRef.current?.click();
+  };
+
 
   return (
     <>
@@ -32,12 +53,19 @@ export default function ProfilePage() {
         <CardContent className="space-y-6">
           <div className="flex items-center gap-4">
             <Avatar className="h-20 w-20">
-              {userAvatar && (
-                <AvatarImage src={userAvatar.imageUrl} alt="User avatar" data-ai-hint={userAvatar.imageHint} />
+              {avatarPreview && (
+                <AvatarImage src={avatarPreview} alt="User avatar" data-ai-hint="person portrait" />
               )}
               <AvatarFallback>JD</AvatarFallback>
             </Avatar>
-            <Button variant="outline">Change Photo</Button>
+            <Button variant="outline" onClick={handleButtonClick}>Change Photo</Button>
+            <input 
+              type="file" 
+              ref={fileInputRef}
+              onChange={handlePhotoChange}
+              className="hidden"
+              accept="image/*"
+            />
           </div>
           <div className="space-y-2">
             <Label htmlFor="name">Full Name</Label>
