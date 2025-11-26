@@ -33,7 +33,7 @@ export default function PaymentsPage() {
           </CardHeader>
           <CardContent className="space-y-4 text-muted-foreground">
             <p>
-              Annual dues for the Silver Lake Association are mandatory for all property owners and are essential for maintaining our shared community spaces, including the lakefront, parks, and community events.
+              Annual Dues are $300 and due prior to July 15th. Note: This does not apply to members of Silver Lake Park Association who have a different payment procedure in place.
             </p>
             <p>
               You can pay your dues securely online using our payment portal, powered by Autobooks. Please have your invoice number ready if you have received one.
