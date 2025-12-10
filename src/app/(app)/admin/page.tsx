@@ -320,14 +320,14 @@ export default function AdminPage() {
                 </CardHeader>
                 <CardContent>
                      <Dialog open={isRuleDialogOpen} onOpenChange={setIsRuleDialogOpen}>
-                        <DialogContent className="sm:max-w-2xl">
+                        <DialogContent className="sm:max-w-2xl grid-rows-[auto_1fr_auto]">
                             <DialogHeader>
                             <DialogTitle>{editingRule ? 'Edit' : 'Add New'} Rule or Tip</DialogTitle>
                             <DialogDescription>
                                 Fill out the details below to {editingRule ? 'update this entry' : 'add a new entry'}.
                             </DialogDescription>
                             </DialogHeader>
-                            <div className="grid gap-4 py-4">
+                            <div className="grid gap-4 py-4 overflow-y-auto px-6">
                             <div className="space-y-2">
                                 <Label htmlFor="rule-title">Title</Label>
                                 <Input id="rule-title" value={currentRuleData.title} onChange={(e) => setCurrentRuleData({ ...currentRuleData, title: e.target.value })} />
@@ -436,5 +436,7 @@ export default function AdminPage() {
     </>
   );
 }
+
+    
 
     
