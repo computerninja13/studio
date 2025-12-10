@@ -1,35 +1,22 @@
-diff --git a/node_modules/react-quill/lib/index.js b/node_modules/react-quill/lib/index.js
-index 92305a7..1c0809a 100644
---- a/node_modules/react-quill/lib/index.js
-+++ b/node_modules/react-quill/lib/index.js
-@@ -730,7 +730,7 @@
- 	},
- 
- 	getEditor: function getEditor() {
--		return this.editor;
-+		return this.quill;
- 	},
- 
- 	getEditingArea: function getEditingArea() {
-@@ -742,7 +742,7 @@
- 	},
- 
- 	getEditingArea: function getEditingArea() {
--		return _reactDom2.default.findDOMNode(this.editingArea);
-+		return this.editingArea.current;
- 	},
- 
- 	/*
-diff --git a/node_modules/react-quill/lib/mixin.js b/node_modules/react-quill/lib/mixin.js
-index 4516499..39b0051 100644
---- a/node_modules/react-quill/lib/mixin.js
-+++ b/node_modules/react-quill/lib/mixin.js
+patch-package
+--- a/node_modules/react-quill/lib/component.js
++++ b/node_modules/react-quill/lib/component.js
 @@ -10,7 +10,7 @@
- 	},
+ var _react = _interopRequireDefault(require('react'));
  
- 	getEditingArea: function getEditingArea() {
--		return _reactDom2.default.findDOMNode(this.editingArea);
-+		return this.editingArea.current;
- 	},
+ var _reactDom = _interopRequireDefault(require('react-dom'));
+-
++var findDOMNode = _reactDom.default.findDOMNode
+ var _quill = _interopRequireDefault(require('quill'));
  
- 	/*
+ var _propTypes = _interopRequireDefault(require('prop-types'));
+@@ -213,7 +213.1,7 @@
+     var el = this.getEditorElement();
+ 
+     try {
+-      return _reactDom.default.findDOMNode(el);
++      return findDOMNode(el);
+     } catch (e) {
+       return null;
+     }
+
