@@ -36,9 +36,8 @@ export default function RuleDetailPage() {
         </h1>
       </div>
       <Card className="overflow-hidden">
-        <div className="grid md:grid-cols-1">
-          {rule.image && (
-            <div className="relative aspect-video min-h-[200px]">
+        {rule.image && (
+            <div className="relative w-full aspect-video">
               <Image
                 alt={rule.title}
                 className="object-cover"
@@ -47,31 +46,27 @@ export default function RuleDetailPage() {
                 fill
               />
             </div>
-          )}
-          <div>
-            <CardHeader>
-              <CardTitle className="font-headline tracking-tight text-3xl">
-                {rule.title}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div
-                className="prose dark:prose-invert max-w-none text-muted-foreground"
-                dangerouslySetInnerHTML={{ __html: rule.description }}
-              />
-              {rule.pdfUrl && (
-                <Button asChild>
-                  <Link href={rule.pdfUrl} target="_blank" download>
-                    <FileText className="mr-2 h-4 w-4" />
-                    Download PDF
-                  </Link>
-                </Button>
-              )}
-            </CardContent>
-          </div>
-        </div>
+        )}
+        <CardHeader>
+            <CardTitle className="font-headline tracking-tight text-3xl">
+            {rule.title}
+            </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+            <div
+            className="prose dark:prose-invert max-w-none text-muted-foreground"
+            dangerouslySetInnerHTML={{ __html: rule.description }}
+            />
+            {rule.pdfUrl && (
+            <Button asChild>
+                <Link href={rule.pdfUrl} target="_blank" download>
+                <FileText className="mr-2 h-4 w-4" />
+                Download PDF
+                </Link>
+            </Button>
+            )}
+        </CardContent>
       </Card>
     </>
   );
 }
-
