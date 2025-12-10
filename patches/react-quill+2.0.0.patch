@@ -1,134 +1,35 @@
 diff --git a/node_modules/react-quill/lib/index.js b/node_modules/react-quill/lib/index.js
-index 7959082..09e000d 100644
+index 92305a7..1c0809a 100644
 --- a/node_modules/react-quill/lib/index.js
 +++ b/node_modules/react-quill/lib/index.js
-@@ -1,7 +1,7 @@
- 'use strict';
- 
- function _interopDefault (ex) { return (ex && (typeof ex === 'object') && 'default' in ex) ? ex['default'] : ex; }
--
-+var ReactDOM = require('react-dom');
- var React = require('react');
- var React__default = _interopDefault(React);
- var Quill = _interopDefault(require('quill'));
-@@ -134,7 +134,7 @@
+@@ -730,7 +730,7 @@
  	},
  
  	getEditor: function getEditor() {
--		return this.quill;
-+		return this.quill
+-		return this.editor;
++		return this.quill;
  	},
- 
- 	focus: function focus() {
-@@ -142,7 +142,7 @@
- 	},
- 
- 	blur: function blur() {
--		this.quill.blur();
-+		this.quill.blur()
- 	},
- 
- 	/*
-@@ -150,7 +150,7 @@
- 	*/
  
  	getEditingArea: function getEditingArea() {
--		return this.editingArea;
-+		return this.editingArea
+@@ -742,7 +742,7 @@
+ 	},
+ 
+ 	getEditingArea: function getEditingArea() {
+-		return _reactDom2.default.findDOMNode(this.editingArea);
++		return this.editingArea.current;
  	},
  
  	/*
-@@ -213,7 +213,7 @@
- 			this.quill.setContents(newContents, 'api');
- 		} else if (this.props.value !== prevProps.value) {
- 			this.setEditorContents(this.quill, this.props.value);
--		}
-+		};
+diff --git a/node_modules/react-quill/lib/mixin.js b/node_modules/react-quill/lib/mixin.js
+index 4516499..39b0051 100644
+--- a/node_modules/react-quill/lib/mixin.js
++++ b/node_modules/react-quill/lib/mixin.js
+@@ -10,7 +10,7 @@
  	},
  
- 	componentWillUnmount: function componentWillUnmount() {
-@@ -250,7 +250,7 @@
- 		// 'blot-remove'
- 		this.quill.on('text-change', this.onEditorChange);
- 		// 'selection-change'
--		// 'editor-change'
-+		// 'editor-change
- 	},
- 
- 	setEditorContents: function setEditorContents(editor, value) {
-@@ -274,7 +274,7 @@
- 
- 			if (selection) {
- 				setTimeout(function() { return editor.setSelection(selection); });
--			}
-+			};
- 		}
- 	},
- 
-@@ -342,7 +342,7 @@
- 	},
- 
- 	instantiateEditor: function instantiateEditor() {
--		this.quill = new Quill(this.getEditingArea(), this.getEditorConfig());
-+		this.quill = new Quill(ReactDOM.findDOMNode(this.getEditingArea()), this.getEditorConfig());
+ 	getEditingArea: function getEditingArea() {
+-		return _reactDom2.default.findDOMNode(this.editingArea);
++		return this.editingArea.current;
  	},
  
  	/*
-@@ -375,7 +375,7 @@
- 
- 		if (this.props.bounds) {
- 			config.bounds = this.props.bounds;
--		}
-+		};
- 
- 		return config;
- 	},
-@@ -384,10 +384,10 @@
- 		var editor =
- 			React__default.createElement('div', {
- 				key: 2,
--				ref: function(el) { return this.editingArea = el; }.bind(this),
-+				ref: (function(el) { this.editingArea = el; }).bind(this),
- 				className: 'ql-editor',
- 				dangerouslySetInnerHTML: { __html: this.getEditorContents() }
--			});
-+			});
- 
- 		return editor;
- 	},
-@@ -404,7 +404,7 @@
- 			this.props.id,
- 			this.props.style,
- 			this.getEditorElement()
--		);
-+		)
- 	},
- 
- 	renderWithToolbar: function renderWithToolbar() {
-@@ -414,7 +414,7 @@
- 				key: 1,
- 				ref: 'toolbar',
- 				items: this.props.toolbar
--			});
-+			});
- 
- 		var editor =
- 			React__default.createElement('div', {
-@@ -422,7 +422,7 @@
- 				ref: function(el) { return this.editingArea = el; }.bind(this),
- 				className: 'ql-editor',
- 				dangerouslySetInnerHTML: { __html: this.getEditorContents() }
--			});
-+			});
- 
- 		return React__default.createElement('div', {
- 				className: 'quill'
-@@ -432,7 +432,7 @@
- 				this.props.id,
- 				this.props.style,
- 				toolbar,
--				editor);
-+				editor)
- 	}
- 
- });
