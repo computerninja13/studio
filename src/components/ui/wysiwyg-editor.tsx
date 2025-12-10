@@ -1,7 +1,6 @@
 "use client";
 
 import React from 'react';
-import 'react-quill/dist/quill.snow.css';
 
 // Since react-quill has compatibility issues with React 18 in Next.js,
 // we'll use a simple textarea and instruct users on how to add basic HTML.
