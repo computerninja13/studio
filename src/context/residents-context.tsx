@@ -5,7 +5,7 @@ import React, { createContext, useContext, useReducer, ReactNode, useMemo } from
 import { residents as initialResidents, pendingApprovals as initialPendingApprovals, alerts as initialAlerts, rulesAndTips as initialRulesAndTips } from "@/lib/data";
 import { format } from "date-fns";
 
-type Resident = {
+export type Resident = {
   id: string;
   name: string;
   address: string;
@@ -14,7 +14,7 @@ type Resident = {
   avatar: string;
 };
 
-type PendingApproval = {
+export type PendingApproval = {
     id: string;
     name: string;
     email: string;
@@ -22,7 +22,7 @@ type PendingApproval = {
     requestDate: string;
 };
 
-type Alert = {
+export type Alert = {
     id: string;
     category: string;
     title: string;
@@ -33,7 +33,7 @@ type Alert = {
     imageHint?: string;
 };
 
-type PendingAlert = {
+export type PendingAlert = {
     id: string;
     title: string;
     category: string;
@@ -43,7 +43,7 @@ type PendingAlert = {
     imageHint?: string;
 };
 
-type RuleAndTip = {
+export type RuleAndTip = {
     id: string;
     title: string;
     description: string;
@@ -67,6 +67,7 @@ type Action =
   | { type: "APPROVE_ALERT"; payload: { id: string }; }
   | { type: "DENY_ALERT"; payload: { id: string }; }
   | { type: "ADD_RULE"; payload: RuleAndTip }
+  | { type: "UPDATE_RULE"; payload: RuleAndTip }
   | { type: "DELETE_RULE"; payload: { id: string } };
 
 type Dispatch = (action: Action) => void;
@@ -138,6 +139,13 @@ function residentsReducer(state: ResidentsState, action: Action): ResidentsState
       return {
         ...state,
         rulesAndTips: [action.payload, ...state.rulesAndTips],
+      };
+    case "UPDATE_RULE":
+      return {
+        ...state,
+        rulesAndTips: state.rulesAndTips.map(rule => 
+          rule.id === action.payload.id ? action.payload : rule
+        ),
       };
     case "DELETE_RULE":
       return {

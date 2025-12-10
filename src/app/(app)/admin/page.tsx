@@ -31,19 +31,26 @@ import { Textarea } from "@/components/ui/textarea";
 import Image from "next/image";
 import { WysiwygEditor } from "@/components/ui/wysiwyg-editor";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import type { RuleAndTip } from "@/context/residents-context";
 
 export default function AdminPage() {
   const { pendingApprovals, pendingAlerts, rulesAndTips } = useResidents();
   const dispatch = useResidentsDispatch();
   const { toast } = useToast();
-  const [ruleDialogOpen, setRuleDialogOpen] = useState(false);
+  
+  const [isRuleDialogOpen, setIsRuleDialogOpen] = useState(false);
+  const [editingRule, setEditingRule] = useState<RuleAndTip | null>(null);
+
   const initialNewRuleState = {
+    id: `rule-${new Date().getTime()}`,
     title: "",
     description: "",
     image: null as string | null,
     pdf: null as File | null,
+    imageHint: "rule tip",
   };
   const [newRule, setNewRule] = useState(initialNewRuleState);
+
   const ruleImageInputRef = useRef<HTMLInputElement>(null);
   const rulePdfInputRef = useRef<HTMLInputElement>(null);
 
@@ -94,7 +101,11 @@ export default function AdminPage() {
     if (file) {
       const reader = new FileReader();
       reader.onloadend = () => {
-        setNewRule({...newRule, image: reader.result as string});
+        if (editingRule) {
+            setEditingRule({...editingRule, image: reader.result as string});
+        } else {
+            setNewRule({...newRule, image: reader.result as string});
+        }
       };
       reader.readAsDataURL(file);
     }
@@ -103,12 +114,17 @@ export default function AdminPage() {
   const handleRulePdfChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
-      setNewRule({...newRule, pdf: file});
+      if (editingRule) {
+        setEditingRule({...editingRule, pdf: file, pdfUrl: URL.createObjectURL(file)});
+      } else {
+        setNewRule({...newRule, pdf: file});
+      }
     }
   };
 
-  const handleCreateRule = () => {
-     if (!newRule.title || !newRule.description) {
+  const handleSaveRule = () => {
+    const ruleToSave = editingRule || newRule;
+    if (!ruleToSave.title || !ruleToSave.description) {
       toast({
         title: "Missing Information",
         description: "Please fill out title and description.",
@@ -116,22 +132,24 @@ export default function AdminPage() {
       });
       return;
     }
+    
     if (dispatch) {
-      dispatch({ type: 'ADD_RULE', payload: {
-        id: `rule-${new Date().getTime()}`,
-        title: newRule.title,
-        description: newRule.description,
-        image: newRule.image,
-        pdfUrl: newRule.pdf ? URL.createObjectURL(newRule.pdf) : undefined,
-        imageHint: "rule tip",
-      }});
-      toast({
-        title: "Rule Added",
-        description: "The new rule or tip has been published.",
-      });
-      setRuleDialogOpen(false);
-      setNewRule(initialNewRuleState);
+        const payload = {
+            id: ruleToSave.id,
+            title: ruleToSave.title,
+            description: ruleToSave.description,
+            image: ruleToSave.image,
+            imageHint: ruleToSave.imageHint,
+            pdfUrl: 'pdf' in ruleToSave && ruleToSave.pdf ? URL.createObjectURL(ruleToSave.pdf as File) : ('pdfUrl' in ruleToSave ? ruleToSave.pdfUrl : undefined),
+        }
+        dispatch({ type: editingRule ? 'UPDATE_RULE' : 'ADD_RULE', payload });
+
+        toast({
+            title: editingRule ? "Rule Updated" : "Rule Added",
+            description: `The rule has been successfully ${editingRule ? 'updated' : 'added'}.`,
+        });
     }
+    closeRuleDialog();
   };
 
   const handleDeleteRule = (id: string) => {
@@ -144,6 +162,26 @@ export default function AdminPage() {
       });
     }
   };
+
+  const openEditDialog = (rule: RuleAndTip) => {
+    setEditingRule({...rule, pdf: null}); // Reset pdf file on edit
+    setIsRuleDialogOpen(true);
+  };
+  
+  const openNewDialog = () => {
+    setEditingRule(null);
+    setNewRule(initialNewRuleState);
+    setIsRuleDialogOpen(true);
+  }
+
+  const closeRuleDialog = () => {
+    setIsRuleDialogOpen(false);
+    setEditingRule(null);
+    setNewRule(initialNewRuleState);
+  };
+
+  const currentRuleData = editingRule || newRule;
+  const setCurrentRuleData = (editingRule ? setEditingRule : setNewRule) as React.Dispatch<React.SetStateAction<any>>;
 
 
   return (
@@ -274,69 +312,69 @@ export default function AdminPage() {
                                 </CardDescription>
                             </div>
                         </div>
-                         <Dialog open={ruleDialogOpen} onOpenChange={setRuleDialogOpen}>
-                            <DialogTrigger asChild>
-                                <Button>
-                                    <PlusCircle className="mr-2 h-4 w-4" />
-                                    Add Rule/Tip
-                                </Button>
-                            </DialogTrigger>
-                            <DialogContent className="sm:max-w-2xl">
-                                <DialogHeader>
-                                <DialogTitle>Add New Rule or Tip</DialogTitle>
-                                <DialogDescription>
-                                    Fill out the details below to add a new entry.
-                                </DialogDescription>
-                                </DialogHeader>
-                                <div className="grid gap-4 py-4">
-                                <div className="space-y-2">
-                                    <Label htmlFor="rule-title">Title</Label>
-                                    <Input id="rule-title" value={newRule.title} onChange={(e) => setNewRule({ ...newRule, title: e.target.value })} />
-                                </div>
-                                <div className="space-y-2">
-                                    <Label htmlFor="rule-description">Description</Label>
-                                    <WysiwygEditor value={newRule.description} onChange={(value) => setNewRule({ ...newRule, description: value })} />
-                                </div>
-                                <div className="space-y-2">
-                                    <Label>Image (Optional)</Label>
-                                    {newRule.image ? (
-                                        <div className="relative aspect-video w-full">
-                                            <Image src={newRule.image} alt="Rule preview" fill className="rounded-md object-cover"/>
-                                            <Button variant="destructive" size="sm" className="absolute top-2 right-2" onClick={() => setNewRule({...newRule, image: null})}>Remove</Button>
-                                        </div>
-                                    ) : (
-                                        <Button variant="outline" className="w-full" onClick={() => ruleImageInputRef.current?.click()}>
-                                            <ImageIcon className="mr-2 h-4 w-4"/>
-                                            Upload Image
-                                        </Button>
-                                    )}
-                                    <Input type="file" ref={ruleImageInputRef} onChange={handleRuleImageChange} className="hidden" accept="image/*" />
-                                </div>
-                                <div className="space-y-2">
-                                    <Label>PDF Document (Optional)</Label>
-                                    {newRule.pdf ? (
-                                         <div className="flex items-center justify-between p-2 border rounded-md">
-                                            <span className="text-sm text-muted-foreground truncate">{newRule.pdf.name}</span>
-                                            <Button variant="destructive" size="sm" onClick={() => setNewRule({...newRule, pdf: null})}>Remove</Button>
-                                        </div>
-                                    ) : (
-                                        <Button variant="outline" className="w-full" onClick={() => rulePdfInputRef.current?.click()}>
-                                            <FileText className="mr-2 h-4 w-4"/>
-                                            Upload PDF
-                                        </Button>
-                                    )}
-                                    <Input type="file" ref={rulePdfInputRef} onChange={handleRulePdfChange} className="hidden" accept=".pdf" />
-                                </div>
-                                </div>
-                                <DialogFooter>
-                                <Button type="button" variant="outline" onClick={() => { setRuleDialogOpen(false); setNewRule(initialNewRuleState)}}>Cancel</Button>
-                                <Button type="submit" onClick={handleCreateRule}>Add Rule</Button>
-                                </DialogFooter>
-                            </DialogContent>
-                        </Dialog>
+                        <Button onClick={openNewDialog}>
+                            <PlusCircle className="mr-2 h-4 w-4" />
+                            Add Rule/Tip
+                        </Button>
                     </div>
                 </CardHeader>
                 <CardContent>
+                     <Dialog open={isRuleDialogOpen} onOpenChange={setIsRuleDialogOpen}>
+                        <DialogContent className="sm:max-w-2xl">
+                            <DialogHeader>
+                            <DialogTitle>{editingRule ? 'Edit' : 'Add New'} Rule or Tip</DialogTitle>
+                            <DialogDescription>
+                                Fill out the details below to {editingRule ? 'update this entry' : 'add a new entry'}.
+                            </DialogDescription>
+                            </DialogHeader>
+                            <div className="grid gap-4 py-4">
+                            <div className="space-y-2">
+                                <Label htmlFor="rule-title">Title</Label>
+                                <Input id="rule-title" value={currentRuleData.title} onChange={(e) => setCurrentRuleData({ ...currentRuleData, title: e.target.value })} />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="rule-description">Description</Label>
+                                <WysiwygEditor value={currentRuleData.description} onChange={(value) => setCurrentRuleData({ ...currentRuleData, description: value })} />
+                            </div>
+                            <div className="space-y-2">
+                                <Label>Image (Optional)</Label>
+                                {currentRuleData.image ? (
+                                    <div className="relative aspect-video w-full">
+                                        <Image src={currentRuleData.image} alt="Rule preview" fill className="rounded-md object-cover"/>
+                                        <Button variant="destructive" size="sm" className="absolute top-2 right-2" onClick={() => setCurrentRuleData({...currentRuleData, image: null})}>Remove</Button>
+                                    </div>
+                                ) : (
+                                    <Button variant="outline" className="w-full" onClick={() => ruleImageInputRef.current?.click()}>
+                                        <ImageIcon className="mr-2 h-4 w-4"/>
+                                        Upload Image
+                                    </Button>
+                                )}
+                                <Input type="file" ref={ruleImageInputRef} onChange={handleRuleImageChange} className="hidden" accept="image/*" />
+                            </div>
+                            <div className="space-y-2">
+                                <Label>PDF Document (Optional)</Label>
+                                { ('pdf' in currentRuleData && currentRuleData.pdf) || ('pdfUrl' in currentRuleData && currentRuleData.pdfUrl) ? (
+                                     <div className="flex items-center justify-between p-2 border rounded-md">
+                                        <span className="text-sm text-muted-foreground truncate">
+                                            {('pdf' in currentRuleData && currentRuleData.pdf) ? (currentRuleData.pdf as File).name : currentRuleData.pdfUrl}
+                                        </span>
+                                        <Button variant="destructive" size="sm" onClick={() => setCurrentRuleData({...currentRuleData, pdf: null, pdfUrl: undefined})}>Remove</Button>
+                                    </div>
+                                ) : (
+                                    <Button variant="outline" className="w-full" onClick={() => rulePdfInputRef.current?.click()}>
+                                        <FileText className="mr-2 h-4 w-4"/>
+                                        Upload PDF
+                                    </Button>
+                                )}
+                                <Input type="file" ref={rulePdfInputRef} onChange={handleRulePdfChange} className="hidden" accept=".pdf" />
+                            </div>
+                            </div>
+                            <DialogFooter>
+                            <Button type="button" variant="outline" onClick={closeRuleDialog}>Cancel</Button>
+                            <Button type="submit" onClick={handleSaveRule}>{editingRule ? 'Save Changes' : 'Add Rule'}</Button>
+                            </DialogFooter>
+                        </DialogContent>
+                    </Dialog>
                     <Table>
                         <TableHeader>
                             <TableRow>
@@ -354,7 +392,7 @@ export default function AdminPage() {
                                         <TableCell>{rule.image ? "Yes" : "No"}</TableCell>
                                         <TableCell>{rule.pdfUrl ? "Yes" : "No"}</TableCell>
                                         <TableCell className="text-right space-x-2">
-                                            <Button variant="outline" size="sm">
+                                            <Button variant="outline" size="sm" onClick={() => openEditDialog(rule)}>
                                                 <Pencil className="mr-2 h-4 w-4" />
                                                 Edit
                                             </Button>
