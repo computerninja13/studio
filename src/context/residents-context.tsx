@@ -66,7 +66,8 @@ type Action =
   | { type: "ADD_PENDING_ALERT"; payload: PendingAlert; }
   | { type: "APPROVE_ALERT"; payload: { id: string }; }
   | { type: "DENY_ALERT"; payload: { id: string }; }
-  | { type: "ADD_RULE"; payload: RuleAndTip };
+  | { type: "ADD_RULE"; payload: RuleAndTip }
+  | { type: "DELETE_RULE"; payload: { id: string } };
 
 type Dispatch = (action: Action) => void;
 
@@ -138,6 +139,11 @@ function residentsReducer(state: ResidentsState, action: Action): ResidentsState
         ...state,
         rulesAndTips: [action.payload, ...state.rulesAndTips],
       };
+    case "DELETE_RULE":
+      return {
+        ...state,
+        rulesAndTips: state.rulesAndTips.filter(r => r.id !== action.payload.id),
+      };
     default:
       return state;
   }
@@ -174,3 +180,5 @@ export function useResidentsDispatch() {
   }
   return context;
 }
+
+    

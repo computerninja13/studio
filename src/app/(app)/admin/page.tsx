@@ -30,6 +30,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import Image from "next/image";
 import { WysiwygEditor } from "@/components/ui/wysiwyg-editor";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 
 export default function AdminPage() {
   const { pendingApprovals, pendingAlerts, rulesAndTips } = useResidents();
@@ -130,6 +131,17 @@ export default function AdminPage() {
       });
       setRuleDialogOpen(false);
       setNewRule(initialNewRuleState);
+    }
+  };
+
+  const handleDeleteRule = (id: string) => {
+    if (dispatch) {
+      dispatch({ type: 'DELETE_RULE', payload: { id } });
+      toast({
+        title: "Rule Deleted",
+        description: "The rule has been removed.",
+        variant: "destructive"
+      });
     }
   };
 
@@ -346,10 +358,28 @@ export default function AdminPage() {
                                                 <Pencil className="mr-2 h-4 w-4" />
                                                 Edit
                                             </Button>
-                                            <Button variant="destructive" size="sm">
-                                                 <Trash2 className="mr-2 h-4 w-4" />
-                                                Delete
-                                            </Button>
+                                            <AlertDialog>
+                                                <AlertDialogTrigger asChild>
+                                                    <Button variant="destructive" size="sm">
+                                                        <Trash2 className="mr-2 h-4 w-4" />
+                                                        Delete
+                                                    </Button>
+                                                </AlertDialogTrigger>
+                                                <AlertDialogContent>
+                                                    <AlertDialogHeader>
+                                                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                    <AlertDialogDescription>
+                                                        This action cannot be undone. This will permanently delete this rule.
+                                                    </AlertDialogDescription>
+                                                    </AlertDialogHeader>
+                                                    <AlertDialogFooter>
+                                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                    <AlertDialogAction onClick={() => handleDeleteRule(rule.id)}>
+                                                        Continue
+                                                    </AlertDialogAction>
+                                                    </AlertDialogFooter>
+                                                </AlertDialogContent>
+                                            </AlertDialog>
                                         </TableCell>
                                     </TableRow>
                                 ))
@@ -368,3 +398,5 @@ export default function AdminPage() {
     </>
   );
 }
+
+    
