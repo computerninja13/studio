@@ -28,7 +28,7 @@ export default function RulesAndTipsPage() {
           <Card key={rule.id} className="overflow-hidden">
              <div className="grid md:grid-cols-3">
                 {rule.image && (
-                    <div className="md:col-span-1 relative aspect-[4/3] md:aspect-auto">
+                    <div className="md:col-span-1 relative min-h-[200px] md:min-h-0">
                         <Image
                             alt={rule.title}
                             className="object-cover"
