@@ -2,7 +2,7 @@
 "use client";
 
 import React, { createContext, useContext, useReducer, ReactNode, useMemo } from "react";
-import { residents as initialResidents, pendingApprovals as initialPendingApprovals, alerts as initialAlerts, rulesAndTips as initialRulesAndTips } from "@/lib/data";
+import { residents as initialResidents, pendingApprovals as initialPendingApprovals, alerts as initialAlerts, rulesAndTips as initialRulesAndTips, addresses as initialAddresses } from "@/lib/data";
 import { format } from "date-fns";
 
 export type Resident = {
@@ -58,6 +58,7 @@ type ResidentsState = {
   alerts: Alert[];
   pendingAlerts: PendingAlert[];
   rulesAndTips: RuleAndTip[];
+  addresses: string[];
 };
 
 type Action = 
@@ -68,7 +69,9 @@ type Action =
   | { type: "DENY_ALERT"; payload: { id: string }; }
   | { type: "ADD_RULE"; payload: RuleAndTip }
   | { type: "UPDATE_RULE"; payload: RuleAndTip }
-  | { type: "DELETE_RULE"; payload: { id: string } };
+  | { type: "DELETE_RULE"; payload: { id: string } }
+  | { type: "ADD_ADDRESS"; payload: { address: string } }
+  | { type: "DELETE_ADDRESS"; payload: { address: string } };
 
 type Dispatch = (action: Action) => void;
 
@@ -78,6 +81,7 @@ const initialState: ResidentsState = {
   alerts: initialAlerts,
   pendingAlerts: [],
   rulesAndTips: initialRulesAndTips,
+  addresses: initialAddresses,
 };
 
 const ResidentsStateContext = createContext<ResidentsState | undefined>(undefined);
@@ -152,6 +156,19 @@ function residentsReducer(state: ResidentsState, action: Action): ResidentsState
         ...state,
         rulesAndTips: state.rulesAndTips.filter(r => r.id !== action.payload.id),
       };
+    case "ADD_ADDRESS":
+        if (state.addresses.includes(action.payload.address)) {
+            return state; // Prevent duplicates
+        }
+        return {
+            ...state,
+            addresses: [...state.addresses, action.payload.address].sort(),
+        };
+    case "DELETE_ADDRESS":
+        return {
+            ...state,
+            addresses: state.addresses.filter(addr => addr !== action.payload.address),
+        };
     default:
       return state;
   }
@@ -188,5 +205,3 @@ export function useResidentsDispatch() {
   }
   return context;
 }
-
-    

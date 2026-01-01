@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil } from "lucide-react";
+import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home } from "lucide-react";
 import { useResidents, useResidentsDispatch } from "@/context/residents-context";
 import { Separator } from "@/components/ui/separator";
 import { useState, useRef } from "react";
@@ -32,9 +32,10 @@ import Image from "next/image";
 import { WysiwygEditor } from "@/components/ui/wysiwyg-editor";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import type { RuleAndTip } from "@/context/residents-context";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 export default function AdminPage() {
-  const { pendingApprovals, pendingAlerts, rulesAndTips } = useResidents();
+  const { pendingApprovals, pendingAlerts, rulesAndTips, addresses } = useResidents();
   const dispatch = useResidentsDispatch();
   const { toast } = useToast();
   
@@ -53,6 +54,8 @@ export default function AdminPage() {
 
   const ruleImageInputRef = useRef<HTMLInputElement>(null);
   const rulePdfInputRef = useRef<HTMLInputElement>(null);
+  
+  const [newAddress, setNewAddress] = useState("");
 
   const handleApprove = (id: string) => {
     if (dispatch) {
@@ -159,6 +162,35 @@ export default function AdminPage() {
         title: "Rule Deleted",
         description: "The rule has been removed.",
         variant: "destructive"
+      });
+    }
+  };
+
+  const handleAddAddress = () => {
+    if (!newAddress.trim()) {
+      toast({
+        title: "Address cannot be empty",
+        variant: "destructive",
+      });
+      return;
+    }
+    if (dispatch) {
+      dispatch({ type: "ADD_ADDRESS", payload: { address: newAddress.trim() } });
+      toast({
+        title: "Address Added",
+        description: `${newAddress.trim()} can now be selected during signup.`,
+      });
+      setNewAddress("");
+    }
+  };
+  
+  const handleDeleteAddress = (address: string) => {
+    if (dispatch) {
+      dispatch({ type: "DELETE_ADDRESS", payload: { address } });
+      toast({
+        title: "Address Removed",
+        description: `${address} has been removed.`,
+        variant: "destructive",
       });
     }
   };
@@ -327,47 +359,47 @@ export default function AdminPage() {
                                 Fill out the details below to {editingRule ? 'update this entry' : 'add a new entry'}.
                             </DialogDescription>
                             </DialogHeader>
-                            <div className="grid gap-4 py-4 overflow-y-auto px-6">
-                            <div className="space-y-2">
-                                <Label htmlFor="rule-title">Title</Label>
-                                <Input id="rule-title" value={currentRuleData.title} onChange={(e) => setCurrentRuleData({ ...currentRuleData, title: e.target.value })} />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="rule-description">Description</Label>
-                                <WysiwygEditor value={currentRuleData.description} onChange={(value) => setCurrentRuleData({ ...currentRuleData, description: value })} />
-                            </div>
-                            <div className="space-y-2">
-                                <Label>Image (Optional)</Label>
-                                {currentRuleData.image ? (
-                                    <div className="relative aspect-video w-full">
-                                        <Image src={currentRuleData.image} alt="Rule preview" fill className="rounded-md object-cover"/>
-                                        <Button variant="destructive" size="sm" className="absolute top-2 right-2" onClick={() => setCurrentRuleData({...currentRuleData, image: null})}>Remove</Button>
-                                    </div>
-                                ) : (
-                                    <Button variant="outline" className="w-full" onClick={() => ruleImageInputRef.current?.click()}>
-                                        <ImageIcon className="mr-2 h-4 w-4"/>
-                                        Upload Image
-                                    </Button>
-                                )}
-                                <Input type="file" ref={ruleImageInputRef} onChange={handleRuleImageChange} className="hidden" accept="image/*" />
-                            </div>
-                            <div className="space-y-2">
-                                <Label>PDF Document (Optional)</Label>
-                                { ('pdf' in currentRuleData && currentRuleData.pdf) || ('pdfUrl' in currentRuleData && currentRuleData.pdfUrl) ? (
-                                     <div className="flex items-center justify-between p-2 border rounded-md">
-                                        <span className="text-sm text-muted-foreground truncate">
-                                            {('pdf' in currentRuleData && currentRuleData.pdf) ? (currentRuleData.pdf as File).name : currentRuleData.pdfUrl}
-                                        </span>
-                                        <Button variant="destructive" size="sm" onClick={() => setCurrentRuleData({...currentRuleData, pdf: null, pdfUrl: undefined})}>Remove</Button>
-                                    </div>
-                                ) : (
-                                    <Button variant="outline" className="w-full" onClick={() => rulePdfInputRef.current?.click()}>
-                                        <FileText className="mr-2 h-4 w-4"/>
-                                        Upload PDF
-                                    </Button>
-                                )}
-                                <Input type="file" ref={rulePdfInputRef} onChange={handleRulePdfChange} className="hidden" accept=".pdf" />
-                            </div>
+                            <div className="grid gap-4 py-4 overflow-y-auto px-6 max-h-[60vh]">
+                                <div className="space-y-2">
+                                    <Label htmlFor="rule-title">Title</Label>
+                                    <Input id="rule-title" value={currentRuleData.title} onChange={(e) => setCurrentRuleData({ ...currentRuleData, title: e.target.value })} />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="rule-description">Description</Label>
+                                    <WysiwygEditor value={currentRuleData.description} onChange={(value) => setCurrentRuleData({ ...currentRuleData, description: value })} />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label>Image (Optional)</Label>
+                                    {currentRuleData.image ? (
+                                        <div className="relative aspect-video w-full">
+                                            <Image src={currentRuleData.image} alt="Rule preview" fill className="rounded-md object-cover"/>
+                                            <Button variant="destructive" size="sm" className="absolute top-2 right-2" onClick={() => setCurrentRuleData({...currentRuleData, image: null})}>Remove</Button>
+                                        </div>
+                                    ) : (
+                                        <Button variant="outline" className="w-full" onClick={() => ruleImageInputRef.current?.click()}>
+                                            <ImageIcon className="mr-2 h-4 w-4"/>
+                                            Upload Image
+                                        </Button>
+                                    )}
+                                    <Input type="file" ref={ruleImageInputRef} onChange={handleRuleImageChange} className="hidden" accept="image/*" />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label>PDF Document (Optional)</Label>
+                                    { ('pdf' in currentRuleData && currentRuleData.pdf) || ('pdfUrl' in currentRuleData && currentRuleData.pdfUrl) ? (
+                                        <div className="flex items-center justify-between p-2 border rounded-md">
+                                            <span className="text-sm text-muted-foreground truncate">
+                                                {('pdf' in currentRuleData && currentRuleData.pdf) ? (currentRuleData.pdf as File).name : currentRuleData.pdfUrl}
+                                            </span>
+                                            <Button variant="destructive" size="sm" onClick={() => setCurrentRuleData({...currentRuleData, pdf: null, pdfUrl: undefined})}>Remove</Button>
+                                        </div>
+                                    ) : (
+                                        <Button variant="outline" className="w-full" onClick={() => rulePdfInputRef.current?.click()}>
+                                            <FileText className="mr-2 h-4 w-4"/>
+                                            Upload PDF
+                                        </Button>
+                                    )}
+                                    <Input type="file" ref={rulePdfInputRef} onChange={handleRulePdfChange} className="hidden" accept=".pdf" />
+                                </div>
                             </div>
                             <DialogFooter>
                             <Button type="button" variant="outline" onClick={closeRuleDialog}>Cancel</Button>
@@ -392,15 +424,15 @@ export default function AdminPage() {
                                         <TableCell>{rule.image ? "Yes" : "No"}</TableCell>
                                         <TableCell>{rule.pdfUrl ? "Yes" : "No"}</TableCell>
                                         <TableCell className="text-right space-x-2">
-                                            <Button variant="outline" size="sm" onClick={() => openEditDialog(rule)}>
-                                                <Pencil className="mr-2 h-4 w-4" />
-                                                Edit
+                                            <Button variant="outline" size="icon" onClick={() => openEditDialog(rule)}>
+                                                <Pencil className="h-4 w-4" />
+                                                <span className="sr-only">Edit</span>
                                             </Button>
                                             <AlertDialog>
                                                 <AlertDialogTrigger asChild>
-                                                    <Button variant="destructive" size="sm">
-                                                        <Trash2 className="mr-2 h-4 w-4" />
-                                                        Delete
+                                                    <Button variant="destructive" size="icon">
+                                                        <Trash2 className="h-4 w-4" />
+                                                         <span className="sr-only">Delete</span>
                                                     </Button>
                                                 </AlertDialogTrigger>
                                                 <AlertDialogContent>
@@ -432,11 +464,59 @@ export default function AdminPage() {
                     </Table>
                 </CardContent>
             </Card>
+
+            <Card>
+                <CardHeader>
+                    <div className="flex items-center gap-3">
+                        <Home className="w-6 h-6 text-primary" />
+                        <div>
+                            <CardTitle className="text-xl font-bold font-headline">Manage Valid Addresses</CardTitle>
+                            <CardDescription>
+                            Add or remove addresses available for user registration.
+                            </CardDescription>
+                        </div>
+                    </div>
+                </CardHeader>
+                <CardContent>
+                    <div className="flex gap-2 mb-4">
+                        <Input 
+                            placeholder="Enter new address" 
+                            value={newAddress} 
+                            onChange={(e) => setNewAddress(e.target.value)}
+                            onKeyDown={(e) => e.key === 'Enter' && handleAddAddress()}
+                        />
+                        <Button onClick={handleAddAddress}>
+                            <PlusCircle className="mr-2 h-4 w-4" /> Add
+                        </Button>
+                    </div>
+                    <ScrollArea className="h-64 rounded-md border">
+                        <Table>
+                            <TableBody>
+                                {addresses.length > 0 ? (
+                                    addresses.map((address) => (
+                                        <TableRow key={address}>
+                                            <TableCell className="font-medium">{address}</TableCell>
+                                            <TableCell className="text-right">
+                                                <Button variant="ghost" size="icon" onClick={() => handleDeleteAddress(address)}>
+                                                    <Trash2 className="h-4 w-4 text-destructive"/>
+                                                    <span className="sr-only">Delete address</span>
+                                                </Button>
+                                            </TableCell>
+                                        </TableRow>
+                                    ))
+                                ) : (
+                                    <TableRow>
+                                        <TableCell className="h-24 text-center">
+                                            No addresses configured.
+                                        </TableCell>
+                                    </TableRow>
+                                )}
+                            </TableBody>
+                        </Table>
+                    </ScrollArea>
+                </CardContent>
+            </Card>
         </div>
     </>
   );
 }
-
-    
-
-    

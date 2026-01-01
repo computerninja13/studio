@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from 'react';
@@ -17,6 +18,7 @@ import {
   CommandGroup,
   CommandInput,
   CommandItem,
+  CommandList,
 } from "@/components/ui/command";
 import {
   Popover,
@@ -24,12 +26,13 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { addresses } from "@/lib/data";
+import { useResidents } from "@/context/residents-context";
 import { useToast } from '@/hooks/use-toast';
 
 export default function PendingApprovalPage() {
   const router = useRouter();
   const { toast } = useToast();
+  const { addresses } = useResidents();
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState("");
   const [requestSent, setRequestSent] = useState(false);
@@ -94,27 +97,29 @@ export default function PendingApprovalPage() {
                   <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0">
                     <Command>
                       <CommandInput placeholder="Search address..." />
-                      <CommandEmpty>No address found.</CommandEmpty>
-                      <CommandGroup>
-                        {addresses.map((address) => (
-                          <CommandItem
-                            key={address}
-                            value={address}
-                            onSelect={(currentValue) => {
-                              setValue(currentValue === value ? "" : currentValue);
-                              setOpen(false);
-                            }}
-                          >
-                            <Check
-                              className={cn(
-                                "mr-2 h-4 w-4",
-                                value.toLowerCase() === address.toLowerCase() ? "opacity-100" : "opacity-0"
-                              )}
-                            />
-                            {address}
-                          </CommandItem>
-                        ))}
-                      </CommandGroup>
+                      <CommandList>
+                        <CommandEmpty>No address found.</CommandEmpty>
+                        <CommandGroup>
+                          {addresses.map((address) => (
+                            <CommandItem
+                              key={address}
+                              value={address}
+                              onSelect={(currentValue) => {
+                                setValue(currentValue === value ? "" : currentValue);
+                                setOpen(false);
+                              }}
+                            >
+                              <Check
+                                className={cn(
+                                  "mr-2 h-4 w-4",
+                                  value.toLowerCase() === address.toLowerCase() ? "opacity-100" : "opacity-0"
+                                )}
+                              />
+                              {address}
+                            </CommandItem>
+                          ))}
+                        </CommandGroup>
+                      </CommandList>
                     </Command>
                   </PopoverContent>
                 </Popover>
