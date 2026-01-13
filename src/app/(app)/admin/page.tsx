@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home } from "lucide-react";
+import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload } from "lucide-react";
 import { useResidents, useResidentsDispatch } from "@/context/residents-context";
 import { Separator } from "@/components/ui/separator";
 import { useState, useRef } from "react";
@@ -54,6 +54,7 @@ export default function AdminPage() {
 
   const ruleImageInputRef = useRef<HTMLInputElement>(null);
   const rulePdfInputRef = useRef<HTMLInputElement>(null);
+  const addressCsvInputRef = useRef<HTMLInputElement>(null);
   
   const [newAddress, setNewAddress] = useState("");
 
@@ -193,6 +194,29 @@ export default function AdminPage() {
         variant: "destructive",
       });
     }
+  };
+
+  const handleCsvUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const text = e.target?.result;
+      if (typeof text === 'string') {
+        const lines = text.split('\n').map(line => line.trim()).filter(line => line);
+        if (dispatch) {
+          dispatch({ type: 'ADD_ADDRESSES', payload: { addresses: lines } });
+          toast({
+            title: "Addresses Imported",
+            description: `${lines.length} new addresses were successfully imported from the CSV.`,
+          });
+        }
+      }
+    };
+    reader.readAsText(file);
+    // Reset file input value to allow uploading the same file again
+    event.target.value = '';
   };
 
   const openEditDialog = (rule: RuleAndTip) => {
@@ -488,6 +512,16 @@ export default function AdminPage() {
                         <Button onClick={handleAddAddress}>
                             <PlusCircle className="mr-2 h-4 w-4" /> Add
                         </Button>
+                        <Button variant="outline" onClick={() => addressCsvInputRef.current?.click()}>
+                           <Upload className="mr-2 h-4 w-4" /> Upload CSV
+                        </Button>
+                        <Input 
+                          type="file" 
+                          ref={addressCsvInputRef}
+                          onChange={handleCsvUpload}
+                          className="hidden"
+                          accept=".csv"
+                        />
                     </div>
                     <ScrollArea className="h-64 rounded-md border">
                         <Table>

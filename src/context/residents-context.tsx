@@ -71,6 +71,7 @@ type Action =
   | { type: "UPDATE_RULE"; payload: RuleAndTip }
   | { type: "DELETE_RULE"; payload: { id: string } }
   | { type: "ADD_ADDRESS"; payload: { address: string } }
+  | { type: "ADD_ADDRESSES"; payload: { addresses: string[] } }
   | { type: "DELETE_ADDRESS"; payload: { address: string } };
 
 type Dispatch = (action: Action) => void;
@@ -164,6 +165,18 @@ function residentsReducer(state: ResidentsState, action: Action): ResidentsState
             ...state,
             addresses: [...state.addresses, action.payload.address].sort(),
         };
+    case "ADD_ADDRESSES": {
+        const newAddresses = action.payload.addresses.filter(
+            (addr) => !state.addresses.includes(addr)
+        );
+        if (newAddresses.length === 0) {
+            return state;
+        }
+        return {
+            ...state,
+            addresses: [...state.addresses, ...newAddresses].sort(),
+        };
+    }
     case "DELETE_ADDRESS":
         return {
             ...state,
