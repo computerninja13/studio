@@ -166,7 +166,8 @@ function residentsReducer(state: ResidentsState, action: Action): ResidentsState
             addresses: [...state.addresses, action.payload.address].sort(),
         };
     case "ADD_ADDRESSES": {
-        const newAddresses = action.payload.addresses.filter(
+        const uniqueAddresses = [...new Set(action.payload.addresses)];
+        const newAddresses = uniqueAddresses.filter(
             (addr) => !state.addresses.includes(addr)
         );
         if (newAddresses.length === 0) {
