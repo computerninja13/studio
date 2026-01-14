@@ -75,6 +75,7 @@ type ResidentsState = {
 };
 
 type Action = 
+  | { type: "ADD_PENDING_APPROVAL"; payload: PendingApproval }
   | { type: "APPROVE_USER"; payload: { id: string }; }
   | { type: "DENY_USER"; payload: { id: string }; }
   | { type: "ADD_PENDING_ALERT"; payload: PendingAlert; }
@@ -108,6 +109,11 @@ const ResidentsDispatchContext = createContext<Dispatch | undefined>(undefined);
 
 function residentsReducer(state: ResidentsState, action: Action): ResidentsState {
   switch (action.type) {
+    case "ADD_PENDING_APPROVAL":
+        return {
+            ...state,
+            pendingApprovals: [action.payload, ...state.pendingApprovals],
+        };
     case "APPROVE_USER": {
         const userToApprove = state.pendingApprovals.find(p => p.id === action.payload.id);
         if (!userToApprove) return state;
@@ -295,5 +301,3 @@ export function useResidentsDispatch() {
   }
   return context;
 }
-
-    

@@ -2,7 +2,8 @@
 "use client";
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { format } from "date-fns";
 import { Check, ChevronsUpDown, Home } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,17 +27,21 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { useResidents } from "@/context/residents-context";
+import { useResidents, useResidentsDispatch } from "@/context/residents-context";
 import { useToast } from '@/hooks/use-toast';
 
 export default function PendingApprovalPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const dispatch = useResidentsDispatch();
   const { toast } = useToast();
   const { addresses } = useResidents();
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState("");
   const [requestSent, setRequestSent] = useState(false);
   
+  const name = searchParams.get("name") || "New User";
+  const email = searchParams.get("email") || "no-email@provided.com";
 
   const handleSubmit = () => {
     if (!value) {
@@ -47,13 +52,24 @@ export default function PendingApprovalPage() {
       });
       return;
     }
-    // In a real app, you'd submit this request to your backend.
-    console.log("Requesting to join for address:", value);
-    setRequestSent(true);
-    toast({
-        title: "Request Sent!",
-        description: "Your request has been sent to the association admin for approval.",
-      });
+
+    if (dispatch) {
+        dispatch({
+            type: 'ADD_PENDING_APPROVAL',
+            payload: {
+                id: `user-${new Date().getTime()}`,
+                name: name,
+                email: email,
+                address: value,
+                requestDate: format(new Date(), "yyyy-MM-dd"),
+            }
+        });
+        setRequestSent(true);
+        toast({
+            title: "Request Sent!",
+            description: "Your request has been sent to the association admin for approval.",
+        });
+    }
   };
 
   return (
@@ -89,7 +105,7 @@ export default function PendingApprovalPage() {
                       className="w-full justify-between"
                     >
                       {value
-                        ? addresses.find((address) => address.toLowerCase() === value.toLowerCase())
+                        ? addresses.find((address) => address === value)
                         : "Select address..."}
                       <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                     </Button>
@@ -112,7 +128,7 @@ export default function PendingApprovalPage() {
                               <Check
                                 className={cn(
                                   "mr-2 h-4 w-4",
-                                  value.toLowerCase() === address.toLowerCase() ? "opacity-100" : "opacity-0"
+                                  value === address ? "opacity-100" : "opacity-0"
                                 )}
                               />
                               {address}

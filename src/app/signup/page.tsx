@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -51,9 +52,12 @@ export default function SignupPage() {
 
   function onSubmit(values: z.infer<typeof formSchema>) {
     // In a real app, you would register the user here.
-    // For this scaffold, we'll navigate to the pending approval page.
-    console.log(values);
-    router.push("/pending-approval");
+    // For this scaffold, we'll navigate to the pending approval page, passing user info.
+    const params = new URLSearchParams({
+      name: values.name,
+      email: values.email,
+    });
+    router.push(`/pending-approval?${params.toString()}`);
   }
 
   return (
