@@ -18,9 +18,10 @@ export default function BoardPage() {
       return {
         ...boardMember,
         resident,
+        primaryMemberDetails,
         avatar: primaryMemberDetails?.avatar,
       };
-    }).filter(member => member.resident);
+    }).filter(member => member.resident && member.primaryMemberDetails);
   }, [residents, boardMemberData]);
 
   return (
@@ -64,7 +65,7 @@ export default function BoardPage() {
                     <Mail className="h-4 w-4 mt-0.5 text-muted-foreground" />
                     <div>
                         <p className="font-medium">Contact</p>
-                        <a href={`mailto:${member.resident!.contact}`} className="text-primary hover:underline">{member.resident!.contact}</a>
+                        <a href={`mailto:${member.primaryMemberDetails!.email}`} className="text-primary hover:underline">{member.primaryMemberDetails!.email}</a>
                     </div>
                 </div>
             </CardContent>

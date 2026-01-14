@@ -1,4 +1,5 @@
 
+
 export const addresses = [
   "123 Maple St",
   "456 Oak Ave",
@@ -30,38 +31,30 @@ export const pendingApprovals = [
 export const residents = [
   {
     id: "res-1",
-    name: "789 Pine Ln Household",
     address: "789 Pine Ln",
     members: [
-        { name: "John Smith", role: 'user', avatar: "https://picsum.photos/seed/mem1/100/100" },
-        { name: "Jane Smith", role: 'admin', avatar: "https://picsum.photos/seed/mem2/100/100" }
+        { name: "John Smith", email: "jsmith@example.com", role: 'user', avatar: "https://picsum.photos/seed/mem1/100/100" },
+        { name: "Jane Smith", email: "janes@example.com", role: 'admin', avatar: "https://picsum.photos/seed/mem2/100/100" }
     ],
-    contact: "jsmith@example.com",
   },
   {
     id: "res-2",
-    name: "101 Elm Ct Household",
     address: "101 Elm Ct",
-    members: [{ name: "Maria Garcia", role: 'user', avatar: "https://picsum.photos/seed/mem3/100/100" }],
-    contact: "mgarcia@example.com",
+    members: [{ name: "Maria Garcia", email: "mgarcia@example.com", role: 'user', avatar: "https://picsum.photos/seed/mem3/100/100" }],
   },
   {
     id: "res-3",
-    name: "212 Birch Rd Household",
     address: "212 Birch Rd",
     members: [
-        { name: "David Chen", role: 'user', avatar: "https://picsum.photos/seed/mem4/100/100" },
-        { name: "Emily Chen", role: 'user', avatar: "https://picsum.photos/seed/mem5/100/100" },
-        { name: "Leo Chen", role: 'user', avatar: "https://picsum.photos/seed/mem6/100/100" }
+        { name: "David Chen", email: "dchen@example.com", role: 'user', avatar: "https://picsum.photos/seed/mem4/100/100" },
+        { name: "Emily Chen", email: "echen@example.com", role: 'user', avatar: "https://picsum.photos/seed/mem5/100/100" },
+        { name: "Leo Chen", email: "lchen@example.com", role: 'user', avatar: "https://picsum.photos/seed/mem6/100/100" }
     ],
-    contact: "dchen@example.com",
   },
     {
     id: "res-4",
-    name: "333 Cedar Dr Household",
     address: "333 Cedar Dr",
-    members: [{ name: "Sam Jones", role: 'user', avatar: "https://picsum.photos/seed/mem7/100/100" }],
-    contact: "sjones@example.com",
+    members: [{ name: "Sam Jones", email: "sjones@example.com", role: 'user', avatar: "https://picsum.photos/seed/mem7/100/100" }],
   },
 ];
 

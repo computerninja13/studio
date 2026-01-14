@@ -79,9 +79,8 @@ export default function DirectoryPage() {
     const filteredResidents = useMemo(() => {
         if (!searchTerm) return residents;
         return residents.filter(resident => 
-            resident.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
             resident.address.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            resident.members.some(member => member.name.toLowerCase().includes(searchTerm.toLowerCase()))
+            resident.members.some(member => member.name.toLowerCase().includes(searchTerm.toLowerCase()) || member.email.toLowerCase().includes(searchTerm.toLowerCase()))
         );
     }, [searchTerm, residents]);
 
@@ -93,7 +92,7 @@ export default function DirectoryPage() {
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             type="search"
-            placeholder="Search by name, address..."
+            placeholder="Search by name, address, email..."
             className="w-full rounded-lg bg-card pl-8 md:w-[200px] lg:w-[320px]"
             onChange={(e) => setSearchTerm(e.target.value)}
             value={searchTerm}
@@ -119,19 +118,18 @@ export default function DirectoryPage() {
                                     </Avatar>
                                 ))}
                             </div>
-                            <div className="space-y-2">
-                               <div className="flex items-start gap-2">
-                                    <User className="h-4 w-4 text-muted-foreground mt-1" />
-                                    <div className="flex flex-wrap gap-x-2 gap-y-1">
-                                    {resident.members.map(member => (
-                                        <span key={member.name} className="text-sm text-foreground flex items-center">{member.name} {member.role === 'admin' && <Shield className="h-3 w-3 ml-1.5 text-primary"/>}</span>
-                                    ))}
+                            <div className="space-y-3">
+                               {resident.members.map(member => (
+                                 <div key={member.name} className="space-y-1">
+                                    <div className="flex items-center gap-2">
+                                        <User className="h-4 w-4 text-muted-foreground" />
+                                        <span className="text-sm text-foreground flex items-center">{member.name} {member.role === 'admin' && <Shield className="h-3 w-3 ml-1.5 text-primary"/>}</span>
                                     </div>
-                               </div>
-                               <div className="flex items-center gap-2">
-                                    <Mail className="h-4 w-4 text-muted-foreground" />
-                                    <a href={`mailto:${resident.contact}`} className="text-sm text-primary hover:underline">{resident.contact}</a>
-                               </div>
+                                    <div className="flex items-center gap-2 ml-[22px]">
+                                       <a href={`mailto:${member.email}`} className="text-xs text-primary hover:underline">{member.email}</a>
+                                    </div>
+                                 </div>
+                               ))}
                             </div>
                         </CardContent>
                         {user.role === 'admin' && (

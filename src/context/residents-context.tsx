@@ -7,16 +7,15 @@ import { format } from "date-fns";
 
 export type ResidentMember = {
     name: string;
+    email: string;
     role: 'admin' | 'user';
     avatar: string;
 };
 
 export type Resident = {
   id: string;
-  name: string;
   address: string;
   members: ResidentMember[];
-  contact: string;
 };
 
 export type PendingApproval = {
@@ -146,6 +145,7 @@ function residentsReducer(state: ResidentsState, action: Action): ResidentsState
         const newMemberId = `member-${new Date().getTime()}`;
         const newMember: ResidentMember = { 
             name: userToApprove.name, 
+            email: userToApprove.email,
             role: 'user',
             avatar: `https://picsum.photos/seed/${newMemberId}/100/100`,
         };
@@ -166,10 +166,8 @@ function residentsReducer(state: ResidentsState, action: Action): ResidentsState
             const newId = `res-${new Date().getTime()}`;
             const newResident: Resident = {
                 id: newId,
-                name: `${userToApprove.address} Household`,
                 address: userToApprove.address,
                 members: [newMember],
-                contact: userToApprove.email,
             };
             updatedResidents = [...state.residents, newResident];
         }
