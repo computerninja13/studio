@@ -21,8 +21,8 @@ if (process.env.SENDGRID_API_KEY) {
 }
 
 export async function sendEmail(input: Email): Promise<{ success: boolean; error?: string }> {
-  // Use a different `from` address if needed, but ensure it's a verified sender in SendGrid
-  const fromAddress = 'no-reply@example.com'; 
+  // IMPORTANT: Replace this with an email address you have verified in your SendGrid account.
+  const fromAddress = 'your-verified-email@example.com'; 
   console.log(`Attempting to send email from verified sender: ${fromAddress}`);
   
   return sendEmailFlow({ ...input, from: fromAddress });
@@ -35,8 +35,8 @@ const sendEmailFlow = ai.defineFlow(
     outputSchema: z.object({ success: z.boolean(), error: z.string().optional() }),
   },
   async (email) => {
-    if (!process.env.SENDGRID_API_KEY) {
-      const errorMsg = 'SendGrid API Key is not configured.';
+    if (!process.env.SENDGRID_API_KEY || process.env.SENDGRID_API_KEY === "YOUR_API_KEY_HERE") {
+      const errorMsg = 'SendGrid API Key is not configured. Please add it to your .env file.';
       console.error(errorMsg);
       return { success: false, error: errorMsg };
     }
@@ -45,7 +45,7 @@ const sendEmailFlow = ai.defineFlow(
       return { success: true };
     } catch (error: any) {
       console.error('Error sending email:', error.response?.body || error.message);
-      return { success: false, error: error.response?.body?.errors[0]?.message || 'Failed to send email.' };
+      return { success: false, error: error.response?.body?.errors[0]?.message || 'Failed to send email. Ensure your `from` address is verified in SendGrid.' };
     }
   }
 );
