@@ -26,7 +26,7 @@ export default function RootLayout({
         <ResidentsProvider 
           initialResidents={data.residents}
           initialPendingApprovals={data.pendingApprovals}
-          initialAlerts={data.alerts as any}
+          initialAlerts={data.alerts}
           initialRules={data.rulesAndTips}
           initialAddresses={data.addresses}
           initialBoardMembers={data.boardMembers}
@@ -38,5 +38,3 @@ export default function RootLayout({
     </html>
   );
 }
-
-    

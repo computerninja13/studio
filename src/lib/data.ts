@@ -120,30 +120,37 @@ export const events = [
 export const alerts = [
   {
     id: "alert-1",
+    authorId: "res-1",
     category: "Lost Pet",
     title: "Lost Dog: Golden Retriever 'Buddy'",
     timestamp: "2 hours ago",
     author: "Jane Smith",
+    authorEmail: "janes@example.com",
+    authorPhone: "555-555-5678",
     description: "Our dog, Buddy, went missing this afternoon near Pine Lane. He's very friendly and has a blue collar. Please contact us if you see him.",
     image: "https://picsum.photos/seed/dog1/400/300",
     imageHint: "golden retriever"
   },
   {
     id: "alert-2",
+    authorId: "admin-user",
     category: "Found Item",
     title: "Found: Set of Keys",
     timestamp: "1 day ago",
     author: "Admin",
+    authorEmail: "admin@neighborhood.com",
     description: "A set of car and house keys were found on the sidewalk on Oak Ave. Please contact the association to claim.",
     image: "https://picsum.photos/seed/keys1/400/300",
     imageHint: "keys"
   },
   {
     id: "alert-3",
+    authorId: "admin-user",
     category: "Announcement",
     title: "Road Closure on Elm Ct",
     timestamp: "3 days ago",
     author: "Admin",
+    authorEmail: "admin@neighborhood.com",
     description: "Please be aware that Elm Court will be closed for repaving on Friday from 8 AM to 5 PM. Please move your vehicles.",
   },
 ];
