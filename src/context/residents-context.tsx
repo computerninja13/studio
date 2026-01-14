@@ -91,23 +91,42 @@ const ResidentsDispatchContext = createContext<Dispatch | undefined>(undefined);
 function residentsReducer(state: ResidentsState, action: Action): ResidentsState {
   switch (action.type) {
     case "APPROVE_USER": {
-      const userToApprove = state.pendingApprovals.find(p => p.id === action.payload.id);
-      if (!userToApprove) return state;
+        const userToApprove = state.pendingApprovals.find(p => p.id === action.payload.id);
+        if (!userToApprove) return state;
 
-      const newResident: Resident = {
-          id: `res-${new Date().getTime()}`, // simple unique id
-          name: userToApprove.name,
-          address: userToApprove.address,
-          members: [userToApprove.name],
-          contact: userToApprove.email,
-          avatar: `https://picsum.photos/seed/${userToApprove.id}/100/100`,
-      };
+        const existingResident = state.residents.find(r => r.address === userToApprove.address);
 
-      return {
-        ...state,
-        residents: [...state.residents, newResident],
-        pendingApprovals: state.pendingApprovals.filter(p => p.id !== action.payload.id),
-      };
+        let updatedResidents;
+
+        if (existingResident) {
+            // Add member to existing household
+            updatedResidents = state.residents.map(r => {
+                if (r.address === userToApprove.address) {
+                    return {
+                        ...r,
+                        members: [...r.members, userToApprove.name].sort(),
+                    };
+                }
+                return r;
+            });
+        } else {
+            // Create a new household
+            const newResident: Resident = {
+                id: `res-${new Date().getTime()}`,
+                name: `The ${userToApprove.name.split(' ').pop()} Family`, // "The Smith Family"
+                address: userToApprove.address,
+                members: [userToApprove.name],
+                contact: userToApprove.email,
+                avatar: `https://picsum.photos/seed/${userToApprove.id}/100/100`,
+            };
+            updatedResidents = [...state.residents, newResident];
+        }
+
+        return {
+            ...state,
+            residents: updatedResidents,
+            pendingApprovals: state.pendingApprovals.filter(p => p.id !== action.payload.id),
+        };
     }
     case "DENY_USER":
       return {
@@ -166,8 +185,8 @@ function residentsReducer(state: ResidentsState, action: Action): ResidentsState
             addresses: [...state.addresses, action.payload.address].sort(),
         };
     case "ADD_ADDRESSES": {
-        const uniqueAddresses = [...new Set(action.payload.addresses)];
-        const newAddresses = uniqueAddresses.filter(
+        const uniqueNewAddresses = [...new Set(action.payload.addresses)];
+        const newAddresses = uniqueNewAddresses.filter(
             (addr) => !state.addresses.includes(addr)
         );
         if (newAddresses.length === 0) {
