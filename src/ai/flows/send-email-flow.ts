@@ -21,8 +21,8 @@ if (process.env.SENDGRID_API_KEY) {
 }
 
 export async function sendEmail(input: Email): Promise<{ success: boolean; error?: string }> {
-  // IMPORTANT: Replace this with an email address you have verified in your SendGrid account.
-  const fromAddress = 'your-verified-email@example.com'; 
+  // IMPORTANT: Replace this with the email address you verified in your SendGrid account.
+  const fromAddress = 'contact@your-neighborhood.com'; 
   console.log(`Attempting to send email from verified sender: ${fromAddress}`);
   
   return sendEmailFlow({ ...input, from: fromAddress });
