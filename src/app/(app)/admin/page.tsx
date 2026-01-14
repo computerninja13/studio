@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown } from "lucide-react";
+import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown, Download } from "lucide-react";
 import { useResidents, useResidentsDispatch, type ResidentMember } from "@/context/residents-context";
 import { Separator } from "@/components/ui/separator";
 import { useState, useRef } from "react";
@@ -336,6 +336,54 @@ export default function AdminPage() {
       toast({ title: "Board Member Removed", description: "The member has been removed from the board.", variant: 'destructive' });
     }
   };
+
+  const handleDownloadDirectory = () => {
+    const header = ["Address", "Name", "Email", "Phone", "Role"];
+    const csvRows = [header.join(",")];
+
+    const escapeCsvCell = (cell: string | undefined | null) => {
+        if (cell === undefined || cell === null) {
+            return '';
+        }
+        const str = String(cell);
+        if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+            return `"${str.replace(/"/g, '""')}"`;
+        }
+        return str;
+    };
+
+    residents.forEach(resident => {
+        resident.members.forEach(member => {
+            const row = [
+                escapeCsvCell(resident.address),
+                escapeCsvCell(member.name),
+                escapeCsvCell(member.email),
+                escapeCsvCell(member.phone),
+                escapeCsvCell(member.role),
+            ];
+            csvRows.push(row.join(","));
+        });
+    });
+
+    const csvContent = csvRows.join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const link = document.createElement("a");
+    if (link.href) {
+        URL.revokeObjectURL(link.href);
+    }
+    const url = URL.createObjectURL(blob);
+    link.setAttribute("href", url);
+    link.setAttribute("download", "resident_directory.csv");
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    toast({
+        title: "Download Started",
+        description: "Your resident directory is downloading as a CSV file.",
+    });
+};
 
 
   const currentRuleData = editingRule || newRule;
@@ -787,6 +835,27 @@ export default function AdminPage() {
                     </ScrollArea>
                 </CardContent>
             </Card>
+
+            <Card>
+                <CardHeader>
+                    <div className="flex items-center gap-3">
+                        <Users className="w-6 h-6 text-primary" />
+                        <div>
+                            <CardTitle className="text-xl font-bold font-headline">Directory Management</CardTitle>
+                            <CardDescription>
+                            Export the resident directory.
+                            </CardDescription>
+                        </div>
+                    </div>
+                </CardHeader>
+                <CardContent>
+                    <Button onClick={handleDownloadDirectory}>
+                        <Download className="mr-2 h-4 w-4" />
+                        Download Directory as CSV
+                    </Button>
+                </CardContent>
+            </Card>
+
         </div>
     </>
   );
