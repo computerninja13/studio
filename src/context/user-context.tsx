@@ -1,0 +1,87 @@
+
+"use client";
+
+import React, { createContext, useContext, useReducer, ReactNode } from "react";
+import { PlaceHolderImages } from "@/lib/placeholder-images";
+
+const initialUserAvatar = PlaceHolderImages.find(img => img.id === 'user-1');
+
+export type User = {
+  name: string;
+  email: string;
+  avatar: string | null;
+  role: 'admin' | 'user';
+  phone?: string;
+  notifications: {
+    emailNotifications: boolean;
+    pushNotifications: boolean;
+    notificationFrequency: 'immediately' | 'daily' | 'weekly' | 'never';
+  };
+};
+
+type Action = 
+    | { type: 'update_profile', payload: { name: string, email: string, phone: string, avatar: string | null } }
+    | { type: 'update_notification_settings', payload: Partial<User['notifications']> };
+type Dispatch = (action: Action) => void;
+
+const initialState: User = {
+  name: "John Doe",
+  email: "john.doe@example.com",
+  avatar: initialUserAvatar?.imageUrl || null,
+  role: 'admin',
+  notifications: {
+    emailNotifications: true,
+    pushNotifications: false,
+    notificationFrequency: "immediately",
+  },
+};
+
+const UserStateContext = createContext<User | undefined>(undefined);
+const UserDispatchContext = createContext<Dispatch | undefined>(undefined);
+
+function userReducer(state: User, action: Action): User {
+  switch (action.type) {
+    case 'update_profile':
+        return {
+            ...state,
+            ...action.payload
+        }
+    case "update_notification_settings":
+        return {
+            ...state,
+            notifications: {
+                ...state.notifications,
+                ...action.payload
+            }
+        }
+    default:
+      return state;
+  }
+}
+
+export function UserProvider({ children }: { children: ReactNode }) {
+  const [state, dispatch] = useReducer(userReducer, initialState);
+  return (
+    <UserStateContext.Provider value={state}>
+      <UserDispatchContext.Provider value={dispatch}>
+        {children}
+      </UserDispatchContext.Provider>
+    </UserStateContext.Provider>
+  );
+}
+
+export function useUser() {
+  const context = useContext(UserStateContext);
+  if (context === undefined) {
+    throw new Error("useUser must be used within a UserProvider");
+  }
+  return context;
+}
+
+export function useUserDispatch() {
+  const context = useContext(UserDispatchContext);
+  if (context === undefined) {
+    throw new Error("useUserDispatch must be used within a UserProvider");
+  }
+  return context;
+}

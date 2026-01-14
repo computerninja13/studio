@@ -13,9 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
 import { DialogTrigger } from '@radix-ui/react-dialog';
-import { useUser as useFirebaseAuthUser } from '@/firebase';
-import { useMemo as useMemoHook } from 'react';
-
+import { useUser } from '@/context/user-context';
 
 function ManageResidentDialog({ resident }: { resident: Resident }) {
     const dispatch = useResidentsDispatch();
@@ -75,18 +73,7 @@ function ManageResidentDialog({ resident }: { resident: Resident }) {
 export default function DirectoryPage() {
     const [searchTerm, setSearchTerm] = useState("");
     const { residents, boardMembers } = useResidents();
-    const { user } = useFirebaseAuthUser();
-
-    const userRole = useMemoHook(() => {
-      if (!user) return 'user';
-      const resident = residents.find(r => r.members.some(m => m.email === user.email));
-      if (resident) {
-        const member = resident.members.find(m => m.email === user.email);
-        return member?.role || 'user';
-      }
-      return 'user';
-    }, [user, residents]);
-
+    const user = useUser();
 
     const isBoardMember = (residentId: string, memberName: string) => {
         return boardMembers.some(bm => bm.residentId === residentId && bm.primaryMember === memberName);
@@ -161,7 +148,7 @@ export default function DirectoryPage() {
                                ))}
                             </div>
                         </CardContent>
-                        {userRole === 'admin' && (
+                        {user.role === 'admin' && (
                              <CardFooter>
                                 <DialogTrigger asChild>
                                     <Button variant="ghost" className="w-full">
