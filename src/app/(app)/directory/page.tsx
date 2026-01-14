@@ -5,7 +5,7 @@ import { useState, useMemo } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Mail, Search, User, Shield, Settings as SettingsIcon, Phone } from 'lucide-react';
+import { Mail, Search, User, Shield, Settings as SettingsIcon, Phone, UserCheck } from 'lucide-react';
 import { useResidents, useResidentsDispatch, type Resident } from '@/context/residents-context';
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -72,8 +72,10 @@ function ManageResidentDialog({ resident }: { resident: Resident }) {
 
 export default function DirectoryPage() {
     const [searchTerm, setSearchTerm] = useState("");
-    const { residents } = useResidents();
+    const { residents, boardMembers } = useResidents();
     const user = useUser();
+
+    const boardMemberIds = useMemo(() => new Set(boardMembers.map(bm => bm.residentId)), [boardMembers]);
 
     const filteredResidents = useMemo(() => {
         if (!searchTerm) return residents;
@@ -110,7 +112,15 @@ export default function DirectoryPage() {
                 <Dialog key={resident.id}>
                     <Card className="transform transition-all duration-300 hover:scale-105 hover:shadow-xl flex flex-col">
                         <CardHeader>
-                            <CardTitle>{resident.address}</CardTitle>
+                            <div className="flex justify-between items-start">
+                                <CardTitle>{resident.address}</CardTitle>
+                                {boardMemberIds.has(resident.id) && (
+                                    <Badge variant="secondary" className="gap-1">
+                                        <UserCheck className="h-3 w-3" />
+                                        Board Member
+                                    </Badge>
+                                )}
+                            </div>
                         </CardHeader>
                         <CardContent className="flex-1 space-y-4">
                             <div className="flex -space-x-2 overflow-hidden">
@@ -167,5 +177,3 @@ export default function DirectoryPage() {
     </>
   );
 }
-
-    

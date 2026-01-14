@@ -17,11 +17,18 @@ export type User = {
     pushNotifications: boolean;
     notificationFrequency: 'immediately' | 'daily' | 'weekly' | 'never';
   };
+  subscriptions: {
+    newsletters: boolean;
+    events: boolean;
+    alerts: boolean;
+  }
 };
 
 type Action = 
     | { type: 'update_profile', payload: { name: string, email: string, phone: string, avatar: string | null } }
-    | { type: 'update_notification_settings', payload: Partial<User['notifications']> };
+    | { type: 'update_notification_settings', payload: Partial<User['notifications']> }
+    | { type: 'update_subscription_settings', payload: Partial<User['subscriptions']> };
+
 type Dispatch = (action: Action) => void;
 
 const initialState: User = {
@@ -34,6 +41,11 @@ const initialState: User = {
     pushNotifications: false,
     notificationFrequency: "immediately",
   },
+  subscriptions: {
+    newsletters: true,
+    events: true,
+    alerts: true,
+  }
 };
 
 const UserStateContext = createContext<User | undefined>(undefined);
@@ -51,6 +63,14 @@ function userReducer(state: User, action: Action): User {
             ...state,
             notifications: {
                 ...state.notifications,
+                ...action.payload
+            }
+        }
+    case "update_subscription_settings":
+        return {
+            ...state,
+            subscriptions: {
+                ...state.subscriptions,
                 ...action.payload
             }
         }
@@ -85,5 +105,3 @@ export function useUserDispatch() {
   }
   return context;
 }
-
-    

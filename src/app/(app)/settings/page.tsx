@@ -21,7 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Bell, Trash2 } from "lucide-react";
+import { Bell, Trash2, Newspaper, Calendar, Megaphone } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useUser, useUserDispatch } from "@/context/user-context";
 
@@ -59,6 +59,23 @@ export default function SettingsPage() {
       dispatch({
         type: 'update_notification_settings',
         payload: { [key]: value }
+      })
+      toast({
+        title: "Settings Updated",
+        description: "Your notification preferences have been saved."
+      })
+    }
+  }
+
+  const handleSubscriptionChange = (key: keyof User['subscriptions'], value: boolean) => {
+     if (dispatch) {
+      dispatch({
+        type: 'update_subscription_settings',
+        payload: { [key]: value }
+      })
+      toast({
+        title: "Subscriptions Updated",
+        description: "Your email subscription preferences have been saved."
       })
     }
   }
@@ -130,6 +147,62 @@ export default function SettingsPage() {
             </div>
           </CardContent>
         </Card>
+        
+        <Card>
+          <CardHeader>
+            <CardTitle>Email Subscriptions</CardTitle>
+            <CardDescription>
+              Choose which types of emails you want to receive.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2">
+              <div className="flex items-center justify-between p-4 rounded-lg border">
+                <div className="flex items-center gap-3">
+                  <Newspaper className="w-5 h-5 text-muted-foreground" />
+                  <div>
+                    <p className="font-medium">Newsletters</p>
+                    <p className="text-sm text-muted-foreground">
+                      Receive periodic newsletters with community news.
+                    </p>
+                  </div>
+                </div>
+                <Switch
+                  checked={user.subscriptions.newsletters}
+                  onCheckedChange={(checked) => handleSubscriptionChange('newsletters', checked)}
+                />
+              </div>
+               <div className="flex items-center justify-between p-4 rounded-lg border">
+                <div className="flex items-center gap-3">
+                  <Calendar className="w-5 h-5 text-muted-foreground" />
+                  <div>
+                    <p className="font-medium">Event Announcements</p>
+                    <p className="text-sm text-muted-foreground">
+                      Get notified about upcoming neighborhood events.
+                    </p>
+                  </div>
+                </div>
+                <Switch
+                  checked={user.subscriptions.events}
+                  onCheckedChange={(checked) => handleSubscriptionChange('events', checked)}
+                />
+              </div>
+               <div className="flex items-center justify-between p-4 rounded-lg border">
+                <div className="flex items-center gap-3">
+                  <Megaphone className="w-5 h-5 text-muted-foreground" />
+                  <div>
+                    <p className="font-medium">Neighborhood Alerts</p>
+                    <p className="text-sm text-muted-foreground">
+                      Receive important alerts (e.g., lost pets, safety).
+                    </p>
+                  </div>
+                </div>
+                <Switch
+                  checked={user.subscriptions.alerts}
+                  onCheckedChange={(checked) => handleSubscriptionChange('alerts', checked)}
+                />
+              </div>
+          </CardContent>
+        </Card>
 
         <Card>
           <CardHeader>
@@ -196,5 +269,3 @@ export default function SettingsPage() {
     </>
   );
 }
-
-    

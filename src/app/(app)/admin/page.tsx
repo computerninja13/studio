@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown } from "lucide-react";
+import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown, Copy } from "lucide-react";
 import { useResidents, useResidentsDispatch, type PendingApproval } from "@/context/residents-context";
 import { Separator } from "@/components/ui/separator";
 import { useState, useRef } from "react";
@@ -35,6 +35,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
+import { sendWelcomeEmail } from "./actions";
 
 
 export default function AdminPage() {
@@ -44,6 +45,8 @@ export default function AdminPage() {
   
   const [isRuleDialogOpen, setIsRuleDialogOpen] = useState(false);
   const [editingRule, setEditingRule] = useState<RuleAndTip | null>(null);
+  const [isApprovalDialogOpen, setIsApprovalDialogOpen] = useState(false);
+  const [approvedUserInfo, setApprovedUserInfo] = useState<{name: string, email: string} | null>(null);
 
   const initialNewRuleState = {
     id: `rule-${new Date().getTime()}`,
@@ -74,14 +77,37 @@ export default function AdminPage() {
   const [responsibilitiesInput, setResponsibilitiesInput] = useState("");
 
 
-  const handleApprove = (id: string) => {
+  const handleApprove = (approval: PendingApproval) => {
     if (dispatch) {
-      dispatch({ type: 'APPROVE_USER', payload: { id } });
+      dispatch({ type: 'APPROVE_USER', payload: { id: approval.id } });
+      setApprovedUserInfo({ name: approval.name, email: approval.email });
+      setIsApprovalDialogOpen(true);
       toast({
         title: "User Approved",
-        description: "The user now has access to the neighborhood hub.",
+        description: "Remember to send them a welcome email!",
       });
     }
+  };
+  
+  const handleSendWelcomeEmail = async () => {
+    if (!approvedUserInfo) return;
+    
+    const result = await sendWelcomeEmail(approvedUserInfo.email, approvedUserInfo.name);
+
+    if (result.success) {
+      toast({
+        title: "Welcome Email Sent",
+        description: `An email has been sent to ${approvedUserInfo.name}.`,
+      });
+    } else {
+      toast({
+        title: "Failed to Send Email",
+        description: result.error || "An unknown error occurred.",
+        variant: "destructive",
+      });
+    }
+    setIsApprovalDialogOpen(false);
+    setApprovedUserInfo(null);
   };
 
   const handleDeny = (id: string) => {
@@ -223,7 +249,7 @@ export default function AdminPage() {
     }
 
     if (dispatch) {
-      dispatch({ type: "DELETE_ADDRESS", payload: { address } });
+      dispatch({ type: "DELETE_ADDRESS", payload: { address: address } });
       toast({
         title: "Address Removed",
         description: `${address} has been removed.`,
@@ -331,7 +357,7 @@ export default function AdminPage() {
 
   const handleDeleteBoardMember = (residentId: string) => {
     if (dispatch) {
-      dispatch({ type: 'DELETE_BOARD_MEMBER', payload: { residentId } });
+      dispatch({ type: 'DELETE_BOARD_MEMBER', payload: { residentId: residentId } });
       toast({ title: "Board Member Removed", description: "The member has been removed from the board.", variant: 'destructive' });
     }
   };
@@ -364,6 +390,37 @@ export default function AdminPage() {
                 </div>
             </CardHeader>
             <CardContent>
+                <Dialog open={isApprovalDialogOpen} onOpenChange={setIsApprovalDialogOpen}>
+                    <DialogContent>
+                        <DialogHeader>
+                            <DialogTitle>Resident Approved!</DialogTitle>
+                            <DialogDescription>
+                                An email can now be sent to {approvedUserInfo?.name} to welcome them to the neighborhood hub.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <div className="mt-4 p-4 bg-muted rounded-md space-y-2">
+                            <p className="font-medium">{approvedUserInfo?.name}</p>
+                            <div className="flex items-center gap-2">
+                                <p className="text-muted-foreground">{approvedUserInfo?.email}</p>
+                                <Button 
+                                    variant="ghost" 
+                                    size="icon" 
+                                    className="h-7 w-7"
+                                    onClick={() => {
+                                        navigator.clipboard.writeText(approvedUserInfo?.email || '');
+                                        toast({ title: "Email Copied!" });
+                                    }}
+                                >
+                                    <Copy className="h-4 w-4"/>
+                                </Button>
+                            </div>
+                        </div>
+                        <DialogFooter className="mt-4">
+                            <Button variant="outline" onClick={() => { setIsApprovalDialogOpen(false); setApprovedUserInfo(null); }}>Skip for now</Button>
+                            <Button onClick={handleSendWelcomeEmail}>Send Welcome Email</Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
                 <Table>
                 <TableHeader>
                     <TableRow>
@@ -388,7 +445,7 @@ export default function AdminPage() {
                             <Button variant="outline" size="sm" onClick={() => handleDeny(approval.id)}>
                             Deny
                             </Button>
-                            <Button size="sm" onClick={() => handleApprove(approval.id)}>
+                            <Button size="sm" onClick={() => handleApprove(approval)}>
                             Approve
                             </Button>
                         </TableCell>
@@ -727,13 +784,15 @@ export default function AdminPage() {
 
             <Card>
                 <CardHeader>
-                    <div className="flex items-center gap-3">
-                        <Home className="w-6 h-6 text-primary" />
-                        <div>
-                            <CardTitle className="text-xl font-bold font-headline">Manage Valid Addresses</CardTitle>
-                            <CardDescription>
-                            Add or remove addresses available for user registration.
-                            </CardDescription>
+                    <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                            <Home className="w-6 h-6 text-primary" />
+                            <div>
+                                <CardTitle className="text-xl font-bold font-headline">Manage Valid Addresses</CardTitle>
+                                <CardDescription>
+                                Add or remove addresses available for user registration.
+                                </CardDescription>
+                            </div>
                         </div>
                     </div>
                 </CardHeader>
@@ -790,5 +849,3 @@ export default function AdminPage() {
     </>
   );
 }
-
-    
