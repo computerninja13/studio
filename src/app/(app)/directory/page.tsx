@@ -132,7 +132,6 @@ export default function DirectoryPage() {
                                         <User className="h-4 w-4 text-muted-foreground" />
                                         <span className="text-sm text-foreground flex items-center gap-1.5">
                                             {member.name} 
-                                            {member.role === 'admin' && <Badge variant="secondary" className="gap-1 pl-1.5"><Shield className="h-3 w-3"/>Admin</Badge>}
                                             {boardMemberNames.has(member.name) && (
                                                 <Badge variant="secondary" className="gap-1">
                                                     <UserCheck className="h-3 w-3" />
