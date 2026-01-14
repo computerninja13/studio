@@ -82,7 +82,6 @@ type ResidentsState = {
 };
 
 type Action = 
-  | { type: "SET_INITIAL_DATA"; payload: Omit<ResidentsState, 'pendingApprovals' | 'pendingAlerts'> }
   | { type: "ADD_PENDING_APPROVAL"; payload: PendingApproval }
   | { type: "APPROVE_USER"; payload: { id: string }; }
   | { type: "DENY_USER"; payload: { id: string }; }
@@ -129,15 +128,6 @@ const sortResidentsByAddress = (residents: Resident[]) => {
 
 function residentsReducer(state: ResidentsState, action: Action): ResidentsState {
   switch (action.type) {
-    case "SET_INITIAL_DATA":
-        return {
-            ...state,
-            residents: sortResidentsByAddress(action.payload.residents),
-            alerts: action.payload.alerts,
-            rulesAndTips: action.payload.rulesAndTips,
-            addresses: action.payload.addresses,
-            boardMembers: action.payload.boardMembers
-        };
     case "ADD_PENDING_APPROVAL":
         return {
             ...state,
@@ -204,7 +194,15 @@ function residentsReducer(state: ResidentsState, action: Action): ResidentsState
         const newAlert: Alert = {
             id: `alert-${new Date().getTime()}`,
             timestamp: format(new Date(), "PP"),
-            ...alertToApprove,
+            authorId: alertToApprove.authorId,
+            author: alertToApprove.author,
+            authorEmail: alertToApprove.authorEmail,
+            authorPhone: alertToApprove.authorPhone,
+            category: alertToApprove.category,
+            title: alertToApprove.title,
+            description: alertToApprove.description,
+            image: alertToApprove.image,
+            imageHint: alertToApprove.imageHint,
         };
         
         return {
@@ -338,13 +336,13 @@ export function ResidentsProvider({
 }) {
     const [state, dispatch] = useReducer(residentsReducer, {
         ...initialState,
-        residents: sortResidentsByAddress(initialResidents),
-        pendingApprovals: initialPendingApprovals,
-        alerts: initialAlerts,
+        residents: sortResidentsByAddress(initialResidents || []),
+        pendingApprovals: initialPendingApprovals || [],
+        alerts: initialAlerts || [],
         pendingAlerts: [], // Start with no pending alerts from mock
-        rulesAndTips: initialRules,
-        addresses: initialAddresses.sort(),
-        boardMembers: initialBoardMembers,
+        rulesAndTips: initialRules || [],
+        addresses: (initialAddresses || []).sort(),
+        boardMembers: initialBoardMembers || [],
     });
 
 
@@ -372,5 +370,3 @@ export function useResidentsDispatch() {
   }
   return context;
 }
-
-    
