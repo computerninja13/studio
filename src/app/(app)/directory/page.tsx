@@ -109,7 +109,6 @@ export default function DirectoryPage() {
                     <Card className="transform transition-all duration-300 hover:scale-105 hover:shadow-xl flex flex-col">
                         <CardHeader>
                             <CardTitle>{resident.address}</CardTitle>
-                            <CardDescription>{resident.name}</CardDescription>
                         </CardHeader>
                         <CardContent className="flex-1 space-y-4">
                             <div className="flex -space-x-2 overflow-hidden">

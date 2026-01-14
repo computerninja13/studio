@@ -104,6 +104,28 @@ const initialState: ResidentsState = {
   boardMembers: initialBoardMembers,
 };
 
+// Custom sort function for addresses
+const sortResidentsByAddress = (residents: Resident[]) => {
+  const getStreetInfo = (address: string) => {
+    const match = address.match(/^(\d+)\s+(.*)$/);
+    if (!match) return { number: Infinity, street: address.toLowerCase() };
+    const streetName = match[2].toLowerCase();
+    const houseNumber = parseInt(match[1], 10);
+    return { number: houseNumber, street: streetName };
+  };
+
+  return [...residents].sort((a, b) => {
+    const aInfo = getStreetInfo(a.address);
+    const bInfo = getStreetInfo(b.address);
+
+    if (aInfo.street < bInfo.street) return -1;
+    if (aInfo.street > bInfo.street) return 1;
+    if (aInfo.number < bInfo.number) return -1;
+    if (aInfo.number > bInfo.number) return 1;
+    return 0;
+  });
+};
+
 const ResidentsStateContext = createContext<ResidentsState | undefined>(undefined);
 const ResidentsDispatchContext = createContext<Dispatch | undefined>(undefined);
 
@@ -154,7 +176,7 @@ function residentsReducer(state: ResidentsState, action: Action): ResidentsState
 
         return {
             ...state,
-            residents: updatedResidents.sort((a, b) => a.address.localeCompare(b.address)),
+            residents: sortResidentsByAddress(updatedResidents),
             pendingApprovals: state.pendingApprovals.filter(p => p.id !== action.payload.id),
         };
     }
@@ -281,7 +303,7 @@ export function ResidentsProvider({ children }: { children: ReactNode }) {
   const sortedState = useMemo(() => {
     return {
         ...state,
-        residents: [...state.residents].sort((a,b) => a.address.localeCompare(b.address)),
+        residents: sortResidentsByAddress(state.residents),
     };
   }, [state]);
 
