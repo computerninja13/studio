@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload } from "lucide-react";
+import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown } from "lucide-react";
 import { useResidents, useResidentsDispatch } from "@/context/residents-context";
 import { Separator } from "@/components/ui/separator";
 import { useState, useRef } from "react";
@@ -31,11 +31,15 @@ import { Textarea } from "@/components/ui/textarea";
 import Image from "next/image";
 import { WysiwygEditor } from "@/components/ui/wysiwyg-editor";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import type { RuleAndTip } from "@/context/residents-context";
+import type { RuleAndTip, BoardMember, Resident } from "@/context/residents-context";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
+import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
+import { cn } from "@/lib/utils";
+
 
 export default function AdminPage() {
-  const { pendingApprovals, pendingAlerts, rulesAndTips, addresses, residents } = useResidents();
+  const { pendingApprovals, pendingAlerts, rulesAndTips, addresses, residents, boardMembers } = useResidents();
   const dispatch = useResidentsDispatch();
   const { toast } = useToast();
   
@@ -57,6 +61,19 @@ export default function AdminPage() {
   const addressCsvInputRef = useRef<HTMLInputElement>(null);
   
   const [newAddress, setNewAddress] = useState("");
+
+  const [isBoardMemberDialogOpen, setIsBoardMemberDialogOpen] = useState(false);
+  const [editingBoardMember, setEditingBoardMember] = useState<BoardMember | null>(null);
+  
+  const initialNewBoardMemberState: Omit<BoardMember, 'primaryMember'> = {
+    residentId: '',
+    district: '',
+    responsibilities: [],
+  };
+  const [newBoardMember, setNewBoardMember] = useState(initialNewBoardMemberState);
+  const [openResidentSelect, setOpenResidentSelect] = useState(false);
+  const [responsibilitiesInput, setResponsibilitiesInput] = useState("");
+
 
   const handleApprove = (id: string) => {
     if (dispatch) {
@@ -224,7 +241,7 @@ export default function AdminPage() {
     reader.onload = (e) => {
       const text = e.target?.result;
       if (typeof text === 'string') {
-        const lines = text.split('\n').map(line => line.trim()).filter(line => line);
+        const lines = [...new Set(text.split('\n').map(line => line.trim()).filter(line => line))];
         if (dispatch) {
           dispatch({ type: 'ADD_ADDRESSES', payload: { addresses: lines } });
           toast({
@@ -255,10 +272,80 @@ export default function AdminPage() {
     setEditingRule(null);
     setNewRule(initialNewRuleState);
   };
+  
+  const openBoardMemberDialog = (member?: BoardMember) => {
+    if (member) {
+      setEditingBoardMember(member);
+      setResponsibilitiesInput(member.responsibilities.join(', '));
+    } else {
+      setEditingBoardMember(null);
+      setNewBoardMember(initialNewBoardMemberState);
+      setResponsibilitiesInput("");
+    }
+    setIsBoardMemberDialogOpen(true);
+  };
+
+  const closeBoardMemberDialog = () => {
+    setIsBoardMemberDialogOpen(false);
+    setEditingBoardMember(null);
+    setNewBoardMember(initialNewBoardMemberState);
+    setResponsibilitiesInput("");
+  };
+  
+  const handleSaveBoardMember = () => {
+      const currentData = editingBoardMember || newBoardMember;
+      const residentId = currentData.residentId;
+      const district = editingBoardMember ? editingBoardMember.district : newBoardMember.district;
+  
+      if (!residentId || !district) {
+          toast({ title: "Missing Information", description: "Please select a resident and enter a district.", variant: "destructive" });
+          return;
+      }
+  
+      const resident = residents.find(r => r.id === residentId);
+      if (!resident) {
+        toast({ title: "Invalid Resident", description: "The selected resident could not be found.", variant: "destructive" });
+        return;
+      }
+
+      // The primary member is one of the members of the household. 
+      // It's not guaranteed to be a specific member, so we'll pick the first one.
+      const primaryMember = resident.members[0] || resident.name;
+
+  
+      const payload: BoardMember = {
+          residentId,
+          primaryMember,
+          district,
+          responsibilities: responsibilitiesInput.split(',').map(r => r.trim()).filter(Boolean),
+      };
+  
+      if (dispatch) {
+          dispatch({ type: editingBoardMember ? 'UPDATE_BOARD_MEMBER' : 'ADD_BOARD_MEMBER', payload });
+          toast({
+              title: editingBoardMember ? "Board Member Updated" : "Board Member Added",
+              description: `The board member has been successfully ${editingBoardMember ? 'updated' : 'added'}.`
+          });
+      }
+      closeBoardMemberDialog();
+  };
+
+  const handleDeleteBoardMember = (residentId: string) => {
+    if (dispatch) {
+      dispatch({ type: 'DELETE_BOARD_MEMBER', payload: { residentId } });
+      toast({ title: "Board Member Removed", description: "The member has been removed from the board.", variant: 'destructive' });
+    }
+  };
+
 
   const currentRuleData = editingRule || newRule;
   const setCurrentRuleData = (editingRule ? setEditingRule : setNewRule) as React.Dispatch<React.SetStateAction<any>>;
 
+  // Logic for board member dialog
+  const isEditingBoardMember = !!editingBoardMember;
+  const boardMemberData = isEditingBoardMember ? editingBoardMember : newBoardMember;
+  const setBoardMemberData = isEditingBoardMember ? setEditingBoardMember : setNewBoardMember as any;
+  const getResidentName = (residentId: string) => residents.find(r => r.id === residentId)?.name || 'Unknown Resident';
 
   return (
     <>
@@ -511,6 +598,136 @@ export default function AdminPage() {
 
             <Card>
                 <CardHeader>
+                    <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                            <Users className="w-6 h-6 text-primary" />
+                            <div>
+                                <CardTitle className="text-xl font-bold font-headline">Manage Board of Directors</CardTitle>
+                                <CardDescription>Add, edit, or remove board members.</CardDescription>
+                            </div>
+                        </div>
+                        <Button onClick={() => openBoardMemberDialog()}>
+                            <PlusCircle className="mr-2 h-4 w-4" />
+                            Add Member
+                        </Button>
+                    </div>
+                </CardHeader>
+                <CardContent>
+                    <Dialog open={isBoardMemberDialogOpen} onOpenChange={setIsBoardMemberDialogOpen}>
+                        <DialogContent>
+                            <DialogHeader>
+                                <DialogTitle>{isEditingBoardMember ? 'Edit' : 'Add'} Board Member</DialogTitle>
+                                <DialogDescription>
+                                    Select a resident and assign their role on the board.
+                                </DialogDescription>
+                            </DialogHeader>
+                            <div className="grid gap-4 py-4">
+                                <div className="space-y-2">
+                                    <Label>Resident</Label>
+                                    <Popover open={openResidentSelect} onOpenChange={setOpenResidentSelect}>
+                                        <PopoverTrigger asChild>
+                                            <Button variant="outline" role="combobox" className="w-full justify-between" disabled={isEditingBoardMember}>
+                                                {boardMemberData.residentId ? getResidentName(boardMemberData.residentId) : "Select a resident..."}
+                                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                            </Button>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-[--radix-popover-trigger-width)] p-0">
+                                            <Command>
+                                                <CommandInput placeholder="Search residents..." />
+                                                <CommandList>
+                                                <CommandEmpty>No residents found.</CommandEmpty>
+                                                <CommandGroup>
+                                                    {residents.map((resident) => (
+                                                        <CommandItem
+                                                            key={resident.id}
+                                                            value={resident.id}
+                                                            onSelect={(currentValue) => {
+                                                                setBoardMemberData({ ...boardMemberData, residentId: currentValue });
+                                                                setOpenResidentSelect(false);
+                                                            }}
+                                                        >
+                                                            <Check className={cn("mr-2 h-4 w-4", boardMemberData.residentId === resident.id ? "opacity-100" : "opacity-0")} />
+                                                            {resident.name} ({resident.address})
+                                                        </CommandItem>
+                                                    ))}
+                                                </CommandGroup>
+                                                </CommandList>
+                                            </Command>
+                                        </PopoverContent>
+                                    </Popover>
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="district">District</Label>
+                                    <Input id="district" value={boardMemberData.district} onChange={(e) => setBoardMemberData({ ...boardMemberData, district: e.target.value })} />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="responsibilities">Responsibilities (comma-separated)</Label>
+                                    <Input id="responsibilities" value={responsibilitiesInput} onChange={(e) => setResponsibilitiesInput(e.target.value)} />
+                                </div>
+                            </div>
+                            <DialogFooter>
+                                <Button variant="outline" onClick={closeBoardMemberDialog}>Cancel</Button>
+                                <Button onClick={handleSaveBoardMember}>{isEditingBoardMember ? 'Save Changes' : 'Add Member'}</Button>
+                            </DialogFooter>
+                        </DialogContent>
+                    </Dialog>
+
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Name</TableHead>
+                                <TableHead>District</TableHead>
+                                <TableHead>Responsibilities</TableHead>
+                                <TableHead className="text-right">Actions</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {boardMembers.length > 0 ? (
+                                boardMembers.map((member) => (
+                                    <TableRow key={member.residentId}>
+                                        <TableCell className="font-medium">{getResidentName(member.residentId)}</TableCell>
+                                        <TableCell>{member.district}</TableCell>
+                                        <TableCell>
+                                            <div className="flex flex-wrap gap-1">
+                                                {member.responsibilities.map(r => <Badge key={r} variant="secondary">{r}</Badge>)}
+                                            </div>
+                                        </TableCell>
+                                        <TableCell className="text-right space-x-2">
+                                            <Button variant="outline" size="icon" onClick={() => openBoardMemberDialog(member)}>
+                                                <Pencil className="h-4 w-4" />
+                                            </Button>
+                                            <AlertDialog>
+                                                <AlertDialogTrigger asChild>
+                                                    <Button variant="destructive" size="icon">
+                                                        <Trash2 className="h-4 w-4" />
+                                                    </Button>
+                                                </AlertDialogTrigger>
+                                                <AlertDialogContent>
+                                                    <AlertDialogHeader>
+                                                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                        <AlertDialogDescription>This will remove this member from the board of directors. It will not remove the resident from the directory.</AlertDialogDescription>
+                                                    </AlertDialogHeader>
+                                                    <AlertDialogFooter>
+                                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                        <AlertDialogAction onClick={() => handleDeleteBoardMember(member.residentId)}>Continue</AlertDialogAction>
+                                                    </AlertDialogFooter>
+                                                </AlertDialogContent>
+                                            </AlertDialog>
+                                        </TableCell>
+                                    </TableRow>
+                                ))
+                            ) : (
+                                <TableRow>
+                                    <TableCell colSpan={4} className="h-24 text-center">No board members assigned.</TableCell>
+                                </TableRow>
+                            )}
+                        </TableBody>
+                    </Table>
+                </CardContent>
+            </Card>
+
+            <Card>
+                <CardHeader>
                     <div className="flex items-center gap-3">
                         <Home className="w-6 h-6 text-primary" />
                         <div>
@@ -574,6 +791,8 @@ export default function AdminPage() {
     </>
   );
 }
+
+    
 
     
 

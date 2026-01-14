@@ -2,7 +2,7 @@
 "use client";
 
 import React, { createContext, useContext, useReducer, ReactNode, useMemo } from "react";
-import { residents as initialResidents, pendingApprovals as initialPendingApprovals, alerts as initialAlerts, rulesAndTips as initialRulesAndTips, addresses as initialAddresses } from "@/lib/data";
+import { residents as initialResidents, pendingApprovals as initialPendingApprovals, alerts as initialAlerts, rulesAndTips as initialRulesAndTips, addresses as initialAddresses, boardMembers as initialBoardMembers } from "@/lib/data";
 import { format } from "date-fns";
 
 export type Resident = {
@@ -52,6 +52,13 @@ export type RuleAndTip = {
     pdfUrl?: string;
 };
 
+export type BoardMember = {
+    residentId: string;
+    primaryMember: string;
+    district: string;
+    responsibilities: string[];
+};
+
 type ResidentsState = {
   residents: Resident[];
   pendingApprovals: PendingApproval[];
@@ -59,6 +66,7 @@ type ResidentsState = {
   pendingAlerts: PendingAlert[];
   rulesAndTips: RuleAndTip[];
   addresses: string[];
+  boardMembers: BoardMember[];
 };
 
 type Action = 
@@ -72,7 +80,10 @@ type Action =
   | { type: "DELETE_RULE"; payload: { id: string } }
   | { type: "ADD_ADDRESS"; payload: { address: string } }
   | { type: "ADD_ADDRESSES"; payload: { addresses: string[] } }
-  | { type: "DELETE_ADDRESS"; payload: { address: string } };
+  | { type: "DELETE_ADDRESS"; payload: { address: string } }
+  | { type: "ADD_BOARD_MEMBER"; payload: BoardMember }
+  | { type: "UPDATE_BOARD_MEMBER"; payload: BoardMember }
+  | { type: "DELETE_BOARD_MEMBER"; payload: { residentId: string } };
 
 type Dispatch = (action: Action) => void;
 
@@ -83,6 +94,7 @@ const initialState: ResidentsState = {
   pendingAlerts: [],
   rulesAndTips: initialRulesAndTips,
   addresses: initialAddresses,
+  boardMembers: initialBoardMembers,
 };
 
 const ResidentsStateContext = createContext<ResidentsState | undefined>(undefined);
@@ -202,6 +214,27 @@ function residentsReducer(state: ResidentsState, action: Action): ResidentsState
             ...state,
             addresses: state.addresses.filter(addr => addr !== action.payload.address),
         };
+    case "ADD_BOARD_MEMBER":
+        // Prevent adding a resident who is already a board member
+        if (state.boardMembers.some(m => m.residentId === action.payload.residentId)) {
+            return state;
+        }
+        return {
+            ...state,
+            boardMembers: [...state.boardMembers, action.payload],
+        };
+    case "UPDATE_BOARD_MEMBER":
+        return {
+            ...state,
+            boardMembers: state.boardMembers.map(member =>
+                member.residentId === action.payload.residentId ? action.payload : member
+            ),
+        };
+    case "DELETE_BOARD_MEMBER":
+        return {
+            ...state,
+            boardMembers: state.boardMembers.filter(m => m.residentId !== action.payload.residentId),
+        };
     default:
       return state;
   }
@@ -238,3 +271,5 @@ export function useResidentsDispatch() {
   }
   return context;
 }
+
+    
