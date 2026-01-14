@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardFooter, CardDescription }
 import { Input } from "@/components/ui/input";
 import { Mail, Search, User, Shield, Settings as SettingsIcon, Phone } from 'lucide-react';
 import { useResidents, useResidentsDispatch, type Resident } from '@/context/residents-context';
-import { Button } from '@/components/ui/button';
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
@@ -167,3 +167,5 @@ export default function DirectoryPage() {
     </>
   );
 }
+
+    
