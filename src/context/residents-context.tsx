@@ -5,11 +5,16 @@ import React, { createContext, useContext, useReducer, ReactNode, useMemo } from
 import { residents as initialResidents, pendingApprovals as initialPendingApprovals, alerts as initialAlerts, rulesAndTips as initialRulesAndTips, addresses as initialAddresses, boardMembers as initialBoardMembers } from "@/lib/data";
 import { format } from "date-fns";
 
+export type ResidentMember = {
+    name: string;
+    role: 'admin' | 'user';
+};
+
 export type Resident = {
   id: string;
   name: string;
   address: string;
-  members: string[];
+  members: ResidentMember[];
   contact: string;
   avatar: string;
 };
@@ -83,7 +88,8 @@ type Action =
   | { type: "DELETE_ADDRESS"; payload: { address: string } }
   | { type: "ADD_BOARD_MEMBER"; payload: BoardMember }
   | { type: "UPDATE_BOARD_MEMBER"; payload: BoardMember }
-  | { type: "DELETE_BOARD_MEMBER"; payload: { residentId: string } };
+  | { type: "DELETE_BOARD_MEMBER"; payload: { residentId: string } }
+  | { type: "UPDATE_MEMBER_ROLE", payload: { residentId: string, memberName: string, role: 'admin' | 'user' }};
 
 type Dispatch = (action: Action) => void;
 
@@ -114,9 +120,10 @@ function residentsReducer(state: ResidentsState, action: Action): ResidentsState
             // Add member to existing household
             updatedResidents = state.residents.map(r => {
                 if (r.address === userToApprove.address) {
+                    const newMember: ResidentMember = { name: userToApprove.name, role: 'user' };
                     return {
                         ...r,
-                        members: [...r.members, userToApprove.name].sort(),
+                        members: [...r.members, newMember].sort((a,b) => a.name.localeCompare(b.name)),
                     };
                 }
                 return r;
@@ -127,7 +134,7 @@ function residentsReducer(state: ResidentsState, action: Action): ResidentsState
                 id: `res-${new Date().getTime()}`,
                 name: `The ${userToApprove.name.split(' ').pop()} Family`, // "The Smith Family"
                 address: userToApprove.address,
-                members: [userToApprove.name],
+                members: [{ name: userToApprove.name, role: 'user' }],
                 contact: userToApprove.email,
                 avatar: `https://picsum.photos/seed/${userToApprove.id}/100/100`,
             };
@@ -235,6 +242,23 @@ function residentsReducer(state: ResidentsState, action: Action): ResidentsState
             ...state,
             boardMembers: state.boardMembers.filter(m => m.residentId !== action.payload.residentId),
         };
+    case "UPDATE_MEMBER_ROLE": {
+        const { residentId, memberName, role } = action.payload;
+        return {
+            ...state,
+            residents: state.residents.map(resident => {
+                if (resident.id === residentId) {
+                    return {
+                        ...resident,
+                        members: resident.members.map(member => 
+                            member.name === memberName ? { ...member, role } : member
+                        )
+                    };
+                }
+                return resident;
+            })
+        };
+    }
     default:
       return state;
   }

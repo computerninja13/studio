@@ -21,7 +21,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown } from "lucide-react";
-import { useResidents, useResidentsDispatch } from "@/context/residents-context";
+import { useResidents, useResidentsDispatch, type ResidentMember } from "@/context/residents-context";
 import { Separator } from "@/components/ui/separator";
 import { useState, useRef } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -310,7 +310,7 @@ export default function AdminPage() {
 
       // The primary member is one of the members of the household. 
       // It's not guaranteed to be a specific member, so we'll pick the first one.
-      const primaryMember = resident.members[0] || resident.name;
+      const primaryMember = resident.members[0]?.name || resident.name;
 
   
       const payload: BoardMember = {

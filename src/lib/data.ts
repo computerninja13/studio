@@ -32,7 +32,10 @@ export const residents = [
     id: "res-1",
     name: "The Smith Family",
     address: "789 Pine Ln",
-    members: ["John Smith", "Jane Smith"],
+    members: [
+        { name: "John Smith", role: 'user' },
+        { name: "Jane Smith", role: 'admin' }
+    ],
     contact: "jsmith@example.com",
     avatar: "https://picsum.photos/seed/res1/100/100",
   },
@@ -40,7 +43,7 @@ export const residents = [
     id: "res-2",
     name: "Maria Garcia",
     address: "101 Elm Ct",
-    members: ["Maria Garcia"],
+    members: [{ name: "Maria Garcia", role: 'user' }],
     contact: "mgarcia@example.com",
     avatar: "https://picsum.photos/seed/res2/100/100",
   },
@@ -48,7 +51,11 @@ export const residents = [
     id: "res-3",
     name: "The Chen Family",
     address: "212 Birch Rd",
-    members: ["David Chen", "Emily Chen", "Leo Chen"],
+    members: [
+        { name: "David Chen", role: 'user' },
+        { name: "Emily Chen", role: 'user' },
+        { name: "Leo Chen", role: 'user' }
+    ],
     contact: "dchen@example.com",
     avatar: "https://picsum.photos/seed/res3/100/100",
   },
@@ -56,7 +63,7 @@ export const residents = [
     id: "res-4",
     name: "Sam Jones",
     address: "333 Cedar Dr",
-    members: ["Sam Jones"],
+    members: [{ name: "Sam Jones", role: 'user' }],
     contact: "sjones@example.com",
     avatar: "https://picsum.photos/seed/res4/100/100",
   },
@@ -194,3 +201,4 @@ export const boardMembers = [
     responsibilities: ["Park Maintenance", "Safety Committee"],
   },
 ];
+

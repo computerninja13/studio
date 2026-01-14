@@ -6,11 +6,10 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from '@/components/ui/badge';
 import { useResidents } from '@/context/residents-context';
-import { boardMembers as boardMemberData } from '@/lib/data';
 import { Briefcase, Map, Mail } from 'lucide-react';
 
 export default function BoardPage() {
-  const { residents } = useResidents();
+  const { residents, boardMembers: boardMemberData } = useResidents();
 
   const boardMembers = useMemo(() => {
     return boardMemberData.map(boardMember => {
@@ -20,7 +19,7 @@ export default function BoardPage() {
         resident,
       };
     }).filter(member => member.resident);
-  }, [residents]);
+  }, [residents, boardMemberData]);
 
   return (
     <>
@@ -73,3 +72,4 @@ export default function BoardPage() {
     </>
   );
 }
+

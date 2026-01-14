@@ -3,26 +3,83 @@
 
 import { useState, useMemo } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Mail, Search, User } from 'lucide-react';
-import { useResidents } from '@/context/residents-context';
+import { Mail, Search, User, Shield, Settings as SettingsIcon } from 'lucide-react';
+import { useResidents, useResidentsDispatch, type Resident, type ResidentMember } from '@/context/residents-context';
+import { useUser } from '@/context/user-context';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useToast } from '@/hooks/use-toast';
+import { Badge } from '@/components/ui/badge';
+
+
+function ManageResidentDialog({ resident }: { resident: Resident }) {
+    const dispatch = useResidentsDispatch();
+    const { toast } = useToast();
+
+    const handleRoleChange = (memberName: string, role: 'admin' | 'user') => {
+        if (dispatch) {
+            dispatch({
+                type: 'UPDATE_MEMBER_ROLE',
+                payload: { residentId: resident.id, memberName, role }
+            });
+            toast({
+                title: "Role Updated",
+                description: `${memberName}'s role has been changed to ${role}.`
+            });
+        }
+    };
+
+    return (
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>Manage Household: {resident.name}</DialogTitle>
+                <DialogDescription>
+                    Update roles for members of this household.
+                </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+                {resident.members.map(member => (
+                    <div key={member.name} className="flex items-center justify-between p-2 border rounded-md">
+                        <div className="flex items-center gap-2">
+                             <User className="h-4 w-4 text-muted-foreground" />
+                             <span>{member.name}</span>
+                             {member.role === 'admin' && <Badge variant="secondary"><Shield className="h-3 w-3 mr-1"/>Admin</Badge>}
+                        </div>
+                        <Select 
+                            value={member.role} 
+                            onValueChange={(value: 'admin' | 'user') => handleRoleChange(member.name, value)}
+                        >
+                            <SelectTrigger className="w-[120px]">
+                                <SelectValue placeholder="Select role" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="user">User</SelectItem>
+                                <SelectItem value="admin">Admin</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                ))}
+            </div>
+        </DialogContent>
+    )
+}
 
 export default function DirectoryPage() {
     const [searchTerm, setSearchTerm] = useState("");
     const { residents } = useResidents();
+    const user = useUser();
+    const { toast } = useToast();
 
     const filteredResidents = useMemo(() => {
         if (!searchTerm) return residents;
         return residents.filter(resident => 
             resident.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
             resident.address.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            resident.members.some(member => member.toLowerCase().includes(searchTerm.toLowerCase()))
+            resident.members.some(member => member.name.toLowerCase().includes(searchTerm.toLowerCase()))
         );
     }, [searchTerm, residents]);
 
@@ -46,30 +103,47 @@ export default function DirectoryPage() {
       >
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {filteredResidents.map(resident => (
-                <Card key={resident.id} className="transform transition-all duration-300 hover:scale-105 hover:shadow-xl">
-                    <CardHeader className="flex flex-row items-center gap-4">
-                        <Avatar className="h-16 w-16">
-                            <AvatarImage src={resident.avatar} data-ai-hint="person portrait" />
-                            <AvatarFallback>{resident.name.charAt(0)}</AvatarFallback>
-                        </Avatar>
-                        <div>
-                            <CardTitle>{resident.name}</CardTitle>
-                            <p className="text-sm text-muted-foreground">{resident.address}</p>
-                        </div>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="space-y-2">
-                           <div className="flex items-center gap-2">
-                                <User className="h-4 w-4 text-muted-foreground" />
-                                <span className="text-sm text-foreground">{resident.members.join(", ")}</span>
-                           </div>
-                           <div className="flex items-center gap-2">
-                                <Mail className="h-4 w-4 text-muted-foreground" />
-                                <a href={`mailto:${resident.contact}`} className="text-sm text-primary hover:underline">{resident.contact}</a>
-                           </div>
-                        </div>
-                    </CardContent>
-                </Card>
+                <Dialog key={resident.id}>
+                    <Card className="transform transition-all duration-300 hover:scale-105 hover:shadow-xl flex flex-col">
+                        <CardHeader className="flex flex-row items-center gap-4">
+                            <Avatar className="h-16 w-16">
+                                <AvatarImage src={resident.avatar} data-ai-hint="person portrait" />
+                                <AvatarFallback>{resident.name.charAt(0)}</AvatarFallback>
+                            </Avatar>
+                            <div>
+                                <CardTitle>{resident.name}</CardTitle>
+                                <p className="text-sm text-muted-foreground">{resident.address}</p>
+                            </div>
+                        </CardHeader>
+                        <CardContent className="flex-1">
+                            <div className="space-y-2">
+                               <div className="flex items-start gap-2">
+                                    <User className="h-4 w-4 text-muted-foreground mt-1" />
+                                    <div className="flex flex-wrap gap-x-2 gap-y-1">
+                                    {resident.members.map(member => (
+                                        <span key={member.name} className="text-sm text-foreground flex items-center">{member.name} {member.role === 'admin' && <Shield className="h-3 w-3 ml-1.5 text-primary"/>}</span>
+                                    ))}
+                                    </div>
+                               </div>
+                               <div className="flex items-center gap-2">
+                                    <Mail className="h-4 w-4 text-muted-foreground" />
+                                    <a href={`mailto:${resident.contact}`} className="text-sm text-primary hover:underline">{resident.contact}</a>
+                               </div>
+                            </div>
+                        </CardContent>
+                        {user.role === 'admin' && (
+                             <CardFooter>
+                                <DialogTrigger asChild>
+                                    <Button variant="ghost" className="w-full">
+                                        <SettingsIcon className="mr-2 h-4 w-4"/>
+                                        Manage Household
+                                    </Button>
+                                </DialogTrigger>
+                            </CardFooter>
+                        )}
+                    </Card>
+                    <ManageResidentDialog resident={resident} />
+                </Dialog>
             ))}
             {filteredResidents.length === 0 && (
                 <div className="md:col-span-2 lg:col-span-3 xl:col-span-4 text-center py-16">
@@ -81,3 +155,4 @@ export default function DirectoryPage() {
     </>
   );
 }
+
