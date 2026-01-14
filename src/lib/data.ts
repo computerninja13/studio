@@ -167,3 +167,30 @@ export const rulesAndTips = [
         imageHint: "street parking cars",
     }
 ]
+
+export const boardMembers = [
+  {
+    residentId: "res-1",
+    primaryMember: "Jane Smith",
+    district: "District A",
+    responsibilities: ["President", "Architectural Review Committee"],
+  },
+  {
+    residentId: "res-2",
+    primaryMember: "Maria Garcia",
+    district: "District B",
+    responsibilities: ["Treasurer", "Welcoming Committee"],
+  },
+  {
+    residentId: "res-3",
+    primaryMember: "David Chen",
+    district: "District C",
+    responsibilities: ["Secretary", "Events Committee Chair"],
+  },
+  {
+    residentId: "res-4",
+    primaryMember: "Sam Jones",
+    district: "At-Large",
+    responsibilities: ["Park Maintenance", "Safety Committee"],
+  },
+];
