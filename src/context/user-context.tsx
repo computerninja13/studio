@@ -16,6 +16,9 @@ export type User = {
     emailNotifications: boolean;
     pushNotifications: boolean;
     notificationFrequency: 'immediately' | 'daily' | 'weekly' | 'never';
+    newsletterSub: boolean;
+    eventSub: boolean;
+    alertSub: boolean;
   };
 };
 
@@ -33,6 +36,9 @@ const initialState: User = {
     emailNotifications: true,
     pushNotifications: false,
     notificationFrequency: "immediately",
+    newsletterSub: true,
+    eventSub: true,
+    alertSub: false,
   },
 };
 
