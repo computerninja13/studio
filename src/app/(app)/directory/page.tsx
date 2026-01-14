@@ -7,13 +7,14 @@ import { Card, CardContent, CardHeader, CardTitle, CardFooter, CardDescription }
 import { Input } from "@/components/ui/input";
 import { Mail, Search, User, Shield, Settings as SettingsIcon, Phone, Briefcase } from 'lucide-react';
 import { useResidents, useResidentsDispatch, type Resident } from '@/context/residents-context';
-import { useUser } from '@/context/user-context';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
 import { DialogTrigger } from '@radix-ui/react-dialog';
+import { useUser as useFirebaseAuthUser } from '@/firebase';
+import { useMemo as useMemoHook } from 'react';
 
 
 function ManageResidentDialog({ resident }: { resident: Resident }) {
@@ -74,7 +75,18 @@ function ManageResidentDialog({ resident }: { resident: Resident }) {
 export default function DirectoryPage() {
     const [searchTerm, setSearchTerm] = useState("");
     const { residents, boardMembers } = useResidents();
-    const user = useUser();
+    const { user } = useFirebaseAuthUser();
+
+    const userRole = useMemoHook(() => {
+      if (!user) return 'user';
+      const resident = residents.find(r => r.members.some(m => m.email === user.email));
+      if (resident) {
+        const member = resident.members.find(m => m.email === user.email);
+        return member?.role || 'user';
+      }
+      return 'user';
+    }, [user, residents]);
+
 
     const isBoardMember = (residentId: string, memberName: string) => {
         return boardMembers.some(bm => bm.residentId === residentId && bm.primaryMember === memberName);
@@ -149,7 +161,7 @@ export default function DirectoryPage() {
                                ))}
                             </div>
                         </CardContent>
-                        {user.role === 'admin' && (
+                        {userRole === 'admin' && (
                              <CardFooter>
                                 <DialogTrigger asChild>
                                     <Button variant="ghost" className="w-full">

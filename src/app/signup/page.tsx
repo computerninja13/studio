@@ -6,6 +6,10 @@ import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { useAuth } from "@/firebase";
+import { createUserWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, updateProfile } from "firebase/auth";
+import { useToast } from "@/hooks/use-toast";
+
 
 import { Button } from "@/components/ui/button";
 import {
@@ -25,6 +29,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { AppLogo } from "@/components/icons";
+import { Separator } from "@/components/ui/separator";
 
 const formSchema = z
   .object({
@@ -41,6 +46,9 @@ const formSchema = z
 
 export default function SignupPage() {
   const router = useRouter();
+  const auth = useAuth();
+  const { toast } = useToast();
+
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -53,16 +61,59 @@ export default function SignupPage() {
   });
 
   function onSubmit(values: z.infer<typeof formSchema>) {
-    // In a real app, you would register the user here.
-    // For this scaffold, we'll navigate to the pending approval page, passing user info.
-    const params = new URLSearchParams({
-      name: values.name,
-      email: values.email,
-    });
-    if (values.phone) {
-      params.append("phone", values.phone);
-    }
-    router.push(`/pending-approval?${params.toString()}`);
+    createUserWithEmailAndPassword(auth, values.email, values.password)
+      .then((userCredential) => {
+        if (userCredential.user) {
+          return updateProfile(userCredential.user, {
+            displayName: values.name,
+          });
+        }
+      })
+      .then(() => {
+        const params = new URLSearchParams({
+          name: values.name,
+          email: values.email,
+        });
+        if (values.phone) {
+          params.append("phone", values.phone);
+        }
+        router.push(`/pending-approval?${params.toString()}`);
+      })
+      .catch((error) => {
+        let description = "An unknown error occurred.";
+        if (error.code === 'auth/email-already-in-use') {
+            description = "This email is already in use. Please log in or use a different email.";
+        }
+        toast({
+            title: "Signup Failed",
+            description,
+            variant: "destructive",
+        });
+      });
+  }
+
+  const handleGoogleSignIn = () => {
+    const provider = new GoogleAuthProvider();
+    signInWithPopup(auth, provider)
+      .then((result) => {
+        const user = result.user;
+        const params = new URLSearchParams({
+          name: user.displayName || "New User",
+          email: user.email || "no-email@google.com",
+        });
+        if (user.phoneNumber) {
+          params.append("phone", user.phoneNumber);
+        }
+        router.push(`/pending-approval?${params.toString()}`);
+      })
+      .catch((error) => {
+        console.error("Google sign-in error", error);
+        toast({
+            title: "Google Sign-In Failed",
+            description: "Could not sign in with Google. Please try again.",
+            variant: "destructive",
+        });
+      });
   }
 
   return (
@@ -152,6 +203,11 @@ export default function SignupPage() {
               </Button>
             </form>
           </Form>
+           <Separator className="my-6" />
+            <Button variant="outline" className="w-full" onClick={handleGoogleSignIn}>
+                <svg className="mr-2 h-4 w-4" aria-hidden="true" focusable="false" data-prefix="fab" data-icon="google" role="img" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 488 512"><path fill="currentColor" d="M488 261.8C488 403.3 391.1 504 248 504 110.8 504 0 393.2 0 256S110.8 8 248 8c66.8 0 126 21.2 172.9 56.2L371.3 128c-28.1-27.5-63.6-45.1-104.6-45.1-84.3 0-151.9 67.2-151.9 150.1s67.6 150.1 151.9 150.1c98.2 0 135-70.4 140.8-106.9H248v-85.3h236.1c2.3 12.7 3.9 26.9 3.9 41.4z"></path></svg>
+              Sign up with Google
+            </Button>
         </CardContent>
         <CardContent className="mt-4 text-center text-sm">
           <p className="text-muted-foreground">

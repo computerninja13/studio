@@ -17,7 +17,9 @@ import {
 
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
-import { useUser } from "@/context/user-context";
+import { useUser as useFirebaseAuthUser } from "@/firebase";
+import { useResidents } from "@/context/residents-context";
+import { useMemo } from "react";
 
 const navItems = [
   { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
@@ -37,7 +39,19 @@ const navItems = [
 
 export function MainNav({ className, ...props }: React.HTMLAttributes<HTMLElement>) {
   const pathname = usePathname();
-  const user = useUser();
+  const { user } = useFirebaseAuthUser();
+  const { residents } = useResidents();
+
+  const userRole = useMemo(() => {
+    if (!user) return 'user';
+    const resident = residents.find(r => r.members.some(m => m.email === user.email));
+    if (resident) {
+      const member = resident.members.find(m => m.email === user.email);
+      return member?.role || 'user';
+    }
+    return 'user';
+  }, [user, residents]);
+
 
   return (
     <nav
@@ -67,7 +81,7 @@ export function MainNav({ className, ...props }: React.HTMLAttributes<HTMLElemen
           )}
         </Link>
       ))}
-       {user.role === 'admin' && (
+       {userRole === 'admin' && (
         <Link
           href="/admin"
           className={cn(
