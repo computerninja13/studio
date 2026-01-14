@@ -75,7 +75,7 @@ export default function DirectoryPage() {
     const { residents, boardMembers } = useResidents();
     const user = useUser();
 
-    const boardMemberIds = useMemo(() => new Set(boardMembers.map(bm => bm.residentId)), [boardMembers]);
+    const boardMemberNames = useMemo(() => new Set(boardMembers.map(bm => bm.primaryMember)), [boardMembers]);
 
     const filteredResidents = useMemo(() => {
         if (!searchTerm) return residents;
@@ -114,12 +114,6 @@ export default function DirectoryPage() {
                         <CardHeader>
                             <div className="flex justify-between items-start">
                                 <CardTitle>{resident.address}</CardTitle>
-                                {boardMemberIds.has(resident.id) && (
-                                    <Badge variant="secondary" className="gap-1">
-                                        <UserCheck className="h-3 w-3" />
-                                        Board Member
-                                    </Badge>
-                                )}
                             </div>
                         </CardHeader>
                         <CardContent className="flex-1 space-y-4">
@@ -139,6 +133,12 @@ export default function DirectoryPage() {
                                         <span className="text-sm text-foreground flex items-center gap-1.5">
                                             {member.name} 
                                             {member.role === 'admin' && <Badge variant="secondary" className="gap-1 pl-1.5"><Shield className="h-3 w-3"/>Admin</Badge>}
+                                            {boardMemberNames.has(member.name) && (
+                                                <Badge variant="secondary" className="gap-1">
+                                                    <UserCheck className="h-3 w-3" />
+                                                    Board Member
+                                                </Badge>
+                                            )}
                                         </span>
                                     </div>
                                     <div className="flex items-center gap-2 ml-[22px]">
