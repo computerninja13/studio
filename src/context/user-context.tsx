@@ -1,3 +1,4 @@
+
 "use client";
 
 import { PlaceHolderImages } from "@/lib/placeholder-images";
@@ -13,6 +14,7 @@ type User = {
   name: string;
   email: string;
   avatar: string | null;
+  role: 'admin' | 'user';
   notifications: NotificationSettings;
 };
 
@@ -34,6 +36,7 @@ const initialState: User = {
   name: "John Doe",
   email: "john.doe@example.com",
   avatar: initialUserAvatar?.imageUrl || null,
+  role: 'admin',
   notifications: {
     emailNotifications: true,
     pushNotifications: false,

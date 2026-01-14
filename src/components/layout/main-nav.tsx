@@ -17,6 +17,7 @@ import {
 
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
+import { useUser } from "@/context/user-context";
 
 const navItems = [
   { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
@@ -36,6 +37,7 @@ const navItems = [
 
 export function MainNav({ className, ...props }: React.HTMLAttributes<HTMLElement>) {
   const pathname = usePathname();
+  const user = useUser();
 
   return (
     <nav
@@ -65,11 +67,12 @@ export function MainNav({ className, ...props }: React.HTMLAttributes<HTMLElemen
           )}
         </Link>
       ))}
-       <Link
+       {user.role === 'admin' && (
+        <Link
           href="/admin"
           className={cn(
             "flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:bg-sidebar-accent hover:text-sidebar-accent-foreground mt-auto",
-             pathname.startsWith("/admin")
+            pathname.startsWith("/admin")
               ? "bg-sidebar-accent text-sidebar-accent-foreground"
               : "text-sidebar-foreground"
           )}
@@ -77,6 +80,7 @@ export function MainNav({ className, ...props }: React.HTMLAttributes<HTMLElemen
           <Shield className="h-4 w-4" />
           Admin
         </Link>
+      )}
     </nav>
   );
 }
