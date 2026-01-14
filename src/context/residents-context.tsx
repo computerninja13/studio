@@ -136,13 +136,15 @@ function residentsReducer(state: ResidentsState, action: Action): ResidentsState
             });
         } else {
             // Create a new household
+            const lastName = userToApprove.name.split(' ').pop() || 'Resident';
+            const newId = `res-${new Date().getTime()}`;
             const newResident: Resident = {
-                id: `res-${new Date().getTime()}`,
-                name: `The ${userToApprove.name.split(' ').pop()} Family`, // "The Smith Family"
+                id: newId,
+                name: `The ${lastName} Household`,
                 address: userToApprove.address,
                 members: [{ name: userToApprove.name, role: 'user' }],
                 contact: userToApprove.email,
-                avatar: `https://picsum.photos/seed/${userToApprove.id}/100/100`,
+                avatar: `https://picsum.photos/seed/${newId}/100/100`,
             };
             updatedResidents = [...state.residents, newResident];
         }
