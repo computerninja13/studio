@@ -29,7 +29,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import Image from "next/image";
-import { WysiwygEditor } from "@/components/ui/wysiwyg-editor";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import type { RuleAndTip, BoardMember, Resident } from "@/context/residents-context";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -586,7 +585,8 @@ export default function AdminPage() {
                                 </div>
                                 <div className="space-y-2">
                                     <Label htmlFor="rule-description">Description</Label>
-                                    <WysiwygEditor value={currentRuleData.description} onChange={(value) => setCurrentRuleData({ ...currentRuleData, description: value })} />
+                                    <Textarea id="rule-description" value={currentRuleData.description} onChange={(e) => setCurrentRuleData({ ...currentRuleData, description: e.target.value })} rows={5} />
+                                    <p className="text-xs text-muted-foreground">You can use basic HTML for formatting, like &lt;b&gt;bold&lt;/b&gt;, &lt;i&gt;italics&lt;/i&gt;, and &lt;ul&gt;&lt;li&gt;lists&lt;/li&gt;&lt;/ul&gt;.</p>
                                 </div>
                                 <div className="space-y-2">
                                     <Label>Image (Optional)</Label>
