@@ -8,6 +8,7 @@ import { format } from "date-fns";
 export type ResidentMember = {
     name: string;
     role: 'admin' | 'user';
+    avatar: string;
 };
 
 export type Resident = {
@@ -16,7 +17,6 @@ export type Resident = {
   address: string;
   members: ResidentMember[];
   contact: string;
-  avatar: string;
 };
 
 export type PendingApproval = {
@@ -121,12 +121,17 @@ function residentsReducer(state: ResidentsState, action: Action): ResidentsState
         const existingResident = state.residents.find(r => r.address === userToApprove.address);
 
         let updatedResidents;
+        const newMemberId = `member-${new Date().getTime()}`;
+        const newMember: ResidentMember = { 
+            name: userToApprove.name, 
+            role: 'user',
+            avatar: `https://picsum.photos/seed/${newMemberId}/100/100`,
+        };
 
         if (existingResident) {
             // Add member to existing household
             updatedResidents = state.residents.map(r => {
                 if (r.address === userToApprove.address) {
-                    const newMember: ResidentMember = { name: userToApprove.name, role: 'user' };
                     return {
                         ...r,
                         members: [...r.members, newMember].sort((a,b) => a.name.localeCompare(b.name)),
@@ -136,22 +141,20 @@ function residentsReducer(state: ResidentsState, action: Action): ResidentsState
             });
         } else {
             // Create a new household
-            const lastName = userToApprove.name.split(' ').pop() || 'Resident';
             const newId = `res-${new Date().getTime()}`;
             const newResident: Resident = {
                 id: newId,
-                name: `The ${lastName} Household`,
+                name: `${userToApprove.address} Household`,
                 address: userToApprove.address,
-                members: [{ name: userToApprove.name, role: 'user' }],
+                members: [newMember],
                 contact: userToApprove.email,
-                avatar: `https://picsum.photos/seed/${newId}/100/100`,
             };
             updatedResidents = [...state.residents, newResident];
         }
 
         return {
             ...state,
-            residents: updatedResidents,
+            residents: updatedResidents.sort((a, b) => a.address.localeCompare(b.address)),
             pendingApprovals: state.pendingApprovals.filter(p => p.id !== action.payload.id),
         };
     }
@@ -275,12 +278,15 @@ function residentsReducer(state: ResidentsState, action: Action): ResidentsState
 export function ResidentsProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(residentsReducer, initialState);
 
-  const contextValue = useMemo(() => {
-    return state;
+  const sortedState = useMemo(() => {
+    return {
+        ...state,
+        residents: [...state.residents].sort((a,b) => a.address.localeCompare(b.address)),
+    };
   }, [state]);
 
   return (
-    <ResidentsStateContext.Provider value={contextValue}>
+    <ResidentsStateContext.Provider value={sortedState}>
       <ResidentsDispatchContext.Provider value={dispatch}>
         {children}
       </ResidentsDispatchContext.Provider>

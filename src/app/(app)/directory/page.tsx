@@ -3,17 +3,17 @@
 
 import { useState, useMemo } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardFooter, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Mail, Search, User, Shield, Settings as SettingsIcon } from 'lucide-react';
-import { useResidents, useResidentsDispatch, type Resident, type ResidentMember } from '@/context/residents-context';
+import { useResidents, useResidentsDispatch, type Resident } from '@/context/residents-context';
 import { useUser } from '@/context/user-context';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
+import { DialogTrigger } from '@radix-ui/react-dialog';
 
 
 function ManageResidentDialog({ resident }: { resident: Resident }) {
@@ -36,7 +36,7 @@ function ManageResidentDialog({ resident }: { resident: Resident }) {
     return (
         <DialogContent>
             <DialogHeader>
-                <DialogTitle>Manage Household: {resident.name}</DialogTitle>
+                <DialogTitle>Manage Household: {resident.address}</DialogTitle>
                 <DialogDescription>
                     Update roles for members of this household.
                 </DialogDescription>
@@ -45,7 +45,10 @@ function ManageResidentDialog({ resident }: { resident: Resident }) {
                 {resident.members.map(member => (
                     <div key={member.name} className="flex items-center justify-between p-2 border rounded-md">
                         <div className="flex items-center gap-2">
-                             <User className="h-4 w-4 text-muted-foreground" />
+                             <Avatar className="h-8 w-8">
+                                 <AvatarImage src={member.avatar} data-ai-hint="person portrait" />
+                                 <AvatarFallback>{member.name.charAt(0)}</AvatarFallback>
+                             </Avatar>
                              <span>{member.name}</span>
                              {member.role === 'admin' && <Badge variant="secondary"><Shield className="h-3 w-3 mr-1"/>Admin</Badge>}
                         </div>
@@ -72,7 +75,6 @@ export default function DirectoryPage() {
     const [searchTerm, setSearchTerm] = useState("");
     const { residents } = useResidents();
     const user = useUser();
-    const { toast } = useToast();
 
     const filteredResidents = useMemo(() => {
         if (!searchTerm) return residents;
@@ -91,7 +93,7 @@ export default function DirectoryPage() {
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             type="search"
-            placeholder="Search by name or address..."
+            placeholder="Search by name, address..."
             className="w-full rounded-lg bg-card pl-8 md:w-[200px] lg:w-[320px]"
             onChange={(e) => setSearchTerm(e.target.value)}
             value={searchTerm}
@@ -105,17 +107,19 @@ export default function DirectoryPage() {
             {filteredResidents.map(resident => (
                 <Dialog key={resident.id}>
                     <Card className="transform transition-all duration-300 hover:scale-105 hover:shadow-xl flex flex-col">
-                        <CardHeader className="flex flex-row items-center gap-4">
-                            <Avatar className="h-16 w-16">
-                                <AvatarImage src={resident.avatar} data-ai-hint="person portrait" />
-                                <AvatarFallback>{resident.name.charAt(0)}</AvatarFallback>
-                            </Avatar>
-                            <div>
-                                <CardTitle>{resident.name}</CardTitle>
-                                <p className="text-sm text-muted-foreground">{resident.address}</p>
-                            </div>
+                        <CardHeader>
+                            <CardTitle>{resident.address}</CardTitle>
+                            <CardDescription>{resident.name}</CardDescription>
                         </CardHeader>
-                        <CardContent className="flex-1">
+                        <CardContent className="flex-1 space-y-4">
+                            <div className="flex -space-x-2 overflow-hidden">
+                                {resident.members.map(member => (
+                                    <Avatar key={member.name} className="h-12 w-12 border-2 border-card">
+                                        <AvatarImage src={member.avatar} data-ai-hint="person portrait" />
+                                        <AvatarFallback>{member.name.charAt(0)}</AvatarFallback>
+                                    </Avatar>
+                                ))}
+                            </div>
                             <div className="space-y-2">
                                <div className="flex items-start gap-2">
                                     <User className="h-4 w-4 text-muted-foreground mt-1" />
@@ -155,4 +159,3 @@ export default function DirectoryPage() {
     </>
   );
 }
-

@@ -30,42 +30,38 @@ export const pendingApprovals = [
 export const residents = [
   {
     id: "res-1",
-    name: "The Smith Family",
+    name: "789 Pine Ln Household",
     address: "789 Pine Ln",
     members: [
-        { name: "John Smith", role: 'user' },
-        { name: "Jane Smith", role: 'admin' }
+        { name: "John Smith", role: 'user', avatar: "https://picsum.photos/seed/mem1/100/100" },
+        { name: "Jane Smith", role: 'admin', avatar: "https://picsum.photos/seed/mem2/100/100" }
     ],
     contact: "jsmith@example.com",
-    avatar: "https://picsum.photos/seed/res1/100/100",
   },
   {
     id: "res-2",
-    name: "Maria Garcia",
+    name: "101 Elm Ct Household",
     address: "101 Elm Ct",
-    members: [{ name: "Maria Garcia", role: 'user' }],
+    members: [{ name: "Maria Garcia", role: 'user', avatar: "https://picsum.photos/seed/mem3/100/100" }],
     contact: "mgarcia@example.com",
-    avatar: "https://picsum.photos/seed/res2/100/100",
   },
   {
     id: "res-3",
-    name: "The Chen Family",
+    name: "212 Birch Rd Household",
     address: "212 Birch Rd",
     members: [
-        { name: "David Chen", role: 'user' },
-        { name: "Emily Chen", role: 'user' },
-        { name: "Leo Chen", role: 'user' }
+        { name: "David Chen", role: 'user', avatar: "https://picsum.photos/seed/mem4/100/100" },
+        { name: "Emily Chen", role: 'user', avatar: "https://picsum.photos/seed/mem5/100/100" },
+        { name: "Leo Chen", role: 'user', avatar: "https://picsum.photos/seed/mem6/100/100" }
     ],
     contact: "dchen@example.com",
-    avatar: "https://picsum.photos/seed/res3/100/100",
   },
     {
     id: "res-4",
-    name: "Sam Jones",
+    name: "333 Cedar Dr Household",
     address: "333 Cedar Dr",
-    members: [{ name: "Sam Jones", role: 'user' }],
+    members: [{ name: "Sam Jones", role: 'user', avatar: "https://picsum.photos/seed/mem7/100/100" }],
     contact: "sjones@example.com",
-    avatar: "https://picsum.photos/seed/res4/100/100",
   },
 ];
 
@@ -201,4 +197,3 @@ export const boardMembers = [
     responsibilities: ["Park Maintenance", "Safety Committee"],
   },
 ];
-

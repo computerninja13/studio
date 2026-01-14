@@ -345,7 +345,7 @@ export default function AdminPage() {
   const isEditingBoardMember = !!editingBoardMember;
   const boardMemberData = isEditingBoardMember ? editingBoardMember : newBoardMember;
   const setBoardMemberData = isEditingBoardMember ? setEditingBoardMember : setNewBoardMember as any;
-  const getResidentName = (residentId: string) => residents.find(r => r.id === residentId)?.name || 'Unknown Resident';
+  const getResidentAddress = (residentId: string) => residents.find(r => r.id === residentId)?.address || 'Unknown Address';
 
   return (
     <>
@@ -627,7 +627,7 @@ export default function AdminPage() {
                                     <Popover open={openResidentSelect} onOpenChange={setOpenResidentSelect}>
                                         <PopoverTrigger asChild>
                                             <Button variant="outline" role="combobox" className="w-full justify-between" disabled={isEditingBoardMember}>
-                                                {boardMemberData.residentId ? getResidentName(boardMemberData.residentId) : "Select a resident..."}
+                                                {boardMemberData.residentId ? getResidentAddress(boardMemberData.residentId) : "Select a resident..."}
                                                 <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                             </Button>
                                         </PopoverTrigger>
@@ -647,7 +647,7 @@ export default function AdminPage() {
                                                             }}
                                                         >
                                                             <Check className={cn("mr-2 h-4 w-4", boardMemberData.residentId === resident.id ? "opacity-100" : "opacity-0")} />
-                                                            {resident.name} ({resident.address})
+                                                            {resident.address} ({resident.members.map(m => m.name).join(', ')})
                                                         </CommandItem>
                                                     ))}
                                                 </CommandGroup>
@@ -685,7 +685,7 @@ export default function AdminPage() {
                             {boardMembers.length > 0 ? (
                                 boardMembers.map((member) => (
                                     <TableRow key={member.residentId}>
-                                        <TableCell className="font-medium">{getResidentName(member.residentId)}</TableCell>
+                                        <TableCell className="font-medium">{member.primaryMember} ({getResidentAddress(member.residentId)})</TableCell>
                                         <TableCell>{member.district}</TableCell>
                                         <TableCell>
                                             <div className="flex flex-wrap gap-1">
@@ -791,9 +791,3 @@ export default function AdminPage() {
     </>
   );
 }
-
-    
-
-    
-
-    

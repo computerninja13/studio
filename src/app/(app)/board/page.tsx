@@ -14,9 +14,11 @@ export default function BoardPage() {
   const boardMembers = useMemo(() => {
     return boardMemberData.map(boardMember => {
       const resident = residents.find(r => r.id === boardMember.residentId);
+      const primaryMemberDetails = resident?.members.find(m => m.name === boardMember.primaryMember);
       return {
         ...boardMember,
         resident,
+        avatar: primaryMemberDetails?.avatar,
       };
     }).filter(member => member.resident);
   }, [residents, boardMemberData]);
@@ -31,7 +33,7 @@ export default function BoardPage() {
           <Card key={member.residentId} className="flex flex-col">
             <CardHeader className="flex flex-row items-center gap-4 pb-4">
               <Avatar className="h-20 w-20">
-                <AvatarImage src={member.resident!.avatar} data-ai-hint="person portrait" />
+                <AvatarImage src={member.avatar} data-ai-hint="person portrait" />
                 <AvatarFallback>{member.primaryMember.charAt(0)}</AvatarFallback>
               </Avatar>
               <div>
@@ -72,4 +74,3 @@ export default function BoardPage() {
     </>
   );
 }
-
