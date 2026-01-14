@@ -5,7 +5,7 @@ import { useState, useMemo } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Mail, Search, User, Shield, Settings as SettingsIcon, Phone } from 'lucide-react';
+import { Mail, Search, User, Shield, Settings as SettingsIcon, Phone, Briefcase } from 'lucide-react';
 import { useResidents, useResidentsDispatch, type Resident } from '@/context/residents-context';
 import { useUser } from '@/context/user-context';
 import { Button } from '@/components/ui/button';
@@ -73,8 +73,12 @@ function ManageResidentDialog({ resident }: { resident: Resident }) {
 
 export default function DirectoryPage() {
     const [searchTerm, setSearchTerm] = useState("");
-    const { residents } = useResidents();
+    const { residents, boardMembers } = useResidents();
     const user = useUser();
+
+    const isBoardMember = (residentId: string, memberName: string) => {
+        return boardMembers.some(bm => bm.residentId === residentId && bm.primaryMember === memberName);
+    }
 
     const filteredResidents = useMemo(() => {
         if (!searchTerm) return residents;
@@ -127,7 +131,11 @@ export default function DirectoryPage() {
                                  <div key={member.name} className="space-y-1">
                                     <div className="flex items-center gap-2">
                                         <User className="h-4 w-4 text-muted-foreground" />
-                                        <span className="text-sm text-foreground flex items-center">{member.name} {member.role === 'admin' && <Shield className="h-3 w-3 ml-1.5 text-primary"/>}</span>
+                                        <span className="text-sm text-foreground flex items-center gap-1.5 flex-wrap">
+                                            {member.name} 
+                                            {member.role === 'admin' && <Badge variant="secondary" className="gap-1 pl-1.5"><Shield className="h-3 w-3"/>Admin</Badge>}
+                                            {isBoardMember(resident.id, member.name) && <Badge variant="outline" className="gap-1 pl-1.5 border-primary/50"><Briefcase className="h-3 w-3 text-primary"/>Board Member</Badge>}
+                                        </span>
                                     </div>
                                     <div className="flex items-center gap-2 ml-[22px]">
                                        <a href={`mailto:${member.email}`} className="text-xs text-primary hover:underline">{member.email}</a>
