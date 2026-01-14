@@ -35,7 +35,7 @@ import type { RuleAndTip } from "@/context/residents-context";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
 export default function AdminPage() {
-  const { pendingApprovals, pendingAlerts, rulesAndTips, addresses } = useResidents();
+  const { pendingApprovals, pendingAlerts, rulesAndTips, addresses, residents } = useResidents();
   const dispatch = useResidentsDispatch();
   const { toast } = useToast();
   
@@ -186,6 +186,16 @@ export default function AdminPage() {
   };
   
   const handleDeleteAddress = (address: string) => {
+    const isAddressInUse = residents.some(resident => resident.address === address);
+    if (isAddressInUse) {
+      toast({
+        title: "Cannot Delete Address",
+        description: "This address is currently in use by a resident in the directory.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     if (dispatch) {
       dispatch({ type: "DELETE_ADDRESS", payload: { address } });
       toast({
@@ -554,3 +564,5 @@ export default function AdminPage() {
     </>
   );
 }
+
+    
