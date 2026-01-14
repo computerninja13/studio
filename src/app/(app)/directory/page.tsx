@@ -5,7 +5,7 @@ import { useState, useMemo } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Mail, Search, User, Shield, Settings as SettingsIcon, Phone, Briefcase } from 'lucide-react';
+import { Mail, Search, User, Shield, Settings as SettingsIcon, Phone } from 'lucide-react';
 import { useResidents, useResidentsDispatch, type Resident } from '@/context/residents-context';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -72,12 +72,8 @@ function ManageResidentDialog({ resident }: { resident: Resident }) {
 
 export default function DirectoryPage() {
     const [searchTerm, setSearchTerm] = useState("");
-    const { residents, boardMembers } = useResidents();
+    const { residents } = useResidents();
     const user = useUser();
-
-    const isBoardMember = (residentId: string, memberName: string) => {
-        return boardMembers.some(bm => bm.residentId === residentId && bm.primaryMember === memberName);
-    }
 
     const filteredResidents = useMemo(() => {
         if (!searchTerm) return residents;
@@ -130,10 +126,9 @@ export default function DirectoryPage() {
                                  <div key={member.name} className="space-y-1">
                                     <div className="flex items-center gap-2">
                                         <User className="h-4 w-4 text-muted-foreground" />
-                                        <span className="text-sm text-foreground flex items-center gap-1.5 flex-wrap">
+                                        <span className="text-sm text-foreground flex items-center gap-1.5">
                                             {member.name} 
                                             {member.role === 'admin' && <Badge variant="secondary" className="gap-1 pl-1.5"><Shield className="h-3 w-3"/>Admin</Badge>}
-                                            {isBoardMember(resident.id, member.name) && <Badge variant="outline" className="gap-1 pl-1.5 border-primary/50"><Briefcase className="h-3 w-3 text-primary"/>Board Member</Badge>}
                                         </span>
                                     </div>
                                     <div className="flex items-center gap-2 ml-[22px]">

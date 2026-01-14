@@ -286,8 +286,43 @@ function residentsReducer(state: ResidentsState, action: Action): ResidentsState
   }
 }
 
-export function ResidentsProvider({ children, initialState }: { children: ReactNode, initialState: ResidentsState }) {
+export function ResidentsProvider({ children }: { children: ReactNode }) {
+  const initialState: ResidentsState = {
+    residents: [], // Initial data will be populated from data.ts
+    pendingApprovals: [],
+    alerts: [],
+    pendingAlerts: [],
+    rulesAndTips: [],
+    addresses: [],
+    boardMembers: [],
+  };
+
   const [state, dispatch] = useReducer(residentsReducer, initialState);
+  
+  // This is a temporary solution to load mock data on the client
+  // In a real app, this data would be fetched from a database.
+  React.useEffect(() => {
+    import('@/lib/data').then(data => {
+      dispatch({ type: 'ADD_ADDRESSES', payload: { addresses: data.addresses } });
+      data.residents.forEach(resident => {
+          const newId = `res-${Math.random().toString(36).substr(2, 9)}`;
+          dispatch({ type: 'APPROVE_USER', payload: { id: newId, ...resident, address: resident.address, requestDate: '2024-01-01', name: resident.members[0].name, email: resident.members[0].email } as any });
+      });
+       dispatch({ type: 'ADD_PENDING_APPROVAL', payload: data.pendingApprovals[0] as any });
+       dispatch({ type: 'ADD_PENDING_APPROVAL', payload: data.pendingApprovals[1] as any });
+       data.alerts.forEach(alert => {
+           dispatch({ type: 'ADD_PENDING_ALERT', payload: {...alert, author: 'Admin'} as any});
+           dispatch({ type: 'APPROVE_ALERT', payload: {id: alert.id }});
+       });
+       data.rulesAndTips.forEach(rule => {
+           dispatch({ type: 'ADD_RULE', payload: rule });
+       });
+       data.boardMembers.forEach(member => {
+            dispatch({ type: 'ADD_BOARD_MEMBER', payload: member });
+       })
+    });
+  }, []);
+
 
   const sortResidentsByAddress = (residents: Resident[]) => {
     const getStreetInfo = (address: string) => {

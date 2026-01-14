@@ -20,8 +20,8 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown, Download, Mail } from "lucide-react";
-import { useResidents, useResidentsDispatch, type ResidentMember, type PendingApproval } from "@/context/residents-context";
+import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown } from "lucide-react";
+import { useResidents, useResidentsDispatch, type PendingApproval } from "@/context/residents-context";
 import { Separator } from "@/components/ui/separator";
 import { useState, useRef } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -44,8 +44,6 @@ export default function AdminPage() {
   
   const [isRuleDialogOpen, setIsRuleDialogOpen] = useState(false);
   const [editingRule, setEditingRule] = useState<RuleAndTip | null>(null);
-
-  const [approvedResident, setApprovedResident] = useState<PendingApproval | null>(null);
 
   const initialNewRuleState = {
     id: `rule-${new Date().getTime()}`,
@@ -76,32 +74,15 @@ export default function AdminPage() {
   const [responsibilitiesInput, setResponsibilitiesInput] = useState("");
 
 
-  const handleApprove = (approval: PendingApproval) => {
+  const handleApprove = (id: string) => {
     if (dispatch) {
-      dispatch({ type: 'APPROVE_USER', payload: { id: approval.id } });
-      setApprovedResident(approval);
-    }
-  };
-
-  const closeApprovalDialog = () => {
-    if (approvedResident) {
-        toast({
-            title: "User Approved",
-            description: `${approvedResident.name} now has access. Remember to send them a welcome email!`,
-        });
-        setApprovedResident(null);
-    }
-  };
-
-  const copyEmail = () => {
-    if (approvedResident?.email) {
-      navigator.clipboard.writeText(approvedResident.email);
+      dispatch({ type: 'APPROVE_USER', payload: { id } });
       toast({
-        title: "Email Copied",
-        description: `${approvedResident.email} copied to clipboard.`,
+        title: "User Approved",
+        description: "The user now has access to the neighborhood hub.",
       });
     }
-  }
+  };
 
   const handleDeny = (id: string) => {
     if (dispatch) {
@@ -355,55 +336,6 @@ export default function AdminPage() {
     }
   };
 
-  const handleDownloadDirectory = () => {
-    const header = ["Address", "Name", "Email", "Phone", "Role"];
-    const csvRows = [header.join(",")];
-
-    const escapeCsvCell = (cell: string | undefined | null) => {
-        if (cell === undefined || cell === null) {
-            return '';
-        }
-        const str = String(cell);
-        if (str.includes(',') || str.includes('"') || str.includes('\n')) {
-            return `"${str.replace(/"/g, '""')}"`;
-        }
-        return str;
-    };
-
-    residents.forEach(resident => {
-        resident.members.forEach(member => {
-            const row = [
-                escapeCsvCell(resident.address),
-                escapeCsvCell(member.name),
-                escapeCsvCell(member.email),
-                escapeCsvCell(member.phone),
-                escapeCsvCell(member.role),
-            ];
-            csvRows.push(row.join(","));
-        });
-    });
-
-    const csvContent = csvRows.join("\n");
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const link = document.createElement("a");
-    if (link.href) {
-        URL.revokeObjectURL(link.href);
-    }
-    const url = URL.createObjectURL(blob);
-    link.setAttribute("href", url);
-    link.setAttribute("download", "resident_directory.csv");
-    link.style.visibility = 'hidden';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-
-    toast({
-        title: "Download Started",
-        description: "Your resident directory is downloading as a CSV file.",
-    });
-};
-
-
   const currentRuleData = editingRule || newRule;
   const setCurrentRuleData = (editingRule ? setEditingRule : setNewRule) as React.Dispatch<React.SetStateAction<any>>;
 
@@ -432,28 +364,6 @@ export default function AdminPage() {
                 </div>
             </CardHeader>
             <CardContent>
-                <Dialog open={!!approvedResident} onOpenChange={(isOpen) => !isOpen && closeApprovalDialog()}>
-                    <DialogContent>
-                        <DialogHeader>
-                            <DialogTitle>Resident Approved!</DialogTitle>
-                            <DialogDescription>
-                                {approvedResident?.name} has been added to the directory. Send them a welcome email to let them know they can log in.
-                            </DialogDescription>
-                        </DialogHeader>
-                        <div className="py-4">
-                            <div className="flex items-center space-x-2">
-                                <Input value={approvedResident?.email} readOnly />
-                                <Button onClick={copyEmail} size="sm">
-                                    <Mail className="mr-2 h-4 w-4" />
-                                    Copy Email
-                                </Button>
-                            </div>
-                        </div>
-                        <DialogFooter>
-                            <Button onClick={closeApprovalDialog}>Done</Button>
-                        </DialogFooter>
-                    </DialogContent>
-                </Dialog>
                 <Table>
                 <TableHeader>
                     <TableRow>
@@ -478,7 +388,7 @@ export default function AdminPage() {
                             <Button variant="outline" size="sm" onClick={() => handleDeny(approval.id)}>
                             Deny
                             </Button>
-                            <Button size="sm" onClick={() => handleApprove(approval)}>
+                            <Button size="sm" onClick={() => handleApprove(approval.id)}>
                             Approve
                             </Button>
                         </TableCell>
@@ -876,30 +786,7 @@ export default function AdminPage() {
                     </ScrollArea>
                 </CardContent>
             </Card>
-
-            <Card>
-                <CardHeader>
-                    <div className="flex items-center gap-3">
-                        <Users className="w-6 h-6 text-primary" />
-                        <div>
-                            <CardTitle className="text-xl font-bold font-headline">Directory Management</CardTitle>
-                            <CardDescription>
-                            Export the resident directory.
-                            </CardDescription>
-                        </div>
-                    </div>
-                </CardHeader>
-                <CardContent>
-                    <Button onClick={handleDownloadDirectory}>
-                        <Download className="mr-2 h-4 w-4" />
-                        Download Directory as CSV
-                    </Button>
-                </CardContent>
-            </Card>
-
         </div>
     </>
   );
 }
-
-    

@@ -1,5 +1,8 @@
-// This file dynamically imports flows for their side effects during development.
-// Using dynamic imports prevents the flow's server-side code (like API clients)
-// from being incorrectly bundled into the client-side application, which can
-// cause build failures.
-import('./flows/send-email-flow');
+
+// This file is used to register all of your Genkit flows.
+// It is not used in production, only for development.
+// It is automatically discovered by the Genkit CLI.
+
+// To add a new flow, simply import it here.
+// For example:
+// import './flows/my-new-flow';
