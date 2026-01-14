@@ -13,6 +13,7 @@ type NotificationSettings = {
 type User = {
   name: string;
   email: string;
+  phone: string;
   avatar: string | null;
   role: 'admin' | 'user';
   notifications: NotificationSettings;
@@ -35,6 +36,7 @@ const initialUserAvatar = PlaceHolderImages.find((img) => img.id === "user-1");
 const initialState: User = {
   name: "John Doe",
   email: "john.doe@example.com",
+  phone: "123-456-7890",
   avatar: initialUserAvatar?.imageUrl || null,
   role: 'admin',
   notifications: {

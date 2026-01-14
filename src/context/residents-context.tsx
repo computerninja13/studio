@@ -8,6 +8,7 @@ import { format } from "date-fns";
 export type ResidentMember = {
     name: string;
     email: string;
+    phone?: string;
     role: 'admin' | 'user';
     avatar: string;
 };
@@ -22,6 +23,7 @@ export type PendingApproval = {
     id: string;
     name: string;
     email: string;
+    phone?: string;
     address: string;
     requestDate: string;
 };
@@ -146,6 +148,7 @@ function residentsReducer(state: ResidentsState, action: Action): ResidentsState
         const newMember: ResidentMember = { 
             name: userToApprove.name, 
             email: userToApprove.email,
+            phone: userToApprove.phone,
             role: 'user',
             avatar: `https://picsum.photos/seed/${newMemberId}/100/100`,
         };

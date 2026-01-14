@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useRef } from "react";
@@ -12,7 +13,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { User, Mail } from "lucide-react";
+import { User, Mail, Phone } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useUser, useUserDispatch } from "@/context/user-context";
 
@@ -26,6 +27,7 @@ export default function ProfilePage() {
   const [avatarPreview, setAvatarPreview] = useState<string | null>(user.avatar);
   const [name, setName] = useState(user.name);
   const [email, setEmail] = useState(user.email);
+  const [phone, setPhone] = useState(user.phone);
 
 
   const handlePhotoChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -50,6 +52,7 @@ export default function ProfilePage() {
         payload: {
           name,
           email,
+          phone,
           avatar: avatarPreview
         }
       });
@@ -73,7 +76,7 @@ export default function ProfilePage() {
         <CardHeader>
           <CardTitle>Profile Information</CardTitle>
           <CardDescription>
-            Update your account's profile information and email address.
+            Update your account's profile information and contact details.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
@@ -105,6 +108,13 @@ export default function ProfilePage() {
             <div className="relative">
               <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="pl-10" />
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="phone">Phone Number</Label>
+            <div className="relative">
+              <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input id="phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="pl-10" />
             </div>
           </div>
           <Button onClick={handleSaveChanges}>Save Changes</Button>

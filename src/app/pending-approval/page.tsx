@@ -42,6 +42,7 @@ export default function PendingApprovalPage() {
   
   const name = searchParams.get("name") || "New User";
   const email = searchParams.get("email") || "no-email@provided.com";
+  const phone = searchParams.get("phone") || undefined;
 
   const handleSubmit = () => {
     if (!value) {
@@ -60,6 +61,7 @@ export default function PendingApprovalPage() {
                 id: `user-${new Date().getTime()}`,
                 name: name,
                 email: email,
+                phone: phone,
                 address: value,
                 requestDate: format(new Date(), "yyyy-MM-dd"),
             }

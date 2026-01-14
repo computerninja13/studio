@@ -5,7 +5,7 @@ import { useState, useMemo } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Mail, Search, User, Shield, Settings as SettingsIcon } from 'lucide-react';
+import { Mail, Search, User, Shield, Settings as SettingsIcon, Phone } from 'lucide-react';
 import { useResidents, useResidentsDispatch, type Resident } from '@/context/residents-context';
 import { useUser } from '@/context/user-context';
 import { Button } from '@/components/ui/button';
@@ -80,7 +80,11 @@ export default function DirectoryPage() {
         if (!searchTerm) return residents;
         return residents.filter(resident => 
             resident.address.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            resident.members.some(member => member.name.toLowerCase().includes(searchTerm.toLowerCase()) || member.email.toLowerCase().includes(searchTerm.toLowerCase()))
+            resident.members.some(member => 
+                member.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
+                member.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                (member.phone && member.phone.toLowerCase().includes(searchTerm.toLowerCase()))
+            )
         );
     }, [searchTerm, residents]);
 
@@ -128,6 +132,11 @@ export default function DirectoryPage() {
                                     <div className="flex items-center gap-2 ml-[22px]">
                                        <a href={`mailto:${member.email}`} className="text-xs text-primary hover:underline">{member.email}</a>
                                     </div>
+                                    {member.phone && (
+                                      <div className="flex items-center gap-2 ml-[22px]">
+                                        <a href={`tel:${member.phone}`} className="text-xs text-primary hover:underline">{member.phone}</a>
+                                      </div>
+                                    )}
                                  </div>
                                ))}
                             </div>
