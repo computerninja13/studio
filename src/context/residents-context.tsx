@@ -3,6 +3,7 @@
 
 import React, { createContext, useContext, useReducer, ReactNode, useMemo } from "react";
 import { format } from "date-fns";
+import * as data from '@/lib/data';
 
 export type ResidentMember = {
     name: string;
@@ -75,6 +76,7 @@ type ResidentsState = {
 };
 
 type Action = 
+  | { type: "SET_INITIAL_DATA"; payload: Omit<ResidentsState, 'pendingApprovals' | 'pendingAlerts'> }
   | { type: "ADD_PENDING_APPROVAL"; payload: PendingApproval }
   | { type: "APPROVE_USER"; payload: { id: string }; }
   | { type: "DENY_USER"; payload: { id: string }; }
@@ -97,8 +99,35 @@ type Dispatch = (action: Action) => void;
 const ResidentsStateContext = createContext<ResidentsState | undefined>(undefined);
 const ResidentsDispatchContext = createContext<Dispatch | undefined>(undefined);
 
+const sortResidentsByAddress = (residents: Resident[]) => {
+    const getStreetInfo = (address: string) => {
+        const match = address.match(/^(\d+)\s+(.*)$/);
+        if (!match) return { number: Infinity, street: address.toLowerCase() };
+        const streetName = match[2].toLowerCase();
+        const houseNumber = parseInt(match[1], 10);
+        return { number: houseNumber, street: streetName };
+    };
+
+    return [...residents].sort((a, b) => {
+        const aInfo = getStreetInfo(a.address);
+        const bInfo = getStreetInfo(b.address);
+
+        if (aInfo.street < bInfo.street) return -1;
+        if (aInfo.street > bInfo.street) return 1;
+        if (aInfo.number < bInfo.number) return -1;
+        if (aInfo.number > bInfo.number) return 1;
+        return 0;
+    });
+};
+
 function residentsReducer(state: ResidentsState, action: Action): ResidentsState {
   switch (action.type) {
+    case "SET_INITIAL_DATA":
+        return {
+            ...state,
+            ...action.payload,
+            residents: sortResidentsByAddress(action.payload.residents)
+        };
     case "ADD_PENDING_APPROVAL":
         return {
             ...state,
@@ -141,27 +170,6 @@ function residentsReducer(state: ResidentsState, action: Action): ResidentsState
             };
             updatedResidents = [...state.residents, newResident];
         }
-
-        const sortResidentsByAddress = (residents: Resident[]) => {
-            const getStreetInfo = (address: string) => {
-                const match = address.match(/^(\d+)\s+(.*)$/);
-                if (!match) return { number: Infinity, street: address.toLowerCase() };
-                const streetName = match[2].toLowerCase();
-                const houseNumber = parseInt(match[1], 10);
-                return { number: houseNumber, street: streetName };
-            };
-
-            return [...residents].sort((a, b) => {
-                const aInfo = getStreetInfo(a.address);
-                const bInfo = getStreetInfo(b.address);
-
-                if (aInfo.street < bInfo.street) return -1;
-                if (aInfo.street > bInfo.street) return 1;
-                if (aInfo.number < bInfo.number) return -1;
-                if (aInfo.number > bInfo.number) return 1;
-                return 0;
-            });
-        };
 
         return {
             ...state,
@@ -286,64 +294,27 @@ function residentsReducer(state: ResidentsState, action: Action): ResidentsState
   }
 }
 
-export function ResidentsProvider({ children }: { children: ReactNode }) {
-  const initialState: ResidentsState = {
-    residents: [], // Initial data will be populated from data.ts
-    pendingApprovals: [],
-    alerts: [],
-    pendingAlerts: [],
-    rulesAndTips: [],
-    addresses: [],
-    boardMembers: [],
-  };
+const getInitialState = (): ResidentsState => {
+    const alerts = data.alerts.map(alert => ({
+        ...alert,
+        id: `alert-${Math.random().toString(36).substr(2, 9)}`,
+        timestamp: format(new Date(), "PP"),
+    }));
 
-  const [state, dispatch] = useReducer(residentsReducer, initialState);
-  
-  // This is a temporary solution to load mock data on the client
-  // In a real app, this data would be fetched from a database.
-  React.useEffect(() => {
-    import('@/lib/data').then(data => {
-      dispatch({ type: 'ADD_ADDRESSES', payload: { addresses: data.addresses } });
-      data.residents.forEach(resident => {
-          const newId = `res-${Math.random().toString(36).substr(2, 9)}`;
-          dispatch({ type: 'APPROVE_USER', payload: { id: newId, ...resident, address: resident.address, requestDate: '2024-01-01', name: resident.members[0].name, email: resident.members[0].email } as any });
-      });
-       dispatch({ type: 'ADD_PENDING_APPROVAL', payload: data.pendingApprovals[0] as any });
-       dispatch({ type: 'ADD_PENDING_APPROVAL', payload: data.pendingApprovals[1] as any });
-       data.alerts.forEach(alert => {
-           dispatch({ type: 'ADD_PENDING_ALERT', payload: {...alert, author: 'Admin'} as any});
-           dispatch({ type: 'APPROVE_ALERT', payload: {id: alert.id }});
-       });
-       data.rulesAndTips.forEach(rule => {
-           dispatch({ type: 'ADD_RULE', payload: rule });
-       });
-       data.boardMembers.forEach(member => {
-            dispatch({ type: 'ADD_BOARD_MEMBER', payload: member });
-       })
-    });
-  }, []);
-
-
-  const sortResidentsByAddress = (residents: Resident[]) => {
-    const getStreetInfo = (address: string) => {
-        const match = address.match(/^(\d+)\s+(.*)$/);
-        if (!match) return { number: Infinity, street: address.toLowerCase() };
-        const streetName = match[2].toLowerCase();
-        const houseNumber = parseInt(match[1], 10);
-        return { number: houseNumber, street: streetName };
+    return {
+        residents: data.residents,
+        pendingApprovals: data.pendingApprovals,
+        alerts,
+        pendingAlerts: [],
+        rulesAndTips: data.rulesAndTips,
+        addresses: data.addresses,
+        boardMembers: data.boardMembers,
     };
+};
 
-    return [...residents].sort((a, b) => {
-        const aInfo = getStreetInfo(a.address);
-        const bInfo = getStreetInfo(b.address);
 
-        if (aInfo.street < bInfo.street) return -1;
-        if (aInfo.street > bInfo.street) return 1;
-        if (aInfo.number < bInfo.number) return -1;
-        if (aInfo.number > bInfo.number) return 1;
-        return 0;
-    });
-  };
+export function ResidentsProvider({ children }: { children: ReactNode }) {
+  const [state, dispatch] = useReducer(residentsReducer, getInitialState());
 
   const sortedState = useMemo(() => {
     return {
@@ -376,5 +347,3 @@ export function useResidentsDispatch() {
   }
   return context;
 }
-
-    
