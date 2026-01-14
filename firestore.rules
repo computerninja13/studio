@@ -1,0 +1,177 @@
+/**
+ * This ruleset enforces a security model for a 'Neighborhood Hub' application.
+ *
+ * Core Philosophy:
+ * Access is tiered based on user roles: unauthenticated visitors, signed-in users,
+ * 'approved' residents, and 'admins'. Admins have full control, approved residents
+ * can access community content and create notifications, while signed-in but
+ * unapproved users can only create their user/resident profiles to apply for
+ * membership. The default posture is to deny access.
+ *
+ * Data Structure:
+ * The data is organized into several top-level collections: /users, /residents,
+ * /addresses, /newsletters, /events, /notifications, and /roles_admin.
+ * A user's authentication record is in /users/{userId}. Their community profile,
+ * which contains the critical `approved` status flag, is in /residents/{userId}.
+ * Community content like newsletters and events are in their own collections.
+ *
+ * Key Security Decisions:
+ * - Admin Role: A user is an admin if a document with their UID exists in the
+ *   /roles_admin collection. This provides a fast, centralized way to manage admins.
+ * - Resident Approval: Access to most community content is gated by an `approved`
+ *   boolean field on a user's corresponding /residents/{userId} document. This
+ *   denormalization is critical for performant and secure access checks.
+ * - User Enumeration: Listing users or residents is restricted to admins and
+ *   approved residents to protect user privacy.
+ * - Ownership: Users can manage their own user and resident profiles. Residents
+ *   who create notifications can also manage them.
+ *
+ * Denormalization for Authorization:
+ * This ruleset relies on several key denormalization patterns:
+ * - The document ID for /users/{userId} and /residents/{userId} MUST be the user's
+ *   Firebase Auth UID. This creates a direct, performant link between the authenticated
+ *   user and their data.
+ * - The `approved` boolean on the /residents/{userId} document allows rules to
+ *   grant access without needing to query other collections.
+ * - The `residentId` on a /notifications document is expected to be the creator's
+ *   UID, enabling simple ownership checks for updates and deletes.
+ *
+ * Structural Segregation:
+ * Each data type (Newsletters, Events, etc.) is in its own top-level collection.
+ * This simplifies rule logic and makes queries more efficient, as access to an
+ * entire collection can be granted or denied based on the user's role without
+ * needing to inspect individual documents.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions for reusable logic
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Checks if the requesting user is the owner of the document via path UID.
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Checks if a document currently exists. Used for safe updates and deletes.
+    function isExistingDoc() {
+      return resource != null;
+    }
+
+
+    // Checks if the user is a designated administrator.
+    function isAdmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
+    }
+
+    // Checks if the user is an approved resident. Requires a get() call.
+    // NOTE: This assumes the /residents collection is keyed by the user's auth UID.
+    function isApprovedResident() {
+      return isSignedIn() && get(/databases/$(database)/documents/residents/$(request.auth.uid)).data.approved == true;
+    }
+
+    /**
+     * @description Stores basic user authentication provider information.
+     * @path /users/{userId}
+     * @allow (create) A new user creating their own document.
+     * @deny (create) A user trying to create a document for someone else.
+     * @principle A user has exclusive control over their own root user document.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isOwner(userId);
+      allow update: if (isOwner(userId) || isAdmin()) && isExistingDoc();
+      allow delete: if (isOwner(userId) || isAdmin()) && isExistingDoc();
+    }
+
+    /**
+     * @description Stores address information for the neighborhood.
+     * @path /addresses/{addressId}
+     * @allow (get) An approved resident viewing an address for an event.
+     * @deny (create) A non-admin trying to add a new address.
+     * @principle Centralized data like addresses should be managed by admins, but readable by authorized community members.
+     */
+    match /addresses/{addressId} {
+      allow get: if isApprovedResident() || isAdmin();
+      allow list: if isApprovedResident() || isAdmin();
+      allow create: if isAdmin();
+      allow update: if isAdmin() && isExistingDoc();
+      allow delete: if isAdmin() && isExistingDoc();
+    }
+
+    /**
+     * @description Stores resident profile information. The document ID must be the user's UID.
+     * @path /residents/{residentId}
+     * @allow (create) A new user creating their own resident profile to apply for approval.
+     * @deny (update) A user trying to set their own `approved` status to true.
+     * @principle Users can apply for membership, but only admins can approve them. Approved members can see the directory.
+     */
+    match /residents/{residentId} {
+      allow get: if isApprovedResident() || isAdmin();
+      allow list: if isApprovedResident() || isAdmin();
+      allow create: if isOwner(residentId) && request.resource.data.userId == request.auth.uid && request.resource.data.approved == false;
+      allow update: if isExistingDoc() && (isOwner(residentId) && request.resource.data.approved == resource.data.approved && request.resource.data.userId == resource.data.userId || isAdmin());
+      allow delete: if isAdmin() && isExistingDoc();
+    }
+
+    /**
+     * @description Stores neighborhood newsletters, which are readable by approved residents.
+     * @path /newsletters/{newsletterId}
+     * @allow (get) An approved resident reading a newsletter.
+     * @deny (create) A non-admin trying to publish a newsletter.
+     * @principle Community-wide content is managed by admins but readable by approved community members.
+     */
+    match /newsletters/{newsletterId} {
+      allow get, list: if isApprovedResident() || isAdmin();
+      allow create: if isAdmin();
+      allow update: if isAdmin() && isExistingDoc();
+      allow delete: if isAdmin() && isExistingDoc();
+    }
+
+    /**
+     * @description Stores neighborhood events, which are readable by approved residents.
+     * @path /events/{eventId}
+     * @allow (list) An approved resident viewing the list of upcoming events.
+     * @deny (update) A non-admin trying to change event details.
+     * @principle Community-wide content is managed by admins but readable by approved community members.
+     */
+    match /events/{eventId} {
+      allow get, list: if isApprovedResident() || isAdmin();
+      allow create: if isAdmin();
+      allow update: if isAdmin() && isExistingDoc();
+      allow delete: if isAdmin() && isExistingDoc();
+    }
+
+    /**
+     * @description Stores neighborhood alerts and notifications created by residents.
+     * @path /notifications/{notificationId}
+     * @allow (create) An approved resident posting a 'Lost Dog' alert.
+     * @deny (delete) A resident trying to delete another resident's notification.
+     * @principle Approved residents can create content, but can only manage their own. Admins have oversight.
+     */
+    match /notifications/{notificationId} {
+      allow get, list: if isApprovedResident() || isAdmin();
+      allow create: if isApprovedResident() && request.resource.data.residentId == request.auth.uid;
+      allow update: if isExistingDoc() && (isAdmin() || request.auth.uid == resource.data.residentId);
+      allow delete: if isExistingDoc() && (isAdmin() || request.auth.uid == resource.data.residentId);
+    }
+
+    /**
+     * @description Manages admin roles. Existence of a doc here grants admin rights.
+     * @path /roles_admin/{userId}
+     * @allow (create) An existing admin adding a new admin.
+     * @deny (list) A non-admin trying to see the list of admins.
+     * @principle Only admins can manage other admins. This collection is highly restricted.
+     */
+    match /roles_admin/{userId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin();
+      allow update: if isAdmin() && isExistingDoc();
+      allow delete: if isAdmin() && isExistingDoc();
+    }
+  }
+}
