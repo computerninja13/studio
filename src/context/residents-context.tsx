@@ -205,9 +205,6 @@ function residentsReducer(state: ResidentsState, action: Action): ResidentsState
             id: `alert-${new Date().getTime()}`,
             timestamp: format(new Date(), "PP"),
             ...alertToApprove,
-            authorId: alertToApprove.authorId,
-            authorEmail: alertToApprove.authorEmail,
-            authorPhone: alertToApprove.authorPhone,
         };
         
         return {
@@ -334,7 +331,7 @@ export function ResidentsProvider({
     children: ReactNode,
     initialResidents: Resident[],
     initialPendingApprovals: PendingApproval[],
-    initialAlerts: Omit<Alert, 'timestamp'>[],
+    initialAlerts: Alert[],
     initialRules: RuleAndTip[],
     initialAddresses: string[],
     initialBoardMembers: BoardMember[],
@@ -343,7 +340,7 @@ export function ResidentsProvider({
         ...initialState,
         residents: sortResidentsByAddress(initialResidents),
         pendingApprovals: initialPendingApprovals,
-        alerts: initialAlerts.map(a => ({...a, timestamp: format(new Date(), "PP")})),
+        alerts: initialAlerts,
         pendingAlerts: [], // Start with no pending alerts from mock
         rulesAndTips: initialRules,
         addresses: initialAddresses.sort(),
@@ -375,3 +372,5 @@ export function useResidentsDispatch() {
   }
   return context;
 }
+
+    
