@@ -186,14 +186,24 @@ export default function AdminPage() {
   };
   
   const handleDeleteAddress = (address: string) => {
-    const isAddressInUse = residents.some(resident => resident.address === address);
-    if (isAddressInUse) {
+    const isAddressInUseByResident = residents.some(resident => resident.address === address);
+    if (isAddressInUseByResident) {
       toast({
         title: "Cannot Delete Address",
         description: "This address is currently in use by a resident in the directory.",
         variant: "destructive",
       });
       return;
+    }
+
+    const isAddressInUseByPending = pendingApprovals.some(pending => pending.address === address);
+    if (isAddressInUseByPending) {
+        toast({
+            title: "Cannot Delete Address",
+            description: "This address is in use by a resident pending approval.",
+            variant: "destructive",
+        });
+        return;
     }
 
     if (dispatch) {
@@ -564,5 +574,7 @@ export default function AdminPage() {
     </>
   );
 }
+
+    
 
     
