@@ -30,10 +30,13 @@ export type PendingApproval = {
 
 export type Alert = {
     id: string;
+    authorId: string;
+    author: string;
+    authorEmail?: string;
+    authorPhone?: string;
     category: string;
     title: string;
     timestamp: string;
-    author: string;
     description: string;
     image?: string | null;
     imageHint?: string;
@@ -41,10 +44,13 @@ export type Alert = {
 
 export type PendingAlert = {
     id: string;
+    authorId: string;
+    author: string;
+    authorEmail?: string;
+    authorPhone?: string;
     title: string;
     category: string;
     description: string;
-    author: string;
     image?: string | null;
     imageHint?: string;
 };
@@ -83,6 +89,7 @@ type Action =
   | { type: "ADD_PENDING_ALERT"; payload: PendingAlert; }
   | { type: "APPROVE_ALERT"; payload: { id: string }; }
   | { type: "DENY_ALERT"; payload: { id: string }; }
+  | { type: "DELETE_ALERT"; payload: { id: string }; }
   | { type: "ADD_RULE"; payload: RuleAndTip }
   | { type: "UPDATE_RULE"; payload: RuleAndTip }
   | { type: "DELETE_RULE"; payload: { id: string } }
@@ -125,8 +132,11 @@ function residentsReducer(state: ResidentsState, action: Action): ResidentsState
     case "SET_INITIAL_DATA":
         return {
             ...state,
-            ...action.payload,
-            residents: sortResidentsByAddress(action.payload.residents)
+            residents: sortResidentsByAddress(action.payload.residents),
+            alerts: action.payload.alerts,
+            rulesAndTips: action.payload.rulesAndTips,
+            addresses: action.payload.addresses,
+            boardMembers: action.payload.boardMembers
         };
     case "ADD_PENDING_APPROVAL":
         return {
@@ -207,6 +217,11 @@ function residentsReducer(state: ResidentsState, action: Action): ResidentsState
         return {
             ...state,
             pendingAlerts: state.pendingAlerts.filter(a => a.id !== action.payload.id),
+        };
+    case "DELETE_ALERT":
+        return {
+            ...state,
+            alerts: state.alerts.filter(a => a.id !== action.payload.id),
         };
     case "ADD_RULE":
       return {
@@ -294,37 +309,46 @@ function residentsReducer(state: ResidentsState, action: Action): ResidentsState
   }
 }
 
-const getInitialState = (): ResidentsState => {
-    const alerts = data.alerts.map(alert => ({
-        ...alert,
-        id: `alert-${Math.random().toString(36).substr(2, 9)}`,
-        timestamp: format(new Date(), "PP"),
-    }));
-
-    return {
-        residents: data.residents,
-        pendingApprovals: data.pendingApprovals,
-        alerts,
-        pendingAlerts: [],
-        rulesAndTips: data.rulesAndTips,
-        addresses: data.addresses,
-        boardMembers: data.boardMembers,
-    };
+const initialState: ResidentsState = {
+    residents: [],
+    pendingApprovals: [],
+    alerts: [],
+    pendingAlerts: [],
+    rulesAndTips: [],
+    addresses: [],
+    boardMembers: [],
 };
 
+export function ResidentsProvider({ 
+    children, 
+    initialResidents,
+    initialPendingApprovals,
+    initialAlerts,
+    initialRules,
+    initialAddresses,
+    initialBoardMembers,
+}: { 
+    children: ReactNode,
+    initialResidents: Resident[],
+    initialPendingApprovals: PendingApproval[],
+    initialAlerts: Alert[],
+    initialRules: RuleAndTip[],
+    initialAddresses: string[],
+    initialBoardMembers: BoardMember[],
+}) {
+    const [state, dispatch] = useReducer(residentsReducer, {
+        ...initialState,
+        residents: sortResidentsByAddress(initialResidents),
+        pendingApprovals: initialPendingApprovals,
+        alerts: initialAlerts,
+        rulesAndTips: initialRules,
+        addresses: initialAddresses,
+        boardMembers: initialBoardMembers,
+    });
 
-export function ResidentsProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(residentsReducer, getInitialState());
-
-  const sortedState = useMemo(() => {
-    return {
-        ...state,
-        residents: sortResidentsByAddress(state.residents),
-    };
-  }, [state]);
 
   return (
-    <ResidentsStateContext.Provider value={sortedState}>
+    <ResidentsStateContext.Provider value={state}>
       <ResidentsDispatchContext.Provider value={dispatch}>
         {children}
       </ResidentsDispatchContext.Provider>
@@ -347,3 +371,5 @@ export function useResidentsDispatch() {
   }
   return context;
 }
+
+    

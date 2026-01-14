@@ -6,6 +6,7 @@ import {
   Card,
   CardContent,
   CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -31,13 +32,16 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { PlusCircle, Image as ImageIcon } from "lucide-react";
+import { PlusCircle, Image as ImageIcon, Mail, Phone, User, Trash2 } from "lucide-react";
 import { useState, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { useUser } from "@/context/user-context";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 
 export default function AlertsPage() {
   const { alerts } = useResidents();
   const dispatch = useResidentsDispatch();
+  const user = useUser();
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   
@@ -77,7 +81,10 @@ export default function AlertsPage() {
     if (dispatch) {
       dispatch({ type: "ADD_PENDING_ALERT", payload: {
         id: `pa-${new Date().getTime()}`,
-        author: "Current User", // In a real app, this would be the logged in user
+        authorId: user.id, // Assume user context provides an id
+        author: user.name,
+        authorEmail: user.email,
+        authorPhone: user.phone,
         title: newAlert.title,
         category: newAlert.category,
         description: newAlert.description,
@@ -92,6 +99,17 @@ export default function AlertsPage() {
       setNewAlert(initialNewAlertState);
     }
   };
+  
+  const handleDeleteAlert = (id: string) => {
+    if(dispatch) {
+        dispatch({ type: 'DELETE_ALERT', payload: { id }});
+        toast({
+            title: "Alert Removed",
+            description: "The alert has been successfully deleted.",
+            variant: "destructive"
+        })
+    }
+  }
 
 
   const getBadgeVariant = (category: string) => {
@@ -203,7 +221,7 @@ export default function AlertsPage() {
         {alerts.length > 0 ? alerts.map((alert) => (
           <Card
             key={alert.id}
-            className="overflow-hidden transform transition-all duration-300 hover:shadow-xl hover:scale-105"
+            className="overflow-hidden transform transition-all duration-300 hover:shadow-xl hover:scale-105 flex flex-col"
           >
             {alert.image && (
               <div className="aspect-[4/3] relative">
@@ -226,14 +244,55 @@ export default function AlertsPage() {
                 </Badge>
               </div>
               <CardDescription>
-                Posted by {alert.author} - {alert.timestamp}
+                Posted on {alert.timestamp}
               </CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="flex-1 space-y-4">
               <p className="text-sm text-muted-foreground">
                 {alert.description}
               </p>
             </CardContent>
+            <CardFooter className="flex-col items-start gap-3 bg-muted/50 p-4">
+                <div className="flex items-center gap-2 text-sm">
+                    <User className="h-4 w-4 text-muted-foreground" />
+                    <span className="font-medium">Contact:</span>
+                    <span className="text-muted-foreground">{alert.author}</span>
+                </div>
+                {alert.authorEmail && (
+                    <a href={`mailto:${alert.authorEmail}`} className="flex items-center gap-2 text-sm text-primary hover:underline">
+                        <Mail className="h-4 w-4" />
+                        {alert.authorEmail}
+                    </a>
+                )}
+                {alert.authorPhone && (
+                     <a href={`tel:${alert.authorPhone}`} className="flex items-center gap-2 text-sm text-primary hover:underline">
+                        <Phone className="h-4 w-4" />
+                        {alert.authorPhone}
+                    </a>
+                )}
+                {(user.role === 'admin' || user.id === alert.authorId) && (
+                     <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                             <Button variant="destructive" size="sm" className="mt-2 w-full">
+                                <Trash2 className="mr-2 h-4 w-4"/>
+                                Delete Alert
+                            </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                            <AlertDialogHeader>
+                                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                    This action cannot be undone. This will permanently delete this alert.
+                                </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                <AlertDialogAction onClick={() => handleDeleteAlert(alert.id)}>Continue</AlertDialogAction>
+                            </AlertDialogFooter>
+                        </AlertDialogContent>
+                    </AlertDialog>
+                )}
+            </CardFooter>
           </Card>
         )) : (
           <div className="col-span-full text-center py-16">
@@ -244,3 +303,5 @@ export default function AlertsPage() {
     </>
   );
 }
+
+    

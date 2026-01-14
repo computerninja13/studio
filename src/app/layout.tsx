@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { Toaster } from '@/components/ui/toaster';
 import { ResidentsProvider } from '@/context/residents-context';
 import './globals.css';
+import * as data from '@/lib/data';
 
 export const metadata: Metadata = {
   title: 'Neighborhood Hub',
@@ -22,7 +23,14 @@ export default function RootLayout({
         <link href="https://fonts.googleapis.com/css2?family=Lora:wght@400;700&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet" />
       </head>
       <body className="font-body antialiased">
-        <ResidentsProvider>
+        <ResidentsProvider 
+          initialResidents={data.residents}
+          initialPendingApprovals={data.pendingApprovals}
+          initialAlerts={data.alerts as any}
+          initialRules={data.rulesAndTips}
+          initialAddresses={data.addresses}
+          initialBoardMembers={data.boardMembers}
+        >
             {children}
         </ResidentsProvider>
         <Toaster />

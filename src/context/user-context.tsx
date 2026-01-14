@@ -7,6 +7,7 @@ import { PlaceHolderImages } from "@/lib/placeholder-images";
 const initialUserAvatar = PlaceHolderImages.find(img => img.id === 'user-1');
 
 export type User = {
+  id: string;
   name: string;
   email: string;
   avatar: string | null;
@@ -32,10 +33,12 @@ type Action =
 type Dispatch = (action: Action) => void;
 
 const initialState: User = {
+  id: "user-99",
   name: "John Doe",
   email: "john.doe@example.com",
   avatar: initialUserAvatar?.imageUrl || null,
   role: 'admin',
+  phone: '555-555-5555',
   notifications: {
     emailNotifications: true,
     pushNotifications: false,
@@ -105,3 +108,5 @@ export function useUserDispatch() {
   }
   return context;
 }
+
+    
