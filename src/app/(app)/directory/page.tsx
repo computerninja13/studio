@@ -5,7 +5,7 @@ import { useState, useMemo } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Mail, Search, User, Shield, Settings as SettingsIcon, Phone, UserCheck } from 'lucide-react';
+import { Mail, Search, User, Shield, Settings as SettingsIcon, Phone, UserCheck, Download } from 'lucide-react';
 import { useResidents, useResidentsDispatch, type Resident } from '@/context/residents-context';
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -88,20 +88,53 @@ export default function DirectoryPage() {
             )
         );
     }, [searchTerm, residents]);
+    
+    const handleDownloadCsv = () => {
+        const headers = ["Name", "Email", "Phone", "Address"];
+        const rows = residents.flatMap(resident => 
+            resident.members.map(member => [
+                `"${member.name}"`,
+                `"${member.email}"`,
+                `"${member.phone || ''}"`,
+                `"${resident.address}"`
+            ].join(','))
+        );
+
+        const csvContent = [headers.join(','), ...rows].join('\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        if (link.href) {
+            URL.revokeObjectURL(link.href);
+        }
+        const url = URL.createObjectURL(blob);
+        link.href = url;
+        link.setAttribute('download', `resident_directory_${new Date().toISOString().split('T')[0]}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    };
 
   return (
     <>
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-4">
         <h1 className="text-lg font-semibold md:text-2xl font-headline">Resident Directory</h1>
-        <div className="relative ml-auto flex-1 md:grow-0">
-          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input
-            type="search"
-            placeholder="Search by name, address, email..."
-            className="w-full rounded-lg bg-card pl-8 md:w-[200px] lg:w-[320px]"
-            onChange={(e) => setSearchTerm(e.target.value)}
-            value={searchTerm}
-          />
+        <div className="flex items-center gap-2 ml-auto">
+            <div className="relative flex-1 md:grow-0">
+              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input
+                type="search"
+                placeholder="Search..."
+                className="w-full rounded-lg bg-card pl-8 md:w-[200px] lg:w-[320px]"
+                onChange={(e) => setSearchTerm(e.target.value)}
+                value={searchTerm}
+              />
+            </div>
+             {user.role === 'admin' && (
+                <Button variant="outline" onClick={handleDownloadCsv}>
+                    <Download className="mr-2 h-4 w-4"/>
+                    Download CSV
+                </Button>
+            )}
         </div>
       </div>
       <div
