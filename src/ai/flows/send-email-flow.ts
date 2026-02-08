@@ -21,8 +21,9 @@ if (process.env.SENDGRID_API_KEY) {
 }
 
 export async function sendEmail(input: Email): Promise<{ success: boolean; error?: string }> {
-  // IMPORTANT: Replace this with the email address you verified in your SendGrid account.
-  const fromAddress = 'contact@your-neighborhood.com'; 
+  // IMPORTANT: Since you have a custom domain, you must replace the placeholder below.
+  // Use the email address you verified in your SendGrid account (e.g., 'contact@yourcustomdomain.com').
+  const fromAddress = 'noreply@yourcustomdomain.com'; 
   console.log(`Attempting to send email from verified sender: ${fromAddress}`);
   
   return sendEmailFlow({ ...input, from: fromAddress });
