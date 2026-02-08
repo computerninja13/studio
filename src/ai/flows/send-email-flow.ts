@@ -3,7 +3,7 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
-import sgMail from '@sendgrid/mail';
+import { Resend } from 'resend';
 
 const emailSchema = z.object({
   to: z.string().email(),
@@ -13,18 +13,12 @@ const emailSchema = z.object({
 });
 export type Email = z.infer<typeof emailSchema>;
 
-// Set the API key for SendGrid
-if (process.env.SENDGRID_API_KEY) {
-  sgMail.setApiKey(process.env.SENDGRID_API_KEY);
-} else {
-  console.warn('SENDGRID_API_KEY environment variable not set. Email sending will be disabled.');
-}
+const resend = new Resend(process.env.RESEND_API_KEY);
 
 export async function sendEmail(input: Email): Promise<{ success: boolean; error?: string }> {
-  // IMPORTANT: Since you have a custom domain, you must replace the placeholder below.
-  // Use the email address you verified in your SendGrid account (e.g., 'contact@yourcustomdomain.com').
+  // IMPORTANT: You must have a custom domain to use Resend.
+  // The 'from' address must be from a domain you have verified in your Resend account.
   const fromAddress = 'noreply@yourcustomdomain.com'; 
-  console.log(`Attempting to send email from verified sender: ${fromAddress}`);
   
   return sendEmailFlow({ ...input, from: fromAddress });
 }
@@ -36,17 +30,29 @@ const sendEmailFlow = ai.defineFlow(
     outputSchema: z.object({ success: z.boolean(), error: z.string().optional() }),
   },
   async (email) => {
-    if (!process.env.SENDGRID_API_KEY || process.env.SENDGRID_API_KEY === "YOUR_API_KEY_HERE") {
-      const errorMsg = 'SendGrid API Key is not configured. Please add it to your .env file.';
+    if (!process.env.RESEND_API_KEY || process.env.RESEND_API_KEY === "YOUR_API_KEY_HERE") {
+      const errorMsg = 'Resend API Key is not configured. Please add it to your .env file.';
       console.error(errorMsg);
       return { success: false, error: errorMsg };
     }
     try {
-      await sgMail.send(email);
+      const { data, error } = await resend.emails.send({
+        from: email.from,
+        to: email.to,
+        subject: email.subject,
+        html: email.html,
+        text: email.text,
+      });
+
+      if (error) {
+        console.error('Error sending email:', error);
+        return { success: false, error: error.message };
+      }
+
       return { success: true };
     } catch (error: any) {
-      console.error('Error sending email:', error.response?.body || error.message);
-      return { success: false, error: error.response?.body?.errors[0]?.message || 'Failed to send email. Ensure your `from` address is verified in SendGrid.' };
+      console.error('Error sending email:', error.message);
+      return { success: false, error: 'Failed to send email. Ensure your `from` address uses a verified domain in Resend.' };
     }
   }
 );
