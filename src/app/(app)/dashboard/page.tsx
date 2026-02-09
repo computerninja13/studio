@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from 'next/link';
@@ -27,12 +26,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { alerts } from '@/lib/data';
 import { useResidents } from '@/context/residents-context';
 
 export default function Dashboard() {
+  const { residents, alerts, events, newsletters } = useResidents();
   const recentAlerts = alerts.slice(0, 3);
-  const { residents } = useResidents();
   
   return (
     <>
@@ -66,7 +64,7 @@ export default function Dashboard() {
                 <CalendarDays className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                <div className="text-2xl font-bold">3 Events</div>
+                <div className="text-2xl font-bold">{events.length} Events</div>
                 <p className="text-xs text-muted-foreground">
                     Scheduled for this summer
                 </p>
@@ -78,7 +76,7 @@ export default function Dashboard() {
                 <Newspaper className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                <div className="text-2xl font-bold">3 Published</div>
+                <div className="text-2xl font-bold">{newsletters.length} Published</div>
                 <p className="text-xs text-muted-foreground">
                     Catch up on the latest news
                 </p>
@@ -123,7 +121,8 @@ export default function Dashboard() {
                     </TableRow>
                     </TableHeader>
                     <TableBody>
-                    {recentAlerts.map(alert => (
+                    {recentAlerts.length > 0 ? (
+                      recentAlerts.map(alert => (
                         <TableRow key={alert.id}>
                             <TableCell>
                             <div className="font-medium">{alert.title}</div>
@@ -132,13 +131,20 @@ export default function Dashboard() {
                             </div>
                             </TableCell>
                             <TableCell className="hidden sm:table-cell">
-                                <Badge className="text-xs" variant={alert.category === 'Announcement' ? 'default' : alert.category === 'Lost Pet' ? 'destructive' : 'secondary'}>
+                                <Badge className="text-xs" variant={alert.category === 'Announcement' ? 'default' : alert.category === 'Lost/Found Pet' ? 'destructive' : 'secondary'}>
                                     {alert.category}
                                 </Badge>
                             </TableCell>
                             <TableCell className="text-right">{alert.timestamp}</TableCell>
                         </TableRow>
-                    ))}
+                      ))
+                    ) : (
+                        <TableRow>
+                            <TableCell colSpan={3} className="h-24 text-center">
+                                No recent alerts.
+                            </TableCell>
+                        </TableRow>
+                    )}
                     </TableBody>
                 </Table>
                 </CardContent>
