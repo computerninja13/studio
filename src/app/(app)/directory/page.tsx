@@ -5,7 +5,7 @@ import { useState, useMemo } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Mail, Search, User, Shield, Settings as SettingsIcon, Phone, Trash2 } from 'lucide-react';
+import { Mail, Search, User, Shield, Settings as SettingsIcon, Phone, Trash2, Download } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -35,9 +35,19 @@ function ManageResidentDialog({ resident }: { resident: DisplayResident }) {
 
     const handleRoleChange = async (role: 'admin' | 'user') => {
         if (!firestore) return;
+
         const userDocRef = doc(firestore, 'users', resident.userId);
+        const adminRoleDocRef = doc(firestore, 'roles_admin', resident.userId);
+        
         try {
+            if (role === 'admin') {
+                await setDoc(adminRoleDocRef, { uid: resident.userId });
+            } else {
+                await deleteDoc(adminRoleDocRef);
+            }
+
             await setDoc(userDocRef, { role }, { merge: true });
+
             toast({
                 title: "Role Updated",
                 description: `${resident.name}'s role has been changed to ${role}.`
@@ -93,14 +103,20 @@ function ManageResidentDialog({ resident }: { resident: DisplayResident }) {
 
 export default function DirectoryPage() {
     const [searchTerm, setSearchTerm] = useState("");
-    const { firestore } = useFirebase();
+    const { firestore, user: authUser, isUserLoading: authLoading } = useFirebase();
     const user = useUser();
     const { toast } = useToast();
 
-    const residentsQuery = useMemoFirebase(() => firestore ? collection(firestore, 'residents') : null, [firestore]);
+    const residentsQuery = useMemoFirebase(() => {
+        if (authLoading || !authUser || !firestore) return null;
+        return collection(firestore, 'residents');
+    }, [firestore, authUser, authLoading]);
     const { data: residentDocs, isLoading: residentsLoading } = useCollection(residentsQuery);
     
-    const usersQuery = useMemoFirebase(() => firestore ? collection(firestore, 'users') : null, [firestore]);
+    const usersQuery = useMemoFirebase(() => {
+        if (authLoading || !authUser || !firestore) return null;
+        return collection(firestore, 'users');
+    }, [firestore, authUser, authLoading]);
     const { data: userDocs, isLoading: usersLoading } = useCollection(usersQuery);
 
     const displayResidents = useMemo(() => {

@@ -1,3 +1,4 @@
+
 /**
  * This ruleset enforces a security model for a 'Neighborhood Hub' application.
  *
@@ -81,8 +82,8 @@ service cloud.firestore {
      * @principle A user has exclusive control over their own root user document.
      */
     match /users/{userId} {
-      allow get: if isOwner(userId) || isAdmin();
-      allow list: if isAdmin();
+      allow get: if isOwner(userId) || isAdmin() || isApprovedResident();
+      allow list: if isAdmin() || isApprovedResident();
       allow create: if isOwner(userId);
       allow update: if (isOwner(userId) || isAdmin()) && isExistingDoc();
       allow delete: if (isOwner(userId) || isAdmin()) && isExistingDoc();
