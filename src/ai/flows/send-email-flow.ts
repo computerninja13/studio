@@ -17,9 +17,15 @@ export type Email = z.infer<typeof emailSchema>;
 const resend = new Resend(process.env.RESEND_API_KEY);
 
 export async function sendEmail(input: Email): Promise<{ success: boolean; error?: string }> {
-  // IMPORTANT: You must have a custom domain to use Resend.
-  // The 'from' address must be from a domain you have verified in your Resend account.
-  const fromAddress = 'noreply@yourcustomdomain.com'; 
+  // IMPORTANT: You must have a custom domain verified in Resend.
+  // The 'from' address must be from that verified domain and set in your .env file.
+  const fromAddress = process.env.RESEND_FROM_EMAIL;
+  
+  if (!fromAddress) {
+    const errorMsg = 'The RESEND_FROM_EMAIL environment variable is not set. Please add it to your .env file.';
+    console.error(errorMsg);
+    return { success: false, error: errorMsg };
+  }
   
   return sendEmailFlow({ ...input, from: fromAddress });
 }
