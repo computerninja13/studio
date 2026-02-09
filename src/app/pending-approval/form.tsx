@@ -43,7 +43,7 @@ export function PendingApprovalForm() {
   
   const name = searchParams.get("name") || "New User";
   const email = searchParams.get("email") || "no-email@provided.com";
-  const phone = searchParams.get("phone") || undefined;
+  const phone = searchParams.get("phone");
 
   const addressesQuery = useMemoFirebase(() => {
       if (!firestore) return null;
@@ -87,6 +87,10 @@ export function PendingApprovalForm() {
 
         const residentDocRef = doc(firestore, 'residents', authUser.uid);
         await setDoc(residentDocRef, {
+            id: authUser.uid,
+            name,
+            email,
+            phone: phone || null,
             address: value,
             approved: false, // Applications require admin approval
             userId: authUser.uid,

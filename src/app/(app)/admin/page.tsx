@@ -21,7 +21,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown, Copy, Newspaper, CalendarDays } from "lucide-react";
-import { useResidents, useResidentsDispatch, type PendingApproval, type Newsletter, type Event } from "@/context/residents-context";
+import { useResidents, useResidentsDispatch, type Newsletter, type Event } from "@/context/residents-context";
 import { Separator } from "@/components/ui/separator";
 import { useState, useRef } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -30,7 +30,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import Image from "next/image";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import type { RuleAndTip, BoardMember, Resident, Alert as PendingAlert } from "@/context/residents-context";
+import type { RuleAndTip, BoardMember, Resident, Alert as PendingAlert, PendingApproval } from "@/context/residents-context";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
@@ -43,7 +43,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 
 export default function AdminPage() {
-  const { pendingApprovals, rulesAndTips, addresses, residents, boardMembers, newsletters, events } = useResidents();
+  const { rulesAndTips, addresses, residents, boardMembers, newsletters, events } = useResidents();
   const dispatch = useResidentsDispatch();
   const { toast } = useToast();
   const { firestore } = useFirebase();
@@ -118,18 +118,25 @@ export default function AdminPage() {
     return query(collection(firestore, "alerts"), where("approved", "==", false));
   }, [firestore]);
   const { data: pendingAlerts, isLoading: pendingAlertsLoading } = useCollection<PendingAlert>(pendingAlertsQuery);
+  
+  const pendingApprovalsQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, "residents"), where("approved", "==", false));
+  }, [firestore]);
+  const { data: pendingApprovals, isLoading: pendingApprovalsLoading } = useCollection<PendingApproval>(pendingApprovalsQuery);
 
 
-  const handleApprove = (approval: PendingApproval) => {
-    if (dispatch) {
-      dispatch({ type: 'APPROVE_USER', payload: { id: approval.id } });
-      setApprovedUserInfo({ name: approval.name, email: approval.email });
-      setIsApprovalDialogOpen(true);
-      toast({
-        title: "User Approved",
-        description: "Remember to send them a welcome email!",
-      });
-    }
+  const handleApprove = async (approval: PendingApproval) => {
+    if (!firestore) return;
+    const residentRef = doc(firestore, 'residents', approval.id);
+    await updateDoc(residentRef, { approved: true });
+
+    setApprovedUserInfo({ name: approval.name, email: approval.email });
+    setIsApprovalDialogOpen(true);
+    toast({
+      title: "User Approved",
+      description: "Remember to send them a welcome email!",
+    });
   };
   
   const handleSendWelcomeEmail = async () => {
@@ -153,15 +160,19 @@ export default function AdminPage() {
     setApprovedUserInfo(null);
   };
 
-  const handleDeny = (id: string) => {
-    if (dispatch) {
-      dispatch({ type: 'DENY_USER', payload: { id } });
-      toast({
-        title: "User Denied",
-        description: "The user's request has been denied.",
-        variant: "destructive",
-      });
-    }
+  const handleDeny = async (approval: PendingApproval) => {
+    if (!firestore) return;
+    const residentRef = doc(firestore, 'residents', approval.id);
+    const userRef = doc(firestore, 'users', approval.userId);
+    
+    await deleteDoc(residentRef);
+    await deleteDoc(userRef);
+
+    toast({
+      title: "User Denied",
+      description: "The user's request has been denied and their data has been removed.",
+      variant: "destructive",
+    });
   };
 
   const handleApproveAlert = async (id: string) => {
@@ -299,7 +310,7 @@ export default function AdminPage() {
       return;
     }
 
-    const isAddressInUseByPending = pendingApprovals.some(pending => pending.address === address);
+    const isAddressInUseByPending = pendingApprovals?.some(pending => pending.address === address);
     if (isAddressInUseByPending) {
         toast({
             title: "Cannot Delete Address",
@@ -396,7 +407,7 @@ export default function AdminPage() {
 
       // The primary member is one of the members of the household. 
       // It's not guaranteed to be a specific member, so we'll pick the first one.
-      const primaryMember = resident.members[0]?.name || resident.name;
+      const primaryMember = resident.members[0]?.name || "Unknown";
 
   
       const payload: BoardMember = {
@@ -485,6 +496,7 @@ export default function AdminPage() {
   const handleSendNewsletterNotification = async () => {
     if (!newsletterToSend) return;
 
+    // This needs to be updated to fetch from Firebase
     const subscribers = residents
         .flatMap(r => r.members)
         .filter(m => m.subscriptions.newsletters)
@@ -577,6 +589,7 @@ export default function AdminPage() {
   const handleSendEventNotification = async () => {
     if (!eventToSend) return;
   
+    // This needs to be updated to fetch from Firebase
     const subscribers = residents
         .flatMap(r => r.members)
         .filter(m => m.subscriptions.events)
@@ -684,7 +697,14 @@ export default function AdminPage() {
                   </TableRow>
               </TableHeader>
               <TableBody>
-                  {pendingApprovals.length > 0 ? (
+                  {pendingApprovalsLoading && (
+                      <TableRow>
+                          <TableCell colSpan={5} className="h-24 text-center">
+                              <p className="text-muted-foreground">Loading new requests...</p>
+                          </TableCell>
+                      </TableRow>
+                  )}
+                  {!pendingApprovalsLoading && pendingApprovals && pendingApprovals.length > 0 ? (
                   pendingApprovals.map((approval) => (
                       <TableRow key={approval.id}>
                       <TableCell className="font-medium">{approval.name}</TableCell>
@@ -692,9 +712,9 @@ export default function AdminPage() {
                       <TableCell>
                           <Badge variant="secondary">{approval.address}</Badge>
                       </TableCell>
-                      <TableCell>{approval.requestDate}</TableCell>
+                      <TableCell>{approval.requestDate ? new Date(approval.requestDate).toLocaleDateString() : 'N/A'}</TableCell>
                       <TableCell className="text-right space-x-2">
-                          <Button variant="outline" size="sm" onClick={() => handleDeny(approval.id)}>
+                          <Button variant="outline" size="sm" onClick={() => handleDeny(approval)}>
                           Deny
                           </Button>
                           <Button size="sm" onClick={() => handleApprove(approval)}>
@@ -704,11 +724,13 @@ export default function AdminPage() {
                       </TableRow>
                   ))
                   ) : (
-                  <TableRow>
-                      <TableCell colSpan={5} className="h-24 text-center">
-                      No pending requests.
-                      </TableCell>
-                  </TableRow>
+                    !pendingApprovalsLoading && (
+                      <TableRow>
+                          <TableCell colSpan={5} className="h-24 text-center">
+                          No pending requests.
+                          </TableCell>
+                      </TableRow>
+                    )
                   )}
               </TableBody>
               </Table>
@@ -1396,5 +1418,3 @@ export default function AdminPage() {
     </div>
   );
 }
-
-    
