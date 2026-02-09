@@ -44,7 +44,7 @@ import type { User } from "@/context/user-context";
 
 
 export default function AdminPage() {
-  const { rulesAndTips, addresses, newsletters, events } = useResidents();
+  const { addresses, newsletters, events } = useResidents();
   const dispatch = useResidentsDispatch();
   const { toast } = useToast();
   const { firestore } = useFirebase();
@@ -54,18 +54,15 @@ export default function AdminPage() {
   const [isApprovalDialogOpen, setIsApprovalDialogOpen] = useState(false);
   const [approvedUserInfo, setApprovedUserInfo] = useState<{name: string, email: string} | null>(null);
 
-  const initialNewRuleState = {
-    id: `rule-${new Date().getTime()}`,
+  const initialNewRuleState: Omit<RuleAndTip, 'id'> = {
     title: "",
     description: "",
     image: null as string | null,
-    pdf: null as File | null,
     imageHint: "rule tip",
   };
   const [newRule, setNewRule] = useState(initialNewRuleState);
 
   const ruleImageInputRef = useRef<HTMLInputElement>(null);
-  const rulePdfInputRef = useRef<HTMLInputElement>(null);
   const addressCsvInputRef = useRef<HTMLInputElement>(null);
   const newsletterPdfInputRef = useRef<HTMLInputElement>(null);
   const eventImageInputRef = useRef<HTMLInputElement>(null);
@@ -129,6 +126,9 @@ export default function AdminPage() {
   
   const liveBoardMembersQuery = useMemoFirebase(() => firestore ? collection(firestore, 'boardMembers') : null, [firestore]);
   const { data: liveBoardMembers, isLoading: boardMembersLoading } = useCollection<BoardMember>(liveBoardMembersQuery);
+
+  const rulesQuery = useMemoFirebase(() => firestore ? collection(firestore, "rules") : null, [firestore]);
+  const { data: rulesAndTips, isLoading: rulesLoading } = useCollection<RuleAndTip>(rulesQuery);
 
   // Memoized data for Board Management
   const approvedResidentsForDropdown = useMemo(() => {
@@ -266,18 +266,8 @@ export default function AdminPage() {
     }
   };
 
-  const handleRulePdfChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file) {
-      if (editingRule) {
-        setEditingRule({...editingRule, pdf: file, pdfUrl: URL.createObjectURL(file)});
-      } else {
-        setNewRule({...newRule, pdf: file});
-      }
-    }
-  };
-
-  const handleSaveRule = () => {
+  const handleSaveRule = async () => {
+    if (!firestore) return;
     const ruleToSave = editingRule || newRule;
     if (!ruleToSave.title || !ruleToSave.description) {
       toast({
@@ -288,34 +278,35 @@ export default function AdminPage() {
       return;
     }
     
-    if (dispatch) {
-        const payload = {
-            id: ruleToSave.id,
-            title: ruleToSave.title,
-            description: ruleToSave.description,
-            image: ruleToSave.image,
-            imageHint: ruleToSave.imageHint,
-            pdfUrl: 'pdf' in ruleToSave && ruleToSave.pdf ? URL.createObjectURL(ruleToSave.pdf as File) : ('pdfUrl' in ruleToSave ? ruleToSave.pdfUrl : undefined),
-        }
-        dispatch({ type: editingRule ? 'UPDATE_RULE' : 'ADD_RULE', payload });
+    const isEditing = !!editingRule;
+    const docId = isEditing ? editingRule.id : doc(collection(firestore, 'rules')).id;
+    const ruleRef = doc(firestore, 'rules', docId);
 
-        toast({
-            title: editingRule ? "Rule Updated" : "Rule Added",
-            description: `The rule has been successfully ${editingRule ? 'updated' : 'added'}.`,
-        });
-    }
+    const payload: Omit<RuleAndTip, 'id'> = {
+        title: ruleToSave.title,
+        description: ruleToSave.description,
+        image: ruleToSave.image,
+        imageHint: ruleToSave.imageHint,
+    };
+
+    await setDoc(ruleRef, payload, { merge: true });
+
+    toast({
+        title: isEditing ? "Rule Updated" : "Rule Added",
+        description: `The rule has been successfully ${isEditing ? 'updated' : 'added'}.`,
+    });
+    
     closeRuleDialog();
   };
 
-  const handleDeleteRule = (id: string) => {
-    if (dispatch) {
-      dispatch({ type: 'DELETE_RULE', payload: { id } });
-      toast({
-        title: "Rule Deleted",
-        description: "The rule has been removed.",
-        variant: "destructive"
-      });
-    }
+  const handleDeleteRule = async (id: string) => {
+    if (!firestore) return;
+    await deleteDoc(doc(firestore, 'rules', id));
+    toast({
+      title: "Rule Deleted",
+      description: "The rule has been removed.",
+      variant: "destructive"
+    });
   };
 
   const handleAddAddress = () => {
@@ -390,7 +381,7 @@ export default function AdminPage() {
   };
 
   const openEditDialog = (rule: RuleAndTip) => {
-    setEditingRule({...rule, pdf: null});
+    setEditingRule(rule);
     setIsRuleDialogOpen(true);
   };
   
@@ -1168,23 +1159,6 @@ export default function AdminPage() {
                                   )}
                                   <Input type="file" ref={ruleImageInputRef} onChange={handleRuleImageChange} className="hidden" accept="image/*" />
                               </div>
-                              <div className="space-y-2">
-                                  <Label>PDF Document (Optional)</Label>
-                                  { ('pdf' in currentRuleData && currentRuleData.pdf) || ('pdfUrl' in currentRuleData && currentRuleData.pdfUrl) ? (
-                                      <div className="flex items-center justify-between p-2 border rounded-md">
-                                          <span className="text-sm text-muted-foreground truncate">
-                                              {('pdf' in currentRuleData && currentRuleData.pdf) ? (currentRuleData.pdf as File).name : currentRuleData.pdfUrl}
-                                          </span>
-                                          <Button variant="destructive" size="sm" onClick={() => setCurrentRuleData({...currentRuleData, pdf: null, pdfUrl: undefined})}>Remove</Button>
-                                      </div>
-                                  ) : (
-                                      <Button variant="outline" className="w-full" onClick={() => rulePdfInputRef.current?.click()}>
-                                          <FileText className="mr-2 h-4 w-4"/>
-                                          Upload PDF
-                                      </Button>
-                                  )}
-                                  <Input type="file" ref={rulePdfInputRef} onChange={handleRulePdfChange} className="hidden" accept=".pdf" />
-                              </div>
                           </div>
                           <DialogFooter>
                           <Button type="button" variant="outline" onClick={closeRuleDialog}>Cancel</Button>
@@ -1202,12 +1176,14 @@ export default function AdminPage() {
                           </TableRow>
                       </TableHeader>
                       <TableBody>
-                          {rulesAndTips.length > 0 ? (
+                          {rulesLoading ? (
+                             <TableRow><TableCell colSpan={4} className="h-24 text-center">Loading rules...</TableCell></TableRow>
+                          ) : rulesAndTips && rulesAndTips.length > 0 ? (
                               rulesAndTips.map((rule) => (
                                   <TableRow key={rule.id}>
                                       <TableCell className="font-medium">{rule.title}</TableCell>
                                       <TableCell>{rule.image ? "Yes" : "No"}</TableCell>
-                                      <TableCell>{rule.pdfUrl ? "Yes" : "No"}</TableCell>
+                                      <TableCell>{"No"}</TableCell>
                                       <TableCell className="text-right space-x-2">
                                           <Button variant="outline" size="icon" onClick={() => openEditDialog(rule)}>
                                               <Pencil className="h-4 w-4" />

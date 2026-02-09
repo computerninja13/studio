@@ -69,7 +69,6 @@ export type RuleAndTip = {
     description: string;
     image?: string | null;
     imageHint?: string;
-    pdfUrl?: string;
 };
 
 export type Newsletter = {
@@ -100,7 +99,6 @@ export type BoardMember = {
 
 type ResidentsState = {
   residents: Resident[];
-  rulesAndTips: RuleAndTip[];
   newsletters: Newsletter[];
   events: Event[];
   addresses: string[];
@@ -110,9 +108,6 @@ type ResidentsState = {
 type Action = 
   | { type: "DELETE_RESIDENT"; payload: { id: string }; }
   | { type: "DELETE_MEMBER_FROM_HOUSEHOLD"; payload: { residentId: string; memberEmail: string; } }
-  | { type: "ADD_RULE"; payload: RuleAndTip }
-  | { type: "UPDATE_RULE"; payload: RuleAndTip }
-  | { type: "DELETE_RULE"; payload: { id: string } }
   | { type: "ADD_NEWSLETTER"; payload: Newsletter }
   | { type: "UPDATE_NEWSLETTER"; payload: Newsletter }
   | { type: "DELETE_NEWSLETTER"; payload: { id: string } }
@@ -143,7 +138,6 @@ function residentsReducer(state: ResidentsState, action: Action): ResidentsState
 
 const initialState: ResidentsState = {
     residents: [],
-    rulesAndTips: [],
     newsletters: [],
     events: [],
     addresses: [],

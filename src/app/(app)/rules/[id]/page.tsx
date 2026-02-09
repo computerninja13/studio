@@ -1,6 +1,7 @@
 
 "use client";
-import { useResidents } from "@/context/residents-context";
+import { useDoc, useFirebase, useMemoFirebase } from "@/firebase";
+import { doc } from 'firebase/firestore';
 import Image from "next/image";
 import { notFound, useParams } from "next/navigation";
 import {
@@ -9,14 +10,43 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { ArrowLeft, FileText } from "lucide-react";
+import { ArrowLeft, FileText, ImageIcon } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+
+function RuleDetailSkeleton() {
+  return (
+    <>
+      <div className="flex items-center gap-4">
+        <Skeleton className="h-10 w-10" />
+        <Skeleton className="h-8 w-64" />
+      </div>
+      <Card className="overflow-hidden">
+        <Skeleton className="w-full aspect-video" />
+        <CardHeader>
+            <Skeleton className="h-10 w-3/4" />
+        </CardHeader>
+        <CardContent className="space-y-4">
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-2/3" />
+        </CardContent>
+      </Card>
+    </>
+  )
+}
 
 export default function RuleDetailPage() {
-  const { rulesAndTips } = useResidents();
   const params = useParams();
-  const rule = rulesAndTips.find((r) => r.id === params.id);
+  const { firestore } = useFirebase();
+  const ruleId = Array.isArray(params.id) ? params.id[0] : params.id;
+  const ruleRef = useMemoFirebase(() => firestore && ruleId ? doc(firestore, 'rules', ruleId) : null, [firestore, ruleId]);
+  const { data: rule, isLoading } = useDoc(ruleRef);
+
+  if (isLoading) {
+    return <RuleDetailSkeleton />;
+  }
 
   if (!rule) {
     notFound();
@@ -57,14 +87,6 @@ export default function RuleDetailPage() {
             className="prose dark:prose-invert max-w-none text-muted-foreground"
             dangerouslySetInnerHTML={{ __html: rule.description }}
             />
-            {rule.pdfUrl && (
-            <Button asChild>
-                <Link href={rule.pdfUrl} target="_blank" download>
-                <FileText className="mr-2 h-4 w-4" />
-                Download PDF
-                </Link>
-            </Button>
-            )}
         </CardContent>
       </Card>
     </>
