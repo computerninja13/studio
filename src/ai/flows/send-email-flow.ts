@@ -20,8 +20,8 @@ export async function sendEmail(input: Email): Promise<{ success: boolean; error
   // The 'from' address must be from that verified domain and set in your .env file.
   const fromAddress = process.env.RESEND_FROM_EMAIL;
   
-  if (!fromAddress) {
-    const errorMsg = 'The RESEND_FROM_EMAIL environment variable is not set. Please add it to your .env file.';
+  if (!fromAddress || fromAddress === 'noreply@yourcustomdomain.com') {
+    const errorMsg = 'The RESEND_FROM_EMAIL environment variable is not set correctly. Please add your verified Resend "from" email address to your .env file.';
     console.error(errorMsg);
     return { success: false, error: errorMsg };
   }
@@ -37,7 +37,7 @@ const sendEmailFlow = ai.defineFlow(
   },
   async (email) => {
     if (!process.env.RESEND_API_KEY || process.env.RESEND_API_KEY === "YOUR_API_KEY_HERE") {
-      const errorMsg = 'Resend API Key is not configured. Please add it to your .env file.';
+      const errorMsg = 'Resend API Key is not configured. Please add your RESEND_API_KEY to your .env file.';
       console.error(errorMsg);
       return { success: false, error: errorMsg };
     }

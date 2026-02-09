@@ -23,9 +23,10 @@ export async function sendNewsletterNotification(bcc: string[], newsletter: News
     // We send to a dummy 'to' address because Resend requires it,
     // but the actual recipients are all in the BCC list.
     const dummyToEmail = process.env.RESEND_FROM_EMAIL;
-    if (!dummyToEmail) {
-        console.error("RESEND_FROM_EMAIL is not set. Cannot send newsletter notification.");
-        return { success: false, error: "Sender email is not configured." };
+    if (!dummyToEmail || dummyToEmail === 'noreply@yourcustomdomain.com') {
+        const errorMsg = "RESEND_FROM_EMAIL is not set correctly. Cannot send newsletter notification.";
+        console.error(errorMsg);
+        return { success: false, error: errorMsg };
     }
 
     return await sendEmail({
@@ -38,7 +39,7 @@ export async function sendNewsletterNotification(bcc: string[], newsletter: News
 }
 
 export async function sendAlertNotification(bcc: string[], alert: PendingAlert) {
-    const subject = `Neighborhood Alert: ${alert.title}`;
+    const subject = `Neighborhood Alert: ${alert.category}`;
     const baseUrl = process.env.APP_BASE_URL || 'http://localhost:3000';
     const alertUrl = `${baseUrl}/alerts`; 
     const text = `A new neighborhood alert has been published:\n\nCategory: ${alert.category}\nTitle: ${alert.title}\nDescription: ${alert.description}\n\nView all alerts here: ${alertUrl}\n\nTo unsubscribe from these notifications, please update your settings in the Neighborhood Hub.`;
@@ -53,9 +54,10 @@ export async function sendAlertNotification(bcc: string[], alert: PendingAlert) 
     `;
 
     const dummyToEmail = process.env.RESEND_FROM_EMAIL;
-    if (!dummyToEmail) {
-        console.error("RESEND_FROM_EMAIL is not set. Cannot send alert notification.");
-        return { success: false, error: "Sender email is not configured." };
+    if (!dummyToEmail || dummyToEmail === 'noreply@yourcustomdomain.com') {
+        const errorMsg = "RESEND_FROM_EMAIL is not set correctly. Cannot send alert notification.";
+        console.error(errorMsg);
+        return { success: false, error: errorMsg };
     }
 
     return await sendEmail({
