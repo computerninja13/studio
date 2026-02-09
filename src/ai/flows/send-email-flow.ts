@@ -7,6 +7,7 @@ import { Resend } from 'resend';
 
 const emailSchema = z.object({
   to: z.string().email(),
+  bcc: z.array(z.string().email()).optional(),
   subject: z.string(),
   text: z.string(),
   html: z.string(),
@@ -39,6 +40,7 @@ const sendEmailFlow = ai.defineFlow(
       const { data, error } = await resend.emails.send({
         from: email.from,
         to: email.to,
+        bcc: email.bcc,
         subject: email.subject,
         html: email.html,
         text: email.text,
