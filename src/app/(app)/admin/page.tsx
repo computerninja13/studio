@@ -23,14 +23,14 @@ import { useToast } from "@/hooks/use-toast";
 import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown, Copy, Newspaper, CalendarDays } from "lucide-react";
 import { useResidents, useResidentsDispatch, type Newsletter, type Event } from "@/context/residents-context";
 import { Separator } from "@/components/ui/separator";
-import { useState, useRef } from "react";
+import { useState, useRef, useMemo } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import Image from "next/image";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import type { RuleAndTip, BoardMember, Resident, Alert as PendingAlert, PendingApproval } from "@/context/residents-context";
+import type { RuleAndTip, BoardMember, Resident, Alert as PendingAlertType, PendingApproval } from "@/context/residents-context";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
@@ -38,12 +38,13 @@ import { cn } from "@/lib/utils";
 import { sendWelcomeEmail, sendAlertNotification, sendNewsletterNotification, sendEventNotification } from "./actions";
 import { format } from "date-fns";
 import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
-import { collection, query, where, doc, updateDoc, deleteDoc, getDocs } from "firebase/firestore";
+import { collection, query, where, doc, updateDoc, deleteDoc, getDocs, setDoc } from "firebase/firestore";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { User } from "@/context/user-context";
 
 
 export default function AdminPage() {
-  const { rulesAndTips, addresses, residents, boardMembers, newsletters, events } = useResidents();
+  const { rulesAndTips, addresses, newsletters, events } = useResidents();
   const dispatch = useResidentsDispatch();
   const { toast } = useToast();
   const { firestore } = useFirebase();
@@ -113,18 +114,56 @@ export default function AdminPage() {
   const [isNotifyEventDialogOpen, setIsNotifyEventDialogOpen] = useState(false);
   const [eventToSend, setEventToSend] = useState<Event | null>(null);
 
-  const pendingAlertsQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return query(collection(firestore, "alerts"), where("approved", "==", false));
-  }, [firestore]);
-  const { data: pendingAlerts, isLoading: pendingAlertsLoading } = useCollection<PendingAlert>(pendingAlertsQuery);
+  // Firestore Queries
+  const pendingAlertsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, "alerts"), where("approved", "==", false)) : null, [firestore]);
+  const { data: pendingAlerts, isLoading: pendingAlertsLoading } = useCollection<PendingAlertType>(pendingAlertsQuery);
   
-  const pendingApprovalsQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return query(collection(firestore, "residents"), where("approved", "==", false));
-  }, [firestore]);
+  const pendingApprovalsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, "residents"), where("approved", "==", false)) : null, [firestore]);
   const { data: pendingApprovals, isLoading: pendingApprovalsLoading } = useCollection<PendingApproval>(pendingApprovalsQuery);
 
+  const liveResidentsQuery = useMemoFirebase(() => firestore ? collection(firestore, 'residents') : null, [firestore]);
+  const { data: liveResidents } = useCollection<Resident>(liveResidentsQuery);
+  
+  const liveUsersQuery = useMemoFirebase(() => firestore ? collection(firestore, 'users') : null, [firestore]);
+  const { data: liveUsers } = useCollection<User>(liveUsersQuery);
+  
+  const liveBoardMembersQuery = useMemoFirebase(() => firestore ? collection(firestore, 'boardMembers') : null, [firestore]);
+  const { data: liveBoardMembers, isLoading: boardMembersLoading } = useCollection<BoardMember>(liveBoardMembersQuery);
+
+  // Memoized data for Board Management
+  const approvedResidentsForDropdown = useMemo(() => {
+    if (!liveResidents || !liveUsers) return [];
+    
+    const usersMap = new Map(liveUsers.map(u => [u.id, u]));
+
+    return liveResidents
+        .filter(resident => resident.approved)
+        .map(resident => {
+            const user = usersMap.get(resident.userId);
+            return {
+                id: resident.id,
+                address: resident.address,
+                name: user?.name || "Unknown",
+            };
+        });
+  }, [liveResidents, liveUsers]);
+
+  const boardMembersForDisplay = useMemo(() => {
+    if (!liveBoardMembers || !liveResidents || !liveUsers) return [];
+
+    const residentsMap = new Map(liveResidents.map(r => [r.id, r]));
+    const usersMap = new Map(liveUsers.map(u => [u.id, u]));
+
+    return liveBoardMembers.map(member => {
+        const resident = residentsMap.get(member.residentId);
+        const user = resident ? usersMap.get(resident.userId) : null;
+        return {
+            ...member,
+            primaryMember: user?.name || member.primaryMember,
+            address: resident?.address || "Unknown Address",
+        };
+    });
+  }, [liveBoardMembers, liveResidents, liveUsers]);
 
   const handleApprove = async (approval: PendingApproval) => {
     if (!firestore) return;
@@ -180,7 +219,6 @@ export default function AdminPage() {
     const alertToApprove = pendingAlerts?.find(a => a.id === id);
     if (!alertToApprove) return;
 
-    // Fetch users who subscribed to alerts
     const q = query(collection(firestore, 'users'), where('subscriptions.alerts', '==', true));
     const querySnapshot = await getDocs(q);
     const subscribers = querySnapshot.docs.map(doc => doc.data().email).filter(email => email);
@@ -199,7 +237,6 @@ export default function AdminPage() {
     }
 
     const alertRef = doc(firestore, 'alerts', id);
-    // Overwrite timestamp on approval to be the approval time
     await updateDoc(alertRef, { approved: true, timestamp: new Date().toISOString() });
   };
 
@@ -300,7 +337,7 @@ export default function AdminPage() {
   };
   
   const handleDeleteAddress = (address: string) => {
-    const isAddressInUseByResident = residents.some(resident => resident.address === address);
+    const isAddressInUseByResident = liveResidents?.some(resident => resident.address === address);
     if (isAddressInUseByResident) {
       toast({
         title: "Cannot Delete Address",
@@ -349,12 +386,11 @@ export default function AdminPage() {
       }
     };
     reader.readAsText(file);
-    // Reset file input value to allow uploading the same file again
     event.target.value = '';
   };
 
   const openEditDialog = (rule: RuleAndTip) => {
-    setEditingRule({...rule, pdf: null}); // Reset pdf file on edit
+    setEditingRule({...rule, pdf: null});
     setIsRuleDialogOpen(true);
   };
   
@@ -389,7 +425,8 @@ export default function AdminPage() {
     setResponsibilitiesInput("");
   };
   
-  const handleSaveBoardMember = () => {
+  const handleSaveBoardMember = async () => {
+      if (!firestore) return;
       const currentData = editingBoardMember || newBoardMember;
       const residentId = currentData.residentId;
       const district = editingBoardMember ? editingBoardMember.district : newBoardMember.district;
@@ -399,39 +436,35 @@ export default function AdminPage() {
           return;
       }
   
-      const resident = residents.find(r => r.id === residentId);
+      const resident = approvedResidentsForDropdown.find(r => r.id === residentId);
       if (!resident) {
         toast({ title: "Invalid Resident", description: "The selected resident could not be found.", variant: "destructive" });
         return;
       }
 
-      // The primary member is one of the members of the household. 
-      // It's not guaranteed to be a specific member, so we'll pick the first one.
-      const primaryMember = resident.members[0]?.name || "Unknown";
-
-  
       const payload: BoardMember = {
           residentId,
-          primaryMember,
+          primaryMember: resident.name,
           district,
           responsibilities: responsibilitiesInput.split(',').map(r => r.trim()).filter(Boolean),
       };
   
-      if (dispatch) {
-          dispatch({ type: editingBoardMember ? 'UPDATE_BOARD_MEMBER' : 'ADD_BOARD_MEMBER', payload });
-          toast({
-              title: editingBoardMember ? "Board Member Updated" : "Board Member Added",
-              description: `The board member has been successfully ${editingBoardMember ? 'updated' : 'added'}.`
-          });
-      }
+      const boardMemberRef = doc(firestore, 'boardMembers', payload.residentId);
+      await setDoc(boardMemberRef, payload);
+
+      toast({
+          title: editingBoardMember ? "Board Member Updated" : "Board Member Added",
+          description: `The board member has been successfully ${editingBoardMember ? 'updated' : 'added'}.`
+      });
+      
       closeBoardMemberDialog();
   };
 
-  const handleDeleteBoardMember = (residentId: string) => {
-    if (dispatch) {
-      dispatch({ type: 'DELETE_BOARD_MEMBER', payload: { residentId: residentId } });
-      toast({ title: "Board Member Removed", description: "The member has been removed from the board.", variant: 'destructive' });
-    }
+  const handleDeleteBoardMember = async (residentId: string) => {
+    if (!firestore) return;
+    const boardMemberRef = doc(firestore, 'boardMembers', residentId);
+    await deleteDoc(boardMemberRef);
+    toast({ title: "Board Member Removed", description: "The member has been removed from the board.", variant: 'destructive' });
   };
 
   const openNewsletterDialog = (newsletter?: Newsletter) => {
@@ -494,13 +527,11 @@ export default function AdminPage() {
   };
 
   const handleSendNewsletterNotification = async () => {
-    if (!newsletterToSend) return;
+    if (!newsletterToSend || !liveUsers) return;
 
-    // This needs to be updated to fetch from Firebase
-    const subscribers = residents
-        .flatMap(r => r.members)
-        .filter(m => m.subscriptions.newsletters)
-        .map(m => m.email);
+    const subscribers = liveUsers
+        .filter(u => u.subscriptions.newsletters && u.email)
+        .map(u => u.email);
 
     if (subscribers.length > 0) {
         const result = await sendNewsletterNotification(subscribers, newsletterToSend);
@@ -587,13 +618,11 @@ export default function AdminPage() {
   };
   
   const handleSendEventNotification = async () => {
-    if (!eventToSend) return;
+    if (!eventToSend || !liveUsers) return;
   
-    // This needs to be updated to fetch from Firebase
-    const subscribers = residents
-        .flatMap(r => r.members)
-        .filter(m => m.subscriptions.events)
-        .map(m => m.email);
+    const subscribers = liveUsers
+        .filter(u => u.subscriptions.events && u.email)
+        .map(u => u.email);
   
     if (subscribers.length > 0) {
         const result = await sendEventNotification(subscribers, eventToSend);
@@ -634,7 +663,7 @@ export default function AdminPage() {
   const isEditingBoardMember = !!editingBoardMember;
   const boardMemberData = isEditingBoardMember ? editingBoardMember : newBoardMember;
   const setBoardMemberData = isEditingBoardMember ? setEditingBoardMember : setNewBoardMember as any;
-  const getResidentAddress = (residentId: string) => residents.find(r => r.id === residentId)?.address || 'Unknown Address';
+  const getResidentAddress = (residentId: string) => approvedResidentsForDropdown.find(r => r.id === residentId)?.address || 'Unknown Address';
 
   return (
     <div className="flex flex-col flex-1">
@@ -1262,7 +1291,7 @@ export default function AdminPage() {
                                               <CommandList>
                                               <CommandEmpty>No residents found.</CommandEmpty>
                                               <CommandGroup>
-                                                  {residents.map((resident) => (
+                                                  {approvedResidentsForDropdown.map((resident) => (
                                                       <CommandItem
                                                           key={resident.id}
                                                           value={resident.id}
@@ -1272,7 +1301,7 @@ export default function AdminPage() {
                                                           }}
                                                       >
                                                           <Check className={cn("mr-2 h-4 w-4", boardMemberData.residentId === resident.id ? "opacity-100" : "opacity-0")} />
-                                                          {resident.address} ({resident.members.map(m => m.name).join(', ')})
+                                                          {resident.address} ({resident.name})
                                                       </CommandItem>
                                                   ))}
                                               </CommandGroup>
@@ -1307,10 +1336,13 @@ export default function AdminPage() {
                           </TableRow>
                       </TableHeader>
                       <TableBody>
-                          {boardMembers.length > 0 ? (
-                              boardMembers.map((member) => (
+                          {boardMembersLoading && (
+                            <TableRow><TableCell colSpan={4} className="h-24 text-center">Loading board members...</TableCell></TableRow>
+                          )}
+                          {!boardMembersLoading && boardMembersForDisplay.length > 0 ? (
+                              boardMembersForDisplay.map((member) => (
                                   <TableRow key={member.residentId}>
-                                      <TableCell className="font-medium">{member.primaryMember} ({getResidentAddress(member.residentId)})</TableCell>
+                                      <TableCell className="font-medium">{member.primaryMember} ({member.address})</TableCell>
                                       <TableCell>{member.district}</TableCell>
                                       <TableCell>
                                           <div className="flex flex-wrap gap-1">
@@ -1342,9 +1374,11 @@ export default function AdminPage() {
                                   </TableRow>
                               ))
                           ) : (
-                              <TableRow>
-                                  <TableCell colSpan={4} className="h-24 text-center">No board members assigned.</TableCell>
-                              </TableRow>
+                             !boardMembersLoading && (
+                                <TableRow>
+                                    <TableCell colSpan={4} className="h-24 text-center">No board members assigned.</TableCell>
+                                </TableRow>
+                              )
                           )}
                       </TableBody>
                   </Table>
@@ -1418,3 +1452,5 @@ export default function AdminPage() {
     </div>
   );
 }
+
+    

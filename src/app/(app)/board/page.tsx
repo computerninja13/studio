@@ -5,24 +5,87 @@ import { useMemo } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from '@/components/ui/badge';
-import { useResidents } from '@/context/residents-context';
 import { Briefcase, Map, Mail } from 'lucide-react';
+import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
+import { collection } from 'firebase/firestore';
+import type { Resident, BoardMember as BoardMemberType } from '@/context/residents-context';
+import type { User } from '@/context/user-context';
+import { Skeleton } from '@/components/ui/skeleton';
+
+function BoardMemberSkeleton() {
+  return (
+    <Card className="flex flex-col">
+      <CardHeader className="flex flex-row items-center gap-4 pb-4">
+        <Skeleton className="h-20 w-20 rounded-full" />
+        <div>
+          <Skeleton className="h-6 w-32" />
+          <Skeleton className="h-4 w-40 mt-2" />
+        </div>
+      </CardHeader>
+      <CardContent className="flex-1 space-y-6">
+        <div className="flex items-start gap-3">
+          <Skeleton className="h-5 w-5 mt-0.5" />
+          <div className="space-y-2">
+            <Skeleton className="h-4 w-20" />
+            <Skeleton className="h-4 w-28" />
+          </div>
+        </div>
+        <div className="flex items-start gap-3">
+          <Skeleton className="h-5 w-5 mt-0.5" />
+          <div className="space-y-2">
+            <Skeleton className="h-4 w-24" />
+            <div className="flex flex-wrap gap-1 mt-1">
+              <Skeleton className="h-5 w-16 rounded-full" />
+              <Skeleton className="h-5 w-20 rounded-full" />
+            </div>
+          </div>
+        </div>
+        <div className="flex items-start gap-3">
+          <Skeleton className="h-5 w-5 mt-0.5" />
+          <div className="space-y-2">
+            <Skeleton className="h-4 w-20" />
+            <Skeleton className="h-4 w-48" />
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
 
 export default function BoardPage() {
-  const { residents, boardMembers: boardMemberData } = useResidents();
+  const { firestore } = useFirebase();
+
+  const boardMembersQuery = useMemoFirebase(() => firestore ? collection(firestore, 'boardMembers') : null, [firestore]);
+  const { data: boardMemberData, isLoading: boardMembersLoading } = useCollection<BoardMemberType>(boardMembersQuery);
+
+  const residentsQuery = useMemoFirebase(() => firestore ? collection(firestore, 'residents') : null, [firestore]);
+  const { data: residentData, isLoading: residentsLoading } = useCollection<Resident>(residentsQuery);
+
+  const usersQuery = useMemoFirebase(() => firestore ? collection(firestore, 'users') : null, [firestore]);
+  const { data: userData, isLoading: usersLoading } = useCollection<User>(usersQuery);
 
   const boardMembers = useMemo(() => {
+    if (!boardMemberData || !residentData || !userData) return [];
+
+    const residentsMap = new Map(residentData.map(r => [r.id, r]));
+    const usersMap = new Map(userData.map(u => [u.id, u]));
+
     return boardMemberData.map(boardMember => {
-      const resident = residents.find(r => r.id === boardMember.residentId);
-      const primaryMemberDetails = resident?.members.find(m => m.name === boardMember.primaryMember);
+      const resident = residentsMap.get(boardMember.residentId);
+      if (!resident) return null;
+
+      const user = usersMap.get(resident.userId);
+      if (!user) return null;
+
       return {
         ...boardMember,
-        resident,
-        primaryMemberDetails,
-        avatar: primaryMemberDetails?.avatar,
+        address: resident.address,
+        user,
       };
-    }).filter(member => member.resident && member.primaryMemberDetails);
-  }, [residents, boardMemberData]);
+    }).filter((member): member is NonNullable<typeof member> => member !== null);
+  }, [boardMemberData, residentData, userData]);
+
+  const isLoading = boardMembersLoading || residentsLoading || usersLoading;
 
   return (
     <>
@@ -30,16 +93,17 @@ export default function BoardPage() {
         <h1 className="text-lg font-semibold md:text-2xl font-headline">Board of Directors</h1>
       </div>
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {boardMembers.map(member => (
+        {isLoading && Array.from({ length: 3 }).map((_, i) => <BoardMemberSkeleton key={i} />)}
+        {!isLoading && boardMembers.map(member => (
           <Card key={member.residentId} className="flex flex-col">
             <CardHeader className="flex flex-row items-center gap-4 pb-4">
               <Avatar className="h-20 w-20">
-                <AvatarImage src={member.avatar} data-ai-hint="person portrait" />
-                <AvatarFallback>{member.primaryMember.charAt(0)}</AvatarFallback>
+                <AvatarImage src={member.user.avatar || undefined} data-ai-hint="person portrait" />
+                <AvatarFallback>{member.user.name.charAt(0)}</AvatarFallback>
               </Avatar>
               <div>
-                <CardTitle className="text-xl">{member.primaryMember}</CardTitle>
-                <CardDescription>{member.resident!.address}</CardDescription>
+                <CardTitle className="text-xl">{member.user.name}</CardTitle>
+                <CardDescription>{member.address}</CardDescription>
               </div>
             </CardHeader>
             <CardContent className="flex-1 space-y-4">
@@ -65,13 +129,20 @@ export default function BoardPage() {
                     <Mail className="h-4 w-4 mt-0.5 text-muted-foreground" />
                     <div>
                         <p className="font-medium">Contact</p>
-                        <a href={`mailto:${member.primaryMemberDetails!.email}`} className="text-primary hover:underline">{member.primaryMemberDetails!.email}</a>
+                        <a href={`mailto:${member.user.email}`} className="text-primary hover:underline">{member.user.email}</a>
                     </div>
                 </div>
             </CardContent>
           </Card>
         ))}
+         {!isLoading && boardMembers.length === 0 && (
+            <div className="col-span-full text-center py-16">
+                <p className="text-muted-foreground">No board members have been assigned yet.</p>
+            </div>
+         )}
       </div>
     </>
   );
 }
+
+    
