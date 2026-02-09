@@ -29,13 +29,16 @@ import {
 import { cn } from "@/lib/utils";
 import { useResidents, useResidentsDispatch } from "@/context/residents-context";
 import { useToast } from '@/hooks/use-toast';
+import { useFirebase, useUser } from '@/firebase';
+import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 
 export function PendingApprovalForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const dispatch = useResidentsDispatch();
+  const { firestore } = useFirebase();
+  const { user: authUser } = useUser();
   const { toast } = useToast();
-  const { addresses } = useResidents();
+  const { addresses } = useResidents(); // Keep using this for the available addresses for now
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState("");
   const [requestSent, setRequestSent] = useState(false);
@@ -44,7 +47,7 @@ export function PendingApprovalForm() {
   const email = searchParams.get("email") || "no-email@provided.com";
   const phone = searchParams.get("phone") || undefined;
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!value) {
       toast({
         title: "No Address Selected",
@@ -54,22 +57,39 @@ export function PendingApprovalForm() {
       return;
     }
 
-    if (dispatch) {
-        dispatch({
-            type: 'ADD_PENDING_APPROVAL',
-            payload: {
-                id: `user-${new Date().getTime()}`,
-                name: name,
-                email: email,
-                phone: phone,
-                address: value,
-                requestDate: format(new Date(), "yyyy-MM-dd"),
-            }
+    if (!authUser) {
+        toast({
+            title: "Authentication Error",
+            description: "You must be logged in to complete this step. Please try signing up again.",
+            variant: "destructive",
+        });
+        return;
+    }
+
+    try {
+        const residentDocRef = doc(firestore, 'residents', authUser.uid);
+        await setDoc(residentDocRef, {
+            id: authUser.uid,
+            name: name,
+            email: email,
+            phone: phone || "",
+            address: value,
+            approved: false, // Applications require admin approval
+            userId: authUser.uid,
+            requestDate: serverTimestamp(),
         });
         setRequestSent(true);
         toast({
             title: "Request Sent!",
             description: "Your request has been sent to the association admin for approval.",
+        });
+
+    } catch (error) {
+        console.error("Failed to submit application:", error);
+        toast({
+            title: "Submission Failed",
+            description: "Could not submit your application. Please try again.",
+            variant: "destructive",
         });
     }
   };

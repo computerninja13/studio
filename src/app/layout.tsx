@@ -3,7 +3,8 @@ import type { Metadata } from 'next';
 import { Toaster } from '@/components/ui/toaster';
 import { ResidentsProvider } from '@/context/residents-context';
 import './globals.css';
-import * as data from '@/lib/data';
+import { FirebaseClientProvider } from '@/firebase';
+
 
 export const metadata: Metadata = {
   title: 'Silver Lake Portal',
@@ -36,18 +37,11 @@ export default function RootLayout({
         <link href="https://fonts.googleapis.com/css2?family=Lora:wght@400;700&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet" />
       </head>
       <body className="font-body antialiased">
-        <ResidentsProvider 
-          initialResidents={data.residents}
-          initialPendingApprovals={data.pendingApprovals}
-          initialAlerts={data.alerts}
-          initialRules={data.rulesAndTips}
-          initialNewsletters={data.newsletters}
-          initialAddresses={data.addresses}
-          initialBoardMembers={data.boardMembers}
-          initialEvents={data.events}
-        >
-            {children}
-        </ResidentsProvider>
+        <FirebaseClientProvider>
+          <ResidentsProvider>
+              {children}
+          </ResidentsProvider>
+        </FirebaseClientProvider>
         <Toaster />
       </body>
     </html>

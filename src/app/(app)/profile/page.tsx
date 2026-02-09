@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import {
   Card,
   CardContent,
@@ -16,6 +16,38 @@ import { Button } from "@/components/ui/button";
 import { User as UserIcon, Mail, Phone } from "lucide-react";
 import { useUser, useUserDispatch } from "@/context/user-context";
 import { useToast } from "@/hooks/use-toast";
+import { Skeleton } from "@/components/ui/skeleton";
+
+function ProfileSkeleton() {
+    return (
+        <Card className="max-w-2xl mx-auto">
+            <CardHeader>
+                <Skeleton className="h-8 w-48" />
+                <Skeleton className="h-4 w-full max-w-sm" />
+            </CardHeader>
+            <CardContent className="space-y-6">
+                <div className="flex items-center gap-4">
+                    <Skeleton className="h-20 w-20 rounded-full" />
+                    <Skeleton className="h-10 w-32" />
+                </div>
+                <div className="space-y-2">
+                    <Skeleton className="h-4 w-24" />
+                    <Skeleton className="h-10 w-full" />
+                </div>
+                 <div className="space-y-2">
+                    <Skeleton className="h-4 w-24" />
+                    <Skeleton className="h-10 w-full" />
+                </div>
+                 <div className="space-y-2">
+                    <Skeleton className="h-4 w-24" />
+                    <Skeleton className="h-10 w-full" />
+                </div>
+                <Skeleton className="h-10 w-32" />
+            </CardContent>
+        </Card>
+    )
+}
+
 
 export default function ProfilePage() {
   const user = useUser();
@@ -23,10 +55,19 @@ export default function ProfilePage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
-  const [avatarPreview, setAvatarPreview] = useState<string | null>(user.avatar);
-  const [name, setName] = useState(user.name);
-  const [email, setEmail] = useState(user.email);
-  const [phone, setPhone] = useState(user.phone || "");
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+
+  useEffect(() => {
+    if (user && user.id !== 'anonymous') {
+        setName(user.name);
+        setEmail(user.email);
+        setPhone(user.phone || "");
+        setAvatarPreview(user.avatar);
+    }
+  }, [user]);
 
   const handlePhotoChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -45,14 +86,11 @@ export default function ProfilePage() {
 
   const handleSaveChanges = () => {
     if (dispatch) {
-        dispatch({
-            type: 'update_profile',
-            payload: {
-                name,
-                email,
-                phone,
-                avatar: avatarPreview,
-            }
+        dispatch.update_profile({
+            name,
+            email,
+            phone,
+            avatar: avatarPreview,
         });
         toast({
             title: "Changes Saved",
@@ -61,6 +99,9 @@ export default function ProfilePage() {
     }
   };
 
+  if (user.id === 'anonymous') {
+    return <ProfileSkeleton />;
+  }
 
   return (
     <>
@@ -82,7 +123,7 @@ export default function ProfilePage() {
               {avatarPreview && (
                 <AvatarImage src={avatarPreview} alt="User avatar" data-ai-hint="person portrait" />
               )}
-              <AvatarFallback>{name.charAt(0)}</AvatarFallback>
+              <AvatarFallback>{name?.charAt(0)}</AvatarFallback>
             </Avatar>
             <Button variant="outline" onClick={handleButtonClick}>Change Photo</Button>
             <input 

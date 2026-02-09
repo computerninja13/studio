@@ -25,6 +25,10 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { AppLogo } from "@/components/icons";
+import { useAuth, useFirestore } from "@/firebase";
+import { createUserWithEmailAndPassword } from "firebase/auth";
+import { doc, setDoc, serverTimestamp } from "firebase/firestore";
+import { useToast } from "@/hooks/use-toast";
 
 const formSchema = z
   .object({
@@ -41,6 +45,10 @@ const formSchema = z
 
 export default function SignupPage() {
   const router = useRouter();
+  const auth = useAuth();
+  const firestore = useFirestore();
+  const { toast } = useToast();
+
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -52,18 +60,65 @@ export default function SignupPage() {
     },
   });
 
-  function onSubmit(values: z.infer<typeof formSchema>) {
-    console.log(values);
-    // In a real app, you would create a user account here.
-    // For now, we'll just redirect to the next step.
-    const params = new URLSearchParams({
-      name: values.name,
-      email: values.email,
-    });
-    if (values.phone) {
-        params.append("phone", values.phone);
+  async function onSubmit(values: z.infer<typeof formSchema>) {
+    try {
+      const userCredential = await createUserWithEmailAndPassword(auth, values.email, values.password);
+      const user = userCredential.user;
+
+      const userDocRef = doc(firestore, 'users', user.uid);
+      await setDoc(userDocRef, {
+        id: user.uid,
+        name: values.name,
+        email: values.email,
+        phone: values.phone || "",
+        avatar: `https://picsum.photos/seed/${user.uid}/100/100`,
+        role: 'user', // Default role
+        notifications: {
+          emailNotifications: true,
+          notificationFrequency: "immediately",
+        },
+        subscriptions: {
+          newsletters: true,
+          events: true,
+          alerts: true,
+        },
+        createdAt: serverTimestamp(),
+      });
+
+      const params = new URLSearchParams({
+        name: values.name,
+        email: values.email,
+      });
+      if (values.phone) {
+          params.append("phone", values.phone);
+      }
+      router.push(`/pending-approval?${params.toString()}`);
+
+    } catch (error: any) {
+        console.error("Signup Error:", error);
+        let errorMessage = "An unknown error occurred during signup.";
+        if (error.code) {
+            switch (error.code) {
+                case 'auth/email-already-in-use':
+                    errorMessage = 'This email is already registered. Please log in instead.';
+                    break;
+                case 'auth/weak-password':
+                    errorMessage = 'The password is too weak. Please use at least 6 characters.';
+                    break;
+                case 'auth/invalid-email':
+                    errorMessage = 'Please enter a valid email address.';
+                    break;
+                default:
+                    errorMessage = 'Failed to create an account. Please try again.';
+                    break;
+            }
+        }
+        toast({
+            title: "Signup Failed",
+            description: errorMessage,
+            variant: "destructive",
+        });
     }
-    router.push(`/pending-approval?${params.toString()}`);
   }
 
   return (
@@ -148,8 +203,8 @@ export default function SignupPage() {
                   </FormItem>
                 )}
               />
-              <Button type="submit" className="w-full !mt-6">
-                Create Account
+              <Button type="submit" className="w-full !mt-6" disabled={form.formState.isSubmitting}>
+                {form.formState.isSubmitting ? 'Creating Account...' : 'Create Account'}
               </Button>
             </form>
           </Form>
