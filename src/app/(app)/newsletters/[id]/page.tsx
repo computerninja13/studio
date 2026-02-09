@@ -1,6 +1,7 @@
 
 "use client";
-import { useResidents } from "@/context/residents-context";
+import { useDoc, useFirebase, useMemoFirebase } from "@/firebase";
+import { doc } from 'firebase/firestore';
 import { notFound, useParams } from "next/navigation";
 import { format } from "date-fns";
 import {
@@ -13,11 +14,41 @@ import {
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { Newsletter } from "@/context/residents-context";
+
+function NewsletterDetailSkeleton() {
+    return (
+        <>
+            <div className="flex items-center gap-4">
+                <Skeleton className="h-10 w-10" />
+                <Skeleton className="h-8 w-64" />
+            </div>
+            <Card className="overflow-hidden">
+                <CardHeader>
+                    <Skeleton className="h-10 w-3/4" />
+                    <Skeleton className="h-5 w-1/2" />
+                </CardHeader>
+                <CardContent className="h-[calc(100vh-250px)]">
+                    <div className="flex items-center justify-center h-full">
+                        <p className="text-muted-foreground">Loading newsletter...</p>
+                    </div>
+                </CardContent>
+            </Card>
+        </>
+    )
+}
 
 export default function NewsletterDetailPage() {
-  const { newsletters } = useResidents();
   const params = useParams();
-  const newsletter = newsletters.find((n) => n.id === params.id);
+  const { firestore } = useFirebase();
+  const newsletterId = Array.isArray(params.id) ? params.id[0] : params.id;
+  const newsletterRef = useMemoFirebase(() => firestore && newsletterId ? doc(firestore, 'newsletters', newsletterId) : null, [firestore, newsletterId]);
+  const { data: newsletter, isLoading } = useDoc<Newsletter>(newsletterRef);
+
+  if (isLoading) {
+    return <NewsletterDetailSkeleton />;
+  }
 
   if (!newsletter) {
     notFound();
@@ -56,3 +87,5 @@ export default function NewsletterDetailPage() {
     </>
   );
 }
+
+    

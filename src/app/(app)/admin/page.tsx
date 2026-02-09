@@ -21,7 +21,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown, Copy, Newspaper, CalendarDays } from "lucide-react";
-import { useResidents, useResidentsDispatch, type Newsletter, type Event } from "@/context/residents-context";
+import { useResidentsDispatch, type Newsletter, type Event } from "@/context/residents-context";
 import { Separator } from "@/components/ui/separator";
 import { useState, useRef, useMemo } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -44,7 +44,7 @@ import type { User } from "@/context/user-context";
 
 
 export default function AdminPage() {
-  const { addresses, newsletters, events } = useResidents();
+  const { addresses, events } = useResidents();
   const dispatch = useResidentsDispatch();
   const { toast } = useToast();
   const { firestore } = useFirebase();
@@ -83,13 +83,12 @@ export default function AdminPage() {
 
   const [isNewsletterDialogOpen, setIsNewsletterDialogOpen] = useState(false);
   const [editingNewsletter, setEditingNewsletter] = useState<Newsletter | null>(null);
-  const initialNewNewsletterState: Newsletter = {
-    id: `news-${new Date().getTime()}`,
+  const initialNewNewsletterState: Omit<Newsletter, 'id'> = {
     name: "",
     publishedDate: format(new Date(), "yyyy-MM-dd"),
-    pdf: null,
+    pdfUrl: "",
   };
-  const [newNewsletter, setNewNewsletter] = useState<Newsletter>(initialNewNewsletterState);
+  const [newNewsletter, setNewNewsletter] = useState<Omit<Newsletter, 'id'>>(initialNewNewsletterState);
 
   const [isNotifyNewsletterDialogOpen, setIsNotifyNewsletterDialogOpen] = useState(false);
   const [newsletterToSend, setNewsletterToSend] = useState<Newsletter | null>(null);
@@ -129,6 +128,10 @@ export default function AdminPage() {
 
   const rulesQuery = useMemoFirebase(() => firestore ? collection(firestore, "rules") : null, [firestore]);
   const { data: rulesAndTips, isLoading: rulesLoading } = useCollection<RuleAndTip>(rulesQuery);
+  
+  const liveNewslettersQuery = useMemoFirebase(() => firestore ? collection(firestore, 'newsletters') : null, [firestore]);
+  const { data: liveNewsletters, isLoading: newslettersLoading } = useCollection<Newsletter>(liveNewslettersQuery);
+
 
   // Memoized data for Board Management
   const approvedResidentsForDropdown = useMemo(() => {
@@ -460,7 +463,7 @@ export default function AdminPage() {
 
   const openNewsletterDialog = (newsletter?: Newsletter) => {
     if (newsletter) {
-        setEditingNewsletter({...newsletter, pdf: null});
+        setEditingNewsletter(newsletter);
     } else {
         setEditingNewsletter(null);
         setNewNewsletter(initialNewNewsletterState);
@@ -477,44 +480,55 @@ export default function AdminPage() {
   const handleNewsletterPdfChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
         if (editingNewsletter) {
-            setEditingNewsletter({...editingNewsletter, pdf: file, pdfUrl: URL.createObjectURL(file)});
+            setEditingNewsletter({...editingNewsletter, pdfUrl: reader.result as string});
         } else {
-            setNewNewsletter({...newNewsletter, pdf: file });
+            setNewNewsletter({...newNewsletter, pdfUrl: reader.result as string});
         }
+      };
+      reader.readAsDataURL(file);
     }
   };
 
-  const handleSaveNewsletter = () => {
-      const newsletterToSave = editingNewsletter || newNewsletter;
-      if (!newsletterToSave.name || (!newsletterToSave.pdf && !newsletterToSave.pdfUrl)) {
+  const handleSaveNewsletter = async () => {
+      if (!firestore) return;
+      const isEditing = !!editingNewsletter;
+      const newsletterToSave = isEditing ? editingNewsletter : newNewsletter;
+      
+      if (!newsletterToSave.name || !newsletterToSave.pdfUrl) {
           toast({ title: "Missing Information", description: "Please provide a name and a PDF file.", variant: "destructive" });
           return;
       }
       
-      if (dispatch) {
-          const payload = {
-              ...newsletterToSave,
-              pdfUrl: newsletterToSave.pdf ? URL.createObjectURL(newsletterToSave.pdf) : newsletterToSave.pdfUrl,
-          };
-          dispatch({ type: editingNewsletter ? 'UPDATE_NEWSLETTER' : 'ADD_NEWSLETTER', payload });
-          
-          closeNewsletterDialog();
+      const docId = isEditing ? editingNewsletter.id : doc(collection(firestore, 'newsletters')).id;
+      const newsletterRef = doc(firestore, 'newsletters', docId);
 
-          if (editingNewsletter) {
-            toast({ title: "Newsletter Updated", description: "The newsletter has been successfully updated." });
-          } else {
-            setNewsletterToSend(payload);
-            setIsNotifyNewsletterDialogOpen(true);
-          }
+      const payload = {
+        name: newsletterToSave.name,
+        publishedDate: newsletterToSave.publishedDate,
+        pdfUrl: newsletterToSave.pdfUrl,
+      };
+
+      await setDoc(newsletterRef, payload, { merge: true });
+      
+      const finalNewsletterData = { ...payload, id: docId };
+
+      closeNewsletterDialog();
+
+      if (isEditing) {
+        toast({ title: "Newsletter Updated", description: "The newsletter has been successfully updated." });
+      } else {
+        setNewsletterToSend(finalNewsletterData);
+        setIsNotifyNewsletterDialogOpen(true);
       }
   };
 
-  const handleDeleteNewsletter = (id: string) => {
-      if (dispatch) {
-          dispatch({ type: 'DELETE_NEWSLETTER', payload: { id } });
-          toast({ title: "Newsletter Deleted", description: "The newsletter has been removed.", variant: "destructive" });
-      }
+  const handleDeleteNewsletter = async (id: string) => {
+      if (!firestore) return;
+      await deleteDoc(doc(firestore, 'newsletters', id));
+      toast({ title: "Newsletter Deleted", description: "The newsletter has been removed.", variant: "destructive" });
   };
 
   const handleSendNewsletterNotification = async () => {
@@ -855,12 +869,12 @@ export default function AdminPage() {
                               </div>
                                <div className="space-y-2">
                                   <Label>PDF Document</Label>
-                                  { (currentNewsletterData.pdf || currentNewsletterData.pdfUrl) ? (
+                                  { currentNewsletterData.pdfUrl ? (
                                       <div className="flex items-center justify-between p-2 border rounded-md">
                                           <span className="text-sm text-muted-foreground truncate">
-                                              {currentNewsletterData.pdf ? currentNewsletterData.pdf.name : currentNewsletterData.pdfUrl}
+                                              PDF uploaded.
                                           </span>
-                                          <Button variant="destructive" size="sm" onClick={() => setCurrentNewsletterData({...currentNewsletterData, pdf: null, pdfUrl: undefined})}>Remove</Button>
+                                          <Button variant="destructive" size="sm" onClick={() => setCurrentNewsletterData({...currentNewsletterData, pdfUrl: ""})}>Remove</Button>
                                       </div>
                                   ) : (
                                       <Button variant="outline" className="w-full" onClick={() => newsletterPdfInputRef.current?.click()}>
@@ -909,8 +923,10 @@ export default function AdminPage() {
                           </TableRow>
                       </TableHeader>
                       <TableBody>
-                          {newsletters.length > 0 ? (
-                              newsletters.map((newsletter) => (
+                          {newslettersLoading ? (
+                            <TableRow><TableCell colSpan={4} className="h-24 text-center">Loading newsletters...</TableCell></TableRow>
+                          ) : liveNewsletters && liveNewsletters.length > 0 ? (
+                              liveNewsletters.map((newsletter) => (
                                   <TableRow key={newsletter.id}>
                                       <TableCell className="font-medium">{newsletter.name}</TableCell>
                                       <TableCell>{format(new Date(`${newsletter.publishedDate}T00:00:00`), "PP")}</TableCell>
@@ -1428,5 +1444,7 @@ export default function AdminPage() {
     </div>
   );
 }
+
+    
 
     

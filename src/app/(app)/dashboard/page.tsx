@@ -32,7 +32,7 @@ import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
 import { collection, query, where, orderBy, limit } from 'firebase/firestore';
 
 export default function Dashboard() {
-  const { residents, events, newsletters } = useResidents();
+  const { residents, events } = useResidents();
   const { firestore } = useFirebase();
 
   const recentAlertsQuery = useMemoFirebase(() => {
@@ -47,6 +47,9 @@ export default function Dashboard() {
   }, [firestore]);
   const { data: allAlerts } = useCollection(allAlertsQuery);
   
+  const newslettersQuery = useMemoFirebase(() => firestore ? collection(firestore, 'newsletters') : null, [firestore]);
+  const { data: newsletters } = useCollection(newslettersQuery);
+
   return (
     <>
       <div className="flex items-center">
@@ -91,7 +94,7 @@ export default function Dashboard() {
                 <Newspaper className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                <div className="text-2xl font-bold">{newsletters.length} Published</div>
+                <div className="text-2xl font-bold">{newsletters?.length ?? 0} Published</div>
                 <p className="text-xs text-muted-foreground">
                     Catch up on the latest news
                 </p>
