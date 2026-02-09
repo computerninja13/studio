@@ -1,11 +1,10 @@
 
 "use client";
 
-import React, { createContext, useContext, useReducer, ReactNode, useMemo } from "react";
-import { format } from "date-fns";
+import React, { createContext, useContext, useReducer, ReactNode } from "react";
 
-// NOTE: This context is now using an empty initial state as we transition to Firebase.
-// The pages using this will show no data until they are migrated to use Firestore hooks.
+// NOTE: This context is deprecated and being phased out.
+// Data is now being fetched directly from Firebase in components.
 
 export type ResidentMember = {
     name: string;
@@ -23,7 +22,8 @@ export type ResidentMember = {
 export type Resident = {
   id: string;
   address: string;
-  members: ResidentMember[];
+  userId: string;
+  approved: boolean;
 };
 
 export type PendingApproval = {
@@ -97,21 +97,13 @@ export type BoardMember = {
 };
 
 type ResidentsState = {
-  residents: Resident[];
-  addresses: string[];
-  boardMembers: BoardMember[];
+  // These are now empty as data is fetched from Firestore directly.
+  residents: [];
+  addresses: [];
+  boardMembers: [];
 };
 
-type Action = 
-  | { type: "DELETE_RESIDENT"; payload: { id: string }; }
-  | { type: "DELETE_MEMBER_FROM_HOUSEHOLD"; payload: { residentId: string; memberEmail: string; } }
-  | { type: "ADD_ADDRESS"; payload: { address: string } }
-  | { type: "ADD_ADDRESSES"; payload: { addresses: string[] } }
-  | { type: "DELETE_ADDRESS"; payload: { address: string } }
-  | { type: "ADD_BOARD_MEMBER"; payload: BoardMember }
-  | { type: "UPDATE_BOARD_MEMBER"; payload: BoardMember }
-  | { type: "DELETE_BOARD_MEMBER"; payload: { residentId: string } }
-  | { type: "UPDATE_MEMBER_ROLE", payload: { residentId: string, memberName: string, role: 'admin' | 'user' }};
+type Action = { type: string; payload?: any };
 
 type Dispatch = (action: Action) => void;
 
@@ -120,11 +112,7 @@ const ResidentsDispatchContext = createContext<Dispatch | undefined>(undefined);
 
 function residentsReducer(state: ResidentsState, action: Action): ResidentsState {
   // All reducer logic is now a no-op as we move to Firebase.
-  // This will be removed in a future step.
-  switch (action.type) {
-    default:
-      return state;
-  }
+  return state;
 }
 
 const initialState: ResidentsState = {
@@ -160,3 +148,5 @@ export function useResidentsDispatch() {
   }
   return context;
 }
+
+    

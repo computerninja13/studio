@@ -27,12 +27,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { useResidents, type Alert } from '@/context/residents-context';
+import { type Alert } from '@/context/residents-context';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
 import { collection, query, where, orderBy, limit } from 'firebase/firestore';
 
 export default function Dashboard() {
-  const { residents } = useResidents();
   const { firestore } = useFirebase();
 
   const recentAlertsQuery = useMemoFirebase(() => {
@@ -52,6 +51,9 @@ export default function Dashboard() {
 
   const eventsQuery = useMemoFirebase(() => firestore ? collection(firestore, 'events') : null, [firestore]);
   const { data: events } = useCollection(eventsQuery);
+  
+  const residentsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'residents'), where('approved', '==', true)) : null, [firestore]);
+  const { data: residents } = useCollection(residentsQuery);
 
   return (
     <>
@@ -71,7 +73,7 @@ export default function Dashboard() {
                 <BookUser className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                <div className="text-2xl font-bold">{residents.length} Households</div>
+                <div className="text-2xl font-bold">{residents?.length ?? 0} Households</div>
                 <p className="text-xs text-muted-foreground">
                     Currently in the directory
                 </p>
@@ -176,3 +178,5 @@ export default function Dashboard() {
     </>
   );
 }
+
+    

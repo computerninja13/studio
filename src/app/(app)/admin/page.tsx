@@ -21,7 +21,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown, Copy, Newspaper, CalendarDays } from "lucide-react";
-import { useResidents, type Newsletter, type Event } from "@/context/residents-context";
+import { type Newsletter, type Event } from "@/context/residents-context";
 import { Separator } from "@/components/ui/separator";
 import { useState, useRef, useMemo } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -38,14 +38,12 @@ import { cn } from "@/lib/utils";
 import { sendWelcomeEmail, sendAlertNotification, sendNewsletterNotification, sendEventNotification } from "./actions";
 import { format } from "date-fns";
 import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
-import { collection, query, where, doc, updateDoc, deleteDoc, getDocs, setDoc, orderBy } from "firebase/firestore";
+import { collection, query, where, doc, updateDoc, deleteDoc, getDocs, setDoc, orderBy, writeBatch } from "firebase/firestore";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { User } from "@/context/user-context";
 
 
 export default function AdminPage() {
-  const { addresses } = useResidents();
-  const dispatch = useResidentsDispatch();
   const { toast } = useToast();
   const { firestore } = useFirebase();
   
@@ -133,6 +131,10 @@ export default function AdminPage() {
 
   const liveEventsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'events'), orderBy("date", "desc")) : null, [firestore]);
   const { data: liveEvents, isLoading: eventsLoading } = useCollection<Event>(liveEventsQuery);
+  
+  const addressesQuery = useMemoFirebase(() => firestore ? collection(firestore, 'addresses') : null, [firestore]);
+  const { data: addressDocs, isLoading: addressesLoading } = useCollection(addressesQuery);
+  const addresses = useMemo(() => addressDocs?.map(doc => doc.id).sort() || [], [addressDocs]);
 
 
   // Memoized data for Board Management
@@ -314,7 +316,7 @@ export default function AdminPage() {
     });
   };
 
-  const handleAddAddress = () => {
+  const handleAddAddress = async () => {
     if (!newAddress.trim()) {
       toast({
         title: "Address cannot be empty",
@@ -322,8 +324,8 @@ export default function AdminPage() {
       });
       return;
     }
-    if (dispatch) {
-      dispatch({ type: "ADD_ADDRESS", payload: { address: newAddress.trim() } });
+    if (firestore) {
+      await setDoc(doc(firestore, "addresses", newAddress.trim()), {});
       toast({
         title: "Address Added",
         description: `${newAddress.trim()} can now be selected during signup.`,
@@ -332,7 +334,7 @@ export default function AdminPage() {
     }
   };
   
-  const handleDeleteAddress = (address: string) => {
+  const handleDeleteAddress = async (address: string) => {
     const isAddressInUseByResident = liveResidents?.some(resident => resident.address === address);
     if (isAddressInUseByResident) {
       toast({
@@ -353,8 +355,8 @@ export default function AdminPage() {
         return;
     }
 
-    if (dispatch) {
-      dispatch({ type: "DELETE_ADDRESS", payload: { address: address } });
+    if (firestore) {
+      await deleteDoc(doc(firestore, "addresses", address));
       toast({
         title: "Address Removed",
         description: `${address} has been removed.`,
@@ -365,20 +367,23 @@ export default function AdminPage() {
 
   const handleCsvUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (!file) return;
+    if (!file || !firestore) return;
 
     const reader = new FileReader();
-    reader.onload = (e) => {
+    reader.onload = async (e) => {
       const text = e.target?.result;
       if (typeof text === 'string') {
         const lines = [...new Set(text.split('\n').map(line => line.trim()).filter(line => line))];
-        if (dispatch) {
-          dispatch({ type: 'ADD_ADDRESSES', payload: { addresses: lines } });
-          toast({
-            title: "Addresses Imported",
-            description: `${lines.length} new addresses were successfully imported from the CSV.`,
-          });
-        }
+        const batch = writeBatch(firestore);
+        lines.forEach(address => {
+            const docRef = doc(firestore, 'addresses', address);
+            batch.set(docRef, {});
+        });
+        await batch.commit();
+        toast({
+          title: "Addresses Imported",
+          description: `${lines.length} new addresses were successfully imported from the CSV.`,
+        });
       }
     };
     reader.readAsText(file);
@@ -1199,19 +1204,17 @@ export default function AdminPage() {
                           <TableRow>
                               <TableHead>Title</TableHead>
                               <TableHead>Has Image</TableHead>
-                              <TableHead>Has PDF</TableHead>
                               <TableHead className="text-right">Actions</TableHead>
                           </TableRow>
                       </TableHeader>
                       <TableBody>
                           {rulesLoading ? (
-                             <TableRow><TableCell colSpan={4} className="h-24 text-center">Loading rules...</TableCell></TableRow>
+                             <TableRow><TableCell colSpan={3} className="h-24 text-center">Loading rules...</TableCell></TableRow>
                           ) : rulesAndTips && rulesAndTips.length > 0 ? (
                               rulesAndTips.map((rule) => (
                                   <TableRow key={rule.id}>
                                       <TableCell className="font-medium">{rule.title}</TableCell>
                                       <TableCell>{rule.image ? "Yes" : "No"}</TableCell>
-                                      <TableCell>{"No"}</TableCell>
                                       <TableCell className="text-right space-x-2">
                                           <Button variant="outline" size="icon" onClick={() => openEditDialog(rule)}>
                                               <Pencil className="h-4 w-4" />
@@ -1244,7 +1247,7 @@ export default function AdminPage() {
                               ))
                           ) : (
                               <TableRow>
-                                  <TableCell colSpan={4} className="h-24 text-center">
+                                  <TableCell colSpan={3} className="h-24 text-center">
                                       No rules or tips have been added yet.
                                   </TableCell>
                               </TableRow>
@@ -1428,7 +1431,13 @@ export default function AdminPage() {
                   <ScrollArea className="h-64 rounded-md border">
                       <Table>
                           <TableBody>
-                              {addresses.length > 0 ? (
+                              {addressesLoading ? (
+                                <TableRow>
+                                    <TableCell className="h-24 text-center">
+                                        Loading addresses...
+                                    </TableCell>
+                                </TableRow>
+                              ) : addresses.length > 0 ? (
                                   addresses.map((address) => (
                                       <TableRow key={address}>
                                           <TableCell className="font-medium">{address}</TableCell>
@@ -1456,3 +1465,5 @@ export default function AdminPage() {
     </div>
   );
 }
+
+    

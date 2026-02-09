@@ -3,20 +3,20 @@
 
 import { useState, useMemo } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Card, CardContent, CardHeader, CardTitle, CardFooter, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Mail, Search, User, Shield, Settings as SettingsIcon, Phone, Trash2, Download } from 'lucide-react';
+import { Search, Shield, Settings as SettingsIcon, Trash2, Download } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
-import { useUser } from '@/context/user-context';
+import { useUser as useAuthUser } from '@/context/user-context';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
 import { collection, doc, deleteDoc, setDoc } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
-
+import type { User } from '@/context/user-context';
 
 type DisplayResident = {
     residentId: string;
@@ -32,27 +32,30 @@ type DisplayResident = {
 function ManageResidentDialog({ resident }: { resident: DisplayResident }) {
     const { firestore } = useFirebase();
     const { toast } = useToast();
+    // This state is just to optimistically update the UI, the source of truth is from the parent component's props.
+    const [currentRole, setCurrentRole] = useState(resident.role);
 
-    const handleRoleChange = async (role: 'admin' | 'user') => {
+    const handleRoleChange = async (newRole: 'admin' | 'user') => {
         if (!firestore) return;
+        setCurrentRole(newRole); // Optimistic UI update
 
         const userDocRef = doc(firestore, 'users', resident.userId);
         const adminRoleDocRef = doc(firestore, 'roles_admin', resident.userId);
         
         try {
-            if (role === 'admin') {
+            if (newRole === 'admin') {
                 await setDoc(adminRoleDocRef, { uid: resident.userId });
             } else {
                 await deleteDoc(adminRoleDocRef);
             }
-
-            await setDoc(userDocRef, { role }, { merge: true });
+            await setDoc(userDocRef, { role: newRole }, { merge: true });
 
             toast({
                 title: "Role Updated",
-                description: `${resident.name}'s role has been changed to ${role}.`
+                description: `${resident.name}'s role has been changed to ${newRole}.`
             });
         } catch (error) {
+            setCurrentRole(resident.role); // Revert on error
             toast({ title: "Error", description: "Could not update user role.", variant: "destructive" });
             console.error("Error updating role:", error);
         }
@@ -76,14 +79,14 @@ function ManageResidentDialog({ resident }: { resident: DisplayResident }) {
                          <div className="flex flex-col">
                             <div className="flex items-center gap-2">
                               <span className="font-medium">{resident.name}</span>
-                              {resident.role === 'admin' && <Badge variant="secondary"><Shield className="h-3 w-3 mr-1"/>Admin</Badge>}
+                              {currentRole === 'admin' && <Badge variant="secondary"><Shield className="h-3 w-3 mr-1"/>Admin</Badge>}
                             </div>
                             <span className="text-xs text-muted-foreground">{resident.email}</span>
                          </div>
                     </div>
                     <div className="flex items-center gap-1">
                         <Select 
-                            value={resident.role} 
+                            value={currentRole} 
                             onValueChange={(value: 'admin' | 'user') => handleRoleChange(value)}
                         >
                             <SelectTrigger className="w-[120px]">
@@ -101,32 +104,49 @@ function ManageResidentDialog({ resident }: { resident: DisplayResident }) {
     )
 }
 
+function ResidentCardSkeleton() {
+    return (
+        <Card>
+            <CardHeader>
+                <Skeleton className="h-6 w-3/4" />
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4">
+                <div className="flex items-center gap-3">
+                    <Skeleton className="h-12 w-12 rounded-full" />
+                    <div className="space-y-2">
+                        <Skeleton className="h-4 w-24" />
+                        <Skeleton className="h-3 w-32" />
+                    </div>
+                </div>
+            </CardContent>
+            <CardFooter className="flex-col items-stretch gap-2">
+                <Skeleton className="h-9 w-full" />
+                <Skeleton className="h-9 w-full" />
+            </CardFooter>
+        </Card>
+    )
+}
+
 export default function DirectoryPage() {
     const [searchTerm, setSearchTerm] = useState("");
-    const { firestore, user: authUser, isUserLoading: authLoading } = useFirebase();
-    const user = useUser();
+    const { firestore } = useFirebase();
+    const user = useAuthUser();
     const { toast } = useToast();
 
-    const residentsQuery = useMemoFirebase(() => {
-        if (authLoading || !authUser || !firestore) return null;
-        return collection(firestore, 'residents');
-    }, [firestore, authUser, authLoading]);
+    const residentsQuery = useMemoFirebase(() => !firestore ? null : collection(firestore, 'residents'), [firestore]);
     const { data: residentDocs, isLoading: residentsLoading } = useCollection(residentsQuery);
     
-    const usersQuery = useMemoFirebase(() => {
-        if (authLoading || !authUser || !firestore) return null;
-        return collection(firestore, 'users');
-    }, [firestore, authUser, authLoading]);
-    const { data: userDocs, isLoading: usersLoading } = useCollection(usersQuery);
+    const usersQuery = useMemoFirebase(() => !firestore ? null : collection(firestore, 'users'), [firestore]);
+    const { data: userDocs, isLoading: usersLoading } = useCollection<User>(usersQuery);
 
-    const displayResidents = useMemo(() => {
+    const displayResidents: DisplayResident[] = useMemo(() => {
         if (!residentDocs || !userDocs) return [];
         
         const usersMap = new Map(userDocs.map(u => [u.id, u]));
 
         return residentDocs
-            .filter(resident => resident.approved)
-            .map(resident => {
+            .filter((resident: any) => resident.approved)
+            .map((resident: any) => {
                 const residentUser = usersMap.get(resident.userId);
                 return {
                     residentId: resident.id,
@@ -138,7 +158,8 @@ export default function DirectoryPage() {
                     avatar: residentUser?.avatar,
                     role: residentUser?.role || 'user'
                 };
-            });
+            })
+            .sort((a, b) => a.address.localeCompare(b.address));
     }, [residentDocs, userDocs]);
 
 
@@ -165,7 +186,7 @@ export default function DirectoryPage() {
         );
 
         const csvContent = [headers.join(','), ...rows].join('\n');
-        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-t' });
         const link = document.createElement('a');
         if (link.href) {
             URL.revokeObjectURL(link.href);
@@ -183,10 +204,12 @@ export default function DirectoryPage() {
         
         const residentDocRef = doc(firestore, 'residents', resident.residentId);
         const userDocRef = doc(firestore, 'users', resident.userId);
+        const adminRoleRef = doc(firestore, 'roles_admin', resident.userId);
 
         try {
             await deleteDoc(residentDocRef);
             await deleteDoc(userDocRef);
+            await deleteDoc(adminRoleRef); // Attempt to delete from admin role just in case
             toast({
                 title: "Household Deleted",
                 description: `The household at ${resident.address} has been removed.`,
@@ -197,7 +220,8 @@ export default function DirectoryPage() {
             toast({ title: "Error", description: "Could not delete household.", variant: "destructive" });
         }
     };
-
+    
+    const isLoading = residentsLoading || usersLoading;
 
   return (
     <>
@@ -226,23 +250,8 @@ export default function DirectoryPage() {
         className="flex-1 rounded-lg"
       >
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {(residentsLoading || usersLoading) && Array.from({ length: 8 }).map((_, i) => (
-                <Card key={i}>
-                    <CardHeader><Skeleton className="h-5 w-3/4" /></CardHeader>
-                    <CardContent className="space-y-4">
-                        <div className="flex -space-x-2 overflow-hidden">
-                           <Skeleton className="h-12 w-12 rounded-full" />
-                        </div>
-                        <div className="space-y-3">
-                            <div className="space-y-1">
-                                <Skeleton className="h-4 w-1/2" />
-                                <Skeleton className="h-3 w-3/4" />
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
-            ))}
-            {!residentsLoading && !usersLoading && filteredResidents.map(resident => (
+            {isLoading && Array.from({ length: 8 }).map((_, i) => <ResidentCardSkeleton key={i} />)}
+            {!isLoading && filteredResidents.map(resident => (
                 <Dialog key={resident.residentId}>
                     <Card className="transform transition-all duration-300 hover:scale-105 hover:shadow-xl flex flex-col">
                         <CardHeader>
@@ -251,30 +260,19 @@ export default function DirectoryPage() {
                             </div>
                         </CardHeader>
                         <CardContent className="flex-1 space-y-4">
-                            <div className="flex -space-x-2 overflow-hidden">
+                            <div className="flex items-center gap-3">
                                 <Avatar className="h-12 w-12 border-2 border-card">
                                     <AvatarImage src={resident.avatar || undefined} data-ai-hint="person portrait" />
                                     <AvatarFallback>{resident.name.charAt(0)}</AvatarFallback>
                                 </Avatar>
-                            </div>
-                            <div className="space-y-3">
-                                 <div className="space-y-1">
-                                    <div className="flex items-center gap-2">
-                                        <User className="h-4 w-4 text-muted-foreground" />
-                                        <span className="text-sm text-foreground flex items-center gap-1.5">
-                                            {resident.name} 
-                                            {resident.role === 'admin' && <Badge variant="secondary" className="gap-1"><Shield className="h-3 w-3"/>Admin</Badge>}
-                                        </span>
-                                    </div>
-                                    <div className="flex items-center gap-2 ml-[22px]">
-                                       <a href={`mailto:${resident.email}`} className="text-xs text-primary hover:underline">{resident.email}</a>
-                                    </div>
-                                    {resident.phone && (
-                                      <div className="flex items-center gap-2 ml-[22px]">
-                                        <a href={`tel:${resident.phone}`} className="text-xs text-primary hover:underline">{resident.phone}</a>
-                                      </div>
-                                    )}
-                                 </div>
+                                <div className="space-y-0.5">
+                                    <p className="font-medium flex items-center gap-1.5">
+                                      {resident.name}
+                                      {resident.role === 'admin' && <Badge variant="secondary" className="gap-1"><Shield className="h-3 w-3"/>Admin</Badge>}
+                                    </p>
+                                    <a href={`mailto:${resident.email}`} className="text-sm text-primary hover:underline">{resident.email}</a>
+                                    {resident.phone && <a href={`tel:${resident.phone}`} className="block text-sm text-primary hover:underline">{resident.phone}</a>}
+                                </div>
                             </div>
                         </CardContent>
                         {user.role === 'admin' && (
@@ -310,10 +308,10 @@ export default function DirectoryPage() {
                             </CardFooter>
                         )}
                     </Card>
-                    <ManageResidentDialog resident={resident} />
+                    {user.role === 'admin' && <ManageResidentDialog resident={resident} />}
                 </Dialog>
             ))}
-            {!residentsLoading && !usersLoading && filteredResidents.length === 0 && (
+            {!isLoading && filteredResidents.length === 0 && (
                 <div className="md:col-span-2 lg:col-span-3 xl:col-span-4 text-center py-16">
                     <p className="text-muted-foreground">{searchTerm ? "No residents found matching your search." : "There are no approved residents in the directory yet."}</p>
                 </div>
@@ -323,3 +321,5 @@ export default function DirectoryPage() {
     </>
   );
 }
+
+    
