@@ -64,20 +64,37 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
   const { data: profileData, isLoading: profileLoading } = useDoc<Omit<User, 'id' | 'email'>>(userDocRef);
 
   const user = useMemo<User | null>(() => {
-    if (authLoading || profileLoading) return null;
+    if (authLoading || (!profileData && profileLoading)) return null;
     if (!authUser) return null;
-    if (!profileData) return null; // Or return a partial user object
 
+    if (profileData) {
+      return {
+        id: authUser.uid,
+        email: authUser.email || profileData.email,
+        name: profileData.name,
+        avatar: profileData.avatar,
+        phone: profileData.phone,
+        role: profileData.role,
+        notifications: profileData.notifications,
+        subscriptions: profileData.subscriptions
+      };
+    }
+    
+    // If authUser exists but profileData doesn't (even after loading),
+    // it's an inconsistent state. We return a user object based on auth info
+    // to prevent the app from breaking.
     return {
       id: authUser.uid,
-      email: authUser.email || profileData.email, // Prefer auth email, fallback to profile
-      name: profileData.name,
-      avatar: profileData.avatar,
-      phone: profileData.phone,
-      role: profileData.role,
-      notifications: profileData.notifications,
-      subscriptions: profileData.subscriptions
+      email: authUser.email || "",
+      name: authUser.displayName || "New User",
+      avatar: authUser.photoURL,
+      role: 'user', // Default to 'user'
+      phone: authUser.phoneNumber || "",
+      // Sensible defaults
+      notifications: { emailNotifications: true, notificationFrequency: 'immediately' },
+      subscriptions: { newsletters: true, events: true, alerts: true },
     };
+
   }, [authUser, profileData, authLoading, profileLoading]);
 
   const updateProfile = (payload: Partial<User>) => {
