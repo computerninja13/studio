@@ -32,38 +32,82 @@ function ManageResidentDialog({ resident }: { resident: Resident }) {
             });
         }
     };
+    
+    const handleDeleteMember = (memberEmail: string, memberName: string) => {
+        if (dispatch) {
+            dispatch({
+                type: 'DELETE_MEMBER_FROM_HOUSEHOLD',
+                payload: { residentId: resident.id, memberEmail }
+            });
+            toast({
+                title: "Member Removed",
+                description: `${memberName} has been removed from the household.`,
+                variant: "destructive"
+            });
+        }
+    };
 
     return (
         <DialogContent>
             <DialogHeader>
                 <DialogTitle>Manage Household: {resident.address}</DialogTitle>
                 <DialogDescription>
-                    Update roles for members of this household.
+                    Update roles or remove members from this household.
                 </DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-4">
                 {resident.members.map(member => (
-                    <div key={member.name} className="flex items-center justify-between p-2 border rounded-md">
-                        <div className="flex items-center gap-2">
-                             <Avatar className="h-8 w-8">
+                    <div key={member.email} className="flex items-center justify-between p-2 border rounded-md">
+                        <div className="flex items-center gap-3">
+                             <Avatar className="h-10 w-10">
                                  <AvatarImage src={member.avatar} data-ai-hint="person portrait" />
                                  <AvatarFallback>{member.name.charAt(0)}</AvatarFallback>
                              </Avatar>
-                             <span>{member.name}</span>
-                             {member.role === 'admin' && <Badge variant="secondary"><Shield className="h-3 w-3 mr-1"/>Admin</Badge>}
+                             <div className="flex flex-col">
+                                <div className="flex items-center gap-2">
+                                  <span className="font-medium">{member.name}</span>
+                                  {member.role === 'admin' && <Badge variant="secondary"><Shield className="h-3 w-3 mr-1"/>Admin</Badge>}
+                                </div>
+                                <span className="text-xs text-muted-foreground">{member.email}</span>
+                             </div>
                         </div>
-                        <Select 
-                            value={member.role} 
-                            onValueChange={(value: 'admin' | 'user') => handleRoleChange(member.name, value)}
-                        >
-                            <SelectTrigger className="w-[120px]">
-                                <SelectValue placeholder="Select role" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="user">User</SelectItem>
-                                <SelectItem value="admin">Admin</SelectItem>
-                            </SelectContent>
-                        </Select>
+                        <div className="flex items-center gap-1">
+                            <Select 
+                                value={member.role} 
+                                onValueChange={(value: 'admin' | 'user') => handleRoleChange(member.name, value)}
+                            >
+                                <SelectTrigger className="w-[120px]">
+                                    <SelectValue placeholder="Select role" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="user">User</SelectItem>
+                                    <SelectItem value="admin">Admin</SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                    <Button variant="ghost" size="icon" className="text-destructive h-9 w-9 hover:bg-destructive/10 hover:text-destructive">
+                                        <Trash2 className="h-4 w-4" />
+                                        <span className="sr-only">Delete member</span>
+                                    </Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent>
+                                    <AlertDialogHeader>
+                                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                        <AlertDialogDescription>
+                                            This will permanently remove {member.name} from the household.
+                                            {resident.members.length === 1 ? " This is the last member and will delete the entire household record." : ""}
+                                        </AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter>
+                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                        <AlertDialogAction onClick={() => handleDeleteMember(member.email, member.name)}>
+                                            Continue
+                                        </AlertDialogAction>
+                                    </AlertDialogFooter>
+                                </AlertDialogContent>
+                            </AlertDialog>
+                        </div>
                     </div>
                 ))}
             </div>
@@ -167,7 +211,7 @@ export default function DirectoryPage() {
                         <CardContent className="flex-1 space-y-4">
                             <div className="flex -space-x-2 overflow-hidden">
                                 {resident.members.map(member => (
-                                    <Avatar key={member.name} className="h-12 w-12 border-2 border-card">
+                                    <Avatar key={member.email} className="h-12 w-12 border-2 border-card">
                                         <AvatarImage src={member.avatar} data-ai-hint="person portrait" />
                                         <AvatarFallback>{member.name.charAt(0)}</AvatarFallback>
                                     </Avatar>
@@ -175,7 +219,7 @@ export default function DirectoryPage() {
                             </div>
                             <div className="space-y-3">
                                {resident.members.map(member => (
-                                 <div key={member.name} className="space-y-1">
+                                 <div key={member.email} className="space-y-1">
                                     <div className="flex items-center gap-2">
                                         <User className="h-4 w-4 text-muted-foreground" />
                                         <span className="text-sm text-foreground flex items-center gap-1.5">

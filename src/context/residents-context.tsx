@@ -112,6 +112,7 @@ type Action =
   | { type: "APPROVE_USER"; payload: { id: string }; }
   | { type: "DENY_USER"; payload: { id: string }; }
   | { type: "DELETE_RESIDENT"; payload: { id: string }; }
+  | { type: "DELETE_MEMBER_FROM_HOUSEHOLD"; payload: { residentId: string; memberEmail: string; } }
   | { type: "ADD_PENDING_ALERT"; payload: PendingAlert; }
   | { type: "APPROVE_ALERT"; payload: { id: string }; }
   | { type: "DENY_ALERT"; payload: { id: string }; }
@@ -225,6 +226,22 @@ function residentsReducer(state: ResidentsState, action: Action): ResidentsState
         ...state,
         residents: state.residents.filter(r => r.id !== action.payload.id),
       };
+    case "DELETE_MEMBER_FROM_HOUSEHOLD": {
+        const { residentId, memberEmail } = action.payload;
+        
+        const updatedResidents = state.residents.map(resident => {
+            if (resident.id === residentId) {
+                const updatedMembers = resident.members.filter(member => member.email !== memberEmail);
+                return { ...resident, members: updatedMembers };
+            }
+            return resident;
+        }).filter(resident => resident.members.length > 0); // Remove household if no members are left
+
+        return {
+            ...state,
+            residents: updatedResidents,
+        };
+    }
     case "ADD_PENDING_ALERT":
         return {
             ...state,
