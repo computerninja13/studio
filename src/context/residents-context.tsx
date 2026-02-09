@@ -65,10 +65,11 @@ export type RuleAndTip = {
 };
 
 export type Newsletter = {
-    id:string;
-    title: string;
+    id: string;
+    name: string;
     publishedDate: string;
-    content: string;
+    pdfUrl?: string;
+    pdf?: File | null;
 };
 
 export type BoardMember = {

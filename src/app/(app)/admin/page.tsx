@@ -62,6 +62,7 @@ export default function AdminPage() {
   const ruleImageInputRef = useRef<HTMLInputElement>(null);
   const rulePdfInputRef = useRef<HTMLInputElement>(null);
   const addressCsvInputRef = useRef<HTMLInputElement>(null);
+  const newsletterPdfInputRef = useRef<HTMLInputElement>(null);
   
   const [newAddress, setNewAddress] = useState("");
 
@@ -79,13 +80,13 @@ export default function AdminPage() {
 
   const [isNewsletterDialogOpen, setIsNewsletterDialogOpen] = useState(false);
   const [editingNewsletter, setEditingNewsletter] = useState<Newsletter | null>(null);
-  const initialNewNewsletterState = {
+  const initialNewNewsletterState: Newsletter = {
     id: `news-${new Date().getTime()}`,
-    title: "",
-    content: "",
+    name: "",
     publishedDate: format(new Date(), "yyyy-MM-dd"),
+    pdf: null,
   };
-  const [newNewsletter, setNewNewsletter] = useState(initialNewNewsletterState);
+  const [newNewsletter, setNewNewsletter] = useState<Newsletter>(initialNewNewsletterState);
 
   const handleApprove = (approval: PendingApproval) => {
     if (dispatch) {
@@ -374,7 +375,7 @@ export default function AdminPage() {
 
   const openNewsletterDialog = (newsletter?: Newsletter) => {
     if (newsletter) {
-        setEditingNewsletter(newsletter);
+        setEditingNewsletter({...newsletter, pdf: null});
     } else {
         setEditingNewsletter(null);
         setNewNewsletter(initialNewNewsletterState);
@@ -388,16 +389,31 @@ export default function AdminPage() {
       setNewNewsletter(initialNewNewsletterState);
   };
 
+  const handleNewsletterPdfChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+        if (editingNewsletter) {
+            setEditingNewsletter({...editingNewsletter, pdf: file, pdfUrl: URL.createObjectURL(file)});
+        } else {
+            setNewNewsletter({...newNewsletter, pdf: file });
+        }
+    }
+  };
+
   const handleSaveNewsletter = () => {
       const newsletterToSave = editingNewsletter || newNewsletter;
-      if (!newsletterToSave.title || !newsletterToSave.content) {
-          toast({ title: "Missing Information", description: "Please fill out title and content.", variant: "destructive" });
+      if (!newsletterToSave.name || (!newsletterToSave.pdf && !newsletterToSave.pdfUrl)) {
+          toast({ title: "Missing Information", description: "Please provide a name and a PDF file.", variant: "destructive" });
           return;
       }
       
       if (dispatch) {
-          dispatch({ type: editingNewsletter ? 'UPDATE_NEWSLETTER' : 'ADD_NEWSLETTER', payload: newsletterToSave });
-          toast({ title: editingNewsletter ? "Newsletter Updated" : "Newsletter Published", description: `The newsletter has been successfully ${editingNewsletter ? 'updated' : 'published'}.` });
+          const payload = {
+              ...newsletterToSave,
+              pdfUrl: newsletterToSave.pdf ? URL.createObjectURL(newsletterToSave.pdf) : newsletterToSave.pdfUrl,
+          };
+          dispatch({ type: editingNewsletter ? 'UPDATE_NEWSLETTER' : 'ADD_NEWSLETTER', payload });
+          toast({ title: editingNewsletter ? "Newsletter Updated" : "Newsletter Added", description: `The newsletter has been successfully ${editingNewsletter ? 'updated' : 'added'}.` });
       }
       closeNewsletterDialog();
   };
@@ -576,7 +592,7 @@ export default function AdminPage() {
                           <div>
                               <CardTitle className="text-xl font-bold font-headline">Manage Newsletters</CardTitle>
                               <CardDescription>
-                              Create, edit, and publish neighborhood newsletters.
+                              Create, edit, and publish neighborhood newsletters as PDFs.
                               </CardDescription>
                           </div>
                       </div>
@@ -588,35 +604,48 @@ export default function AdminPage() {
               </CardHeader>
               <CardContent>
                    <Dialog open={isNewsletterDialogOpen} onOpenChange={setIsNewsletterDialogOpen}>
-                      <DialogContent className="sm:max-w-2xl grid-rows-[auto_1fr_auto]">
+                      <DialogContent className="sm:max-w-xl">
                           <DialogHeader>
                           <DialogTitle>{editingNewsletter ? 'Edit' : 'Add New'} Newsletter</DialogTitle>
                           <DialogDescription>
-                              Fill out the details below to {editingNewsletter ? 'update this newsletter' : 'create a new newsletter'}.
+                              Provide a name (e.g., "August 2024") and upload the PDF file.
                           </DialogDescription>
                           </DialogHeader>
-                          <div className="grid gap-4 py-4 overflow-y-auto px-6 max-h-[60vh]">
+                          <div className="grid gap-4 py-4">
                               <div className="space-y-2">
-                                  <Label htmlFor="newsletter-title">Title</Label>
-                                  <Input id="newsletter-title" value={currentNewsletterData.title} onChange={(e) => setCurrentNewsletterData({ ...currentNewsletterData, title: e.target.value })} />
+                                  <Label htmlFor="newsletter-name">Name (Month/Year)</Label>
+                                  <Input id="newsletter-name" value={currentNewsletterData.name} onChange={(e) => setCurrentNewsletterData({ ...currentNewsletterData, name: e.target.value })} placeholder="e.g., August 2024" />
                               </div>
-                              <div className="space-y-2">
-                                  <Label htmlFor="newsletter-content">Content</Label>
-                                  <Textarea id="newsletter-content" value={currentNewsletterData.content} onChange={(e) => setCurrentNewsletterData({ ...currentNewsletterData, content: e.target.value })} rows={10} />
-                                  <p className="text-xs text-muted-foreground">You can use basic HTML for formatting, like &lt;b&gt;bold&lt;/b&gt;, &lt;i&gt;italics&lt;/i&gt;, and &lt;ul&gt;&lt;li&gt;lists&lt;/li&gt;&lt;/ul&gt;.</p>
+                               <div className="space-y-2">
+                                  <Label>PDF Document</Label>
+                                  { (currentNewsletterData.pdf || currentNewsletterData.pdfUrl) ? (
+                                      <div className="flex items-center justify-between p-2 border rounded-md">
+                                          <span className="text-sm text-muted-foreground truncate">
+                                              {currentNewsletterData.pdf ? currentNewsletterData.pdf.name : currentNewsletterData.pdfUrl}
+                                          </span>
+                                          <Button variant="destructive" size="sm" onClick={() => setCurrentNewsletterData({...currentNewsletterData, pdf: null, pdfUrl: undefined})}>Remove</Button>
+                                      </div>
+                                  ) : (
+                                      <Button variant="outline" className="w-full" onClick={() => newsletterPdfInputRef.current?.click()}>
+                                          <FileText className="mr-2 h-4 w-4"/>
+                                          Upload PDF
+                                      </Button>
+                                  )}
+                                  <Input type="file" ref={newsletterPdfInputRef} onChange={handleNewsletterPdfChange} className="hidden" accept=".pdf" />
                               </div>
                           </div>
                           <DialogFooter>
                           <Button type="button" variant="outline" onClick={closeNewsletterDialog}>Cancel</Button>
-                          <Button type="submit" onClick={handleSaveNewsletter}>{editingNewsletter ? 'Save Changes' : 'Publish Newsletter'}</Button>
+                          <Button type="submit" onClick={handleSaveNewsletter}>{editingNewsletter ? 'Save Changes' : 'Add Newsletter'}</Button>
                           </DialogFooter>
                       </DialogContent>
                   </Dialog>
                   <Table>
                       <TableHeader>
                           <TableRow>
-                              <TableHead>Title</TableHead>
+                              <TableHead>Name</TableHead>
                               <TableHead>Published Date</TableHead>
+                              <TableHead>File</TableHead>
                               <TableHead className="text-right">Actions</TableHead>
                           </TableRow>
                       </TableHeader>
@@ -624,8 +653,15 @@ export default function AdminPage() {
                           {newsletters.length > 0 ? (
                               newsletters.map((newsletter) => (
                                   <TableRow key={newsletter.id}>
-                                      <TableCell className="font-medium">{newsletter.title}</TableCell>
+                                      <TableCell className="font-medium">{newsletter.name}</TableCell>
                                       <TableCell>{format(new Date(newsletter.publishedDate), "PP")}</TableCell>
+                                      <TableCell>
+                                        <Button asChild variant="link" className="p-0 h-auto">
+                                            <Link href={newsletter.pdfUrl || "#"} target="_blank" rel="noopener noreferrer">
+                                                View PDF
+                                            </Link>
+                                        </Button>
+                                      </TableCell>
                                       <TableCell className="text-right space-x-2">
                                           <Button variant="outline" size="icon" onClick={() => openNewsletterDialog(newsletter)}>
                                               <Pencil className="h-4 w-4" />
@@ -658,8 +694,8 @@ export default function AdminPage() {
                               ))
                           ) : (
                               <TableRow>
-                                  <TableCell colSpan={3} className="h-24 text-center">
-                                      No newsletters have been published yet.
+                                  <TableCell colSpan={4} className="h-24 text-center">
+                                      No newsletters have been added yet.
                                   </TableCell>
                               </TableRow>
                           )}
@@ -999,5 +1035,3 @@ export default function AdminPage() {
     </div>
   );
 }
-
-    

@@ -90,19 +90,19 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Newsletter",
       "type": "object",
-      "description": "Represents a neighborhood newsletter.",
+      "description": "Represents a neighborhood newsletter as a PDF document.",
       "properties": {
         "id": {
           "type": "string",
           "description": "Unique identifier for the Newsletter entity."
         },
-        "title": {
+        "name": {
           "type": "string",
-          "description": "The title of the newsletter."
+          "description": "The name of the newsletter, typically the month and year (e.g., 'August 2024')."
         },
-        "content": {
+        "pdfUrl": {
           "type": "string",
-          "description": "The HTML content of the newsletter."
+          "description": "The URL to the uploaded PDF file."
         },
         "publishedDate": {
           "type": "string",
@@ -112,8 +112,8 @@
       },
       "required": [
         "id",
-        "title",
-        "content",
+        "name",
+        "pdfUrl",
         "publishedDate"
       ]
     },

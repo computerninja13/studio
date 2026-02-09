@@ -33,21 +33,24 @@ export default function NewsletterDetailPage() {
           </Link>
         </Button>
         <h1 className="text-lg font-semibold md:text-2xl font-headline truncate">
-          {newsletter.title}
+          {newsletter.name}
         </h1>
       </div>
       <Card className="overflow-hidden">
         <CardHeader>
             <CardTitle className="font-headline tracking-tight text-3xl">
-              {newsletter.title}
+              {newsletter.name}
             </CardTitle>
-            <CardDescription>{format(new Date(newsletter.publishedDate), "PPPP")}</CardDescription>
+            <CardDescription>Published on {format(new Date(newsletter.publishedDate), "PPPP")}</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-            <div
-            className="prose dark:prose-invert max-w-none text-muted-foreground"
-            dangerouslySetInnerHTML={{ __html: newsletter.content }}
-            />
+        <CardContent className="h-[calc(100vh-250px)]">
+            {newsletter.pdfUrl ? (
+                <embed src={newsletter.pdfUrl} type="application/pdf" width="100%" height="100%" />
+            ) : (
+                <div className="flex items-center justify-center h-full">
+                    <p className="text-muted-foreground">No PDF available for this newsletter.</p>
+                </div>
+            )}
         </CardContent>
       </Card>
     </>

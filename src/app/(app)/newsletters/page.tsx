@@ -13,14 +13,7 @@ import {
 } from "@/components/ui/card";
 import { useResidents } from "@/context/residents-context";
 import { Button } from "@/components/ui/button";
-import { ArrowRight } from 'lucide-react';
-
-// Function to create a plain text excerpt from HTML
-const createExcerpt = (html: string, length = 150) => {
-  const text = html.replace(/<[^>]+>/g, ''); // Strip HTML tags
-  if (text.length <= length) return text;
-  return text.substring(0, length) + '...';
-};
+import { ArrowRight, FileText } from 'lucide-react';
 
 
 export default function NewslettersPage() {
@@ -31,24 +24,24 @@ export default function NewslettersPage() {
       <div className="flex items-center">
         <h1 className="text-lg font-semibold md:text-2xl font-headline">Newsletters</h1>
       </div>
-      <div className="flex flex-col gap-6">
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {newsletters.map((newsletter) => (
-          <Card key={newsletter.id} className="transition-shadow duration-300 hover:shadow-md">
-            <CardHeader>
-              <CardTitle className="font-headline tracking-tight text-xl">{newsletter.title}</CardTitle>
-              <CardDescription>{format(new Date(newsletter.publishedDate), "PP")}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <p className="text-muted-foreground">{createExcerpt(newsletter.content)}</p>
-            </CardContent>
-            <CardFooter>
-              <Button asChild variant="ghost" className="text-primary hover:text-primary">
-                <Link href={`/newsletters/${newsletter.id}`}>
-                  Read More <ArrowRight className="ml-2 h-4 w-4" />
-                </Link>
-              </Button>
-            </CardFooter>
-          </Card>
+          <Link href={`/newsletters/${newsletter.id}`} key={newsletter.id}>
+            <Card className="flex flex-col h-full transition-shadow duration-300 hover:shadow-lg">
+              <CardHeader>
+                <CardTitle className="font-headline tracking-tight text-xl">{newsletter.name}</CardTitle>
+                <CardDescription>Published on {format(new Date(newsletter.publishedDate), "PP")}</CardDescription>
+              </CardHeader>
+              <CardContent className="flex-1 flex items-center justify-center">
+                  <FileText className="w-16 h-16 text-muted-foreground" />
+              </CardContent>
+              <CardFooter>
+                <Button variant="ghost" className="text-primary hover:text-primary w-full justify-center">
+                    View PDF <ArrowRight className="ml-2 h-4 w-4" />
+                </Button>
+              </CardFooter>
+            </Card>
+          </Link>
         ))}
       </div>
     </>
