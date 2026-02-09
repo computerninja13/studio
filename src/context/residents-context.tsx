@@ -77,6 +77,17 @@ export type Newsletter = {
     pdf?: File | null;
 };
 
+export type Event = {
+    id: string;
+    title: string;
+    description: string;
+    date: string;
+    time: string;
+    location: string;
+    image?: string | null;
+    imageHint?: string;
+};
+
 export type BoardMember = {
     residentId: string;
     primaryMember: string;
@@ -91,6 +102,7 @@ type ResidentsState = {
   pendingAlerts: PendingAlert[];
   rulesAndTips: RuleAndTip[];
   newsletters: Newsletter[];
+  events: Event[];
   addresses: string[];
   boardMembers: BoardMember[];
 };
@@ -109,6 +121,9 @@ type Action =
   | { type: "ADD_NEWSLETTER"; payload: Newsletter }
   | { type: "UPDATE_NEWSLETTER"; payload: Newsletter }
   | { type: "DELETE_NEWSLETTER"; payload: { id: string } }
+  | { type: "ADD_EVENT"; payload: Event }
+  | { type: "UPDATE_EVENT"; payload: Event }
+  | { type: "DELETE_EVENT"; payload: { id: string } }
   | { type: "ADD_ADDRESS"; payload: { address: string } }
   | { type: "ADD_ADDRESSES"; payload: { addresses: string[] } }
   | { type: "DELETE_ADDRESS"; payload: { address: string } }
@@ -277,6 +292,23 @@ function residentsReducer(state: ResidentsState, action: Action): ResidentsState
         ...state,
         newsletters: state.newsletters.filter(n => n.id !== action.payload.id),
       };
+    case "ADD_EVENT":
+        return {
+            ...state,
+            events: [...state.events, action.payload].sort((a,b) => new Date(a.date).getTime() - new Date(b.date).getTime()),
+        };
+    case "UPDATE_EVENT":
+        return {
+            ...state,
+            events: state.events.map(event =>
+                event.id === action.payload.id ? action.payload : event
+            ).sort((a,b) => new Date(a.date).getTime() - new Date(b.date).getTime()),
+        };
+    case "DELETE_EVENT":
+        return {
+            ...state,
+            events: state.events.filter(e => e.id !== action.payload.id),
+        };
     case "ADD_ADDRESS":
         if (state.addresses.includes(action.payload.address)) {
             return state; // Prevent duplicates
@@ -353,6 +385,7 @@ const initialState: ResidentsState = {
     pendingAlerts: [],
     rulesAndTips: [],
     newsletters: [],
+    events: [],
     addresses: [],
     boardMembers: [],
 };
@@ -366,6 +399,7 @@ export function ResidentsProvider({
     initialNewsletters,
     initialAddresses,
     initialBoardMembers,
+    initialEvents,
 }: { 
     children: ReactNode,
     initialResidents: Resident[],
@@ -375,6 +409,7 @@ export function ResidentsProvider({
     initialNewsletters: Newsletter[],
     initialAddresses: string[],
     initialBoardMembers: BoardMember[],
+    initialEvents: Event[],
 }) {
     const [state, dispatch] = useReducer(residentsReducer, {
         ...initialState,
@@ -384,6 +419,7 @@ export function ResidentsProvider({
         pendingAlerts: [], // Start with no pending alerts from mock
         rulesAndTips: initialRules || [],
         newsletters: (initialNewsletters || []).sort((a,b) => new Date(b.publishedDate).getTime() - new Date(a.publishedDate).getTime()),
+        events: (initialEvents || []).sort((a,b) => new Date(a.date).getTime() - new Date(b.date).getTime()),
         addresses: (initialAddresses || []).sort(),
         boardMembers: initialBoardMembers || [],
     });

@@ -31,6 +31,7 @@ export default function RootLayout({
           initialNewsletters={data.newsletters}
           initialAddresses={data.addresses}
           initialBoardMembers={data.boardMembers}
+          initialEvents={data.events}
         >
             {children}
         </ResidentsProvider>

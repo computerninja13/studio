@@ -1,6 +1,8 @@
-import { events } from "@/lib/data";
+
+"use client";
+
 import Image from "next/image";
-import { notFound } from "next/navigation";
+import { notFound, useParams } from "next/navigation";
 import {
   Card,
   CardContent,
@@ -10,8 +12,12 @@ import {
 import { Calendar, Clock, MapPin, ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { useResidents } from "@/context/residents-context";
+import { format } from "date-fns";
 
-export default function EventDetailPage({ params }: { params: { id: string } }) {
+export default function EventDetailPage() {
+  const { events } = useResidents();
+  const params = useParams();
   const event = events.find((e) => e.id === params.id);
 
   if (!event) {
@@ -32,17 +38,19 @@ export default function EventDetailPage({ params }: { params: { id: string } }) 
         </h1>
       </div>
       <Card className="overflow-hidden">
-        <CardHeader className="p-0">
-          <div className="aspect-[16/9] relative">
-            <Image
-              alt={event.title}
-              className="object-cover"
-              src={event.image}
-              data-ai-hint={event.imageHint}
-              fill
-            />
-          </div>
-        </CardHeader>
+        {event.image && (
+          <CardHeader className="p-0">
+            <div className="aspect-[16/9] relative">
+              <Image
+                alt={event.title}
+                className="object-cover"
+                src={event.image}
+                data-ai-hint={event.imageHint}
+                fill
+              />
+            </div>
+          </CardHeader>
+        )}
         <CardContent className="p-6">
           <div className="grid gap-6 md:grid-cols-3">
             <div className="md:col-span-2 space-y-4">
@@ -55,7 +63,7 @@ export default function EventDetailPage({ params }: { params: { id: string } }) 
                     <Calendar className="w-5 h-5 text-muted-foreground"/>
                     <div>
                         <p className="font-medium">Date</p>
-                        <p className="text-muted-foreground">{event.date}</p>
+                        <p className="text-muted-foreground">{format(new Date(event.date), "PPP")}</p>
                     </div>
                 </div>
                 <div className="flex items-center gap-3 text-sm">

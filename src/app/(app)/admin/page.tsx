@@ -20,8 +20,8 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown, Copy, Newspaper } from "lucide-react";
-import { useResidents, useResidentsDispatch, type PendingApproval, type Newsletter } from "@/context/residents-context";
+import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown, Copy, Newspaper, CalendarDays } from "lucide-react";
+import { useResidents, useResidentsDispatch, type PendingApproval, type Newsletter, type Event } from "@/context/residents-context";
 import { Separator } from "@/components/ui/separator";
 import { useState, useRef } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -35,12 +35,12 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
-import { sendWelcomeEmail, sendAlertNotification, sendNewsletterNotification } from "./actions";
+import { sendWelcomeEmail, sendAlertNotification, sendNewsletterNotification, sendEventNotification } from "./actions";
 import { format } from "date-fns";
 
 
 export default function AdminPage() {
-  const { pendingApprovals, pendingAlerts, rulesAndTips, addresses, residents, boardMembers, newsletters } = useResidents();
+  const { pendingApprovals, pendingAlerts, rulesAndTips, addresses, residents, boardMembers, newsletters, events } = useResidents();
   const dispatch = useResidentsDispatch();
   const { toast } = useToast();
   
@@ -63,6 +63,7 @@ export default function AdminPage() {
   const rulePdfInputRef = useRef<HTMLInputElement>(null);
   const addressCsvInputRef = useRef<HTMLInputElement>(null);
   const newsletterPdfInputRef = useRef<HTMLInputElement>(null);
+  const eventImageInputRef = useRef<HTMLInputElement>(null);
   
   const [newAddress, setNewAddress] = useState("");
 
@@ -88,8 +89,26 @@ export default function AdminPage() {
   };
   const [newNewsletter, setNewNewsletter] = useState<Newsletter>(initialNewNewsletterState);
 
-  const [isNotifyDialogOpen, setIsNotifyDialogOpen] = useState(false);
+  const [isNotifyNewsletterDialogOpen, setIsNotifyNewsletterDialogOpen] = useState(false);
   const [newsletterToSend, setNewsletterToSend] = useState<Newsletter | null>(null);
+  
+  const [isEventDialogOpen, setIsEventDialogOpen] = useState(false);
+  const [editingEvent, setEditingEvent] = useState<Event | null>(null);
+  const initialNewEventState: Event = {
+    id: `event-${new Date().getTime()}`,
+    title: "",
+    description: "",
+    date: format(new Date(), "yyyy-MM-dd"),
+    time: "12:00 PM",
+    location: "",
+    image: null,
+    imageHint: "event photo",
+  };
+  const [newEvent, setNewEvent] = useState<Event>(initialNewEventState);
+  
+  const [isNotifyEventDialogOpen, setIsNotifyEventDialogOpen] = useState(false);
+  const [eventToSend, setEventToSend] = useState<Event | null>(null);
+
 
   const handleApprove = (approval: PendingApproval) => {
     if (dispatch) {
@@ -440,7 +459,7 @@ export default function AdminPage() {
             toast({ title: "Newsletter Updated", description: "The newsletter has been successfully updated." });
           } else {
             setNewsletterToSend(payload);
-            setIsNotifyDialogOpen(true);
+            setIsNotifyNewsletterDialogOpen(true);
           }
       }
   };
@@ -481,8 +500,100 @@ export default function AdminPage() {
         });
     }
 
-    setIsNotifyDialogOpen(false);
+    setIsNotifyNewsletterDialogOpen(false);
     setNewsletterToSend(null);
+  };
+
+  const openEventDialog = (event?: Event) => {
+    if (event) {
+        setEditingEvent(event);
+    } else {
+        setEditingEvent(null);
+        setNewEvent(initialNewEventState);
+    }
+    setIsEventDialogOpen(true);
+  };
+  
+  const closeEventDialog = () => {
+    setIsEventDialogOpen(false);
+    setEditingEvent(null);
+    setNewEvent(initialNewEventState);
+  };
+  
+  const handleEventImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const result = reader.result as string;
+        if (editingEvent) {
+          setEditingEvent({ ...editingEvent, image: result });
+        } else {
+          setNewEvent({ ...newEvent, image: result });
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+  
+  const handleSaveEvent = () => {
+    const eventToSave = editingEvent || newEvent;
+    if (!eventToSave.title || !eventToSave.description || !eventToSave.date || !eventToSave.time || !eventToSave.location) {
+      toast({ title: "Missing Information", description: "Please fill out all event details.", variant: "destructive" });
+      return;
+    }
+  
+    if (dispatch) {
+      dispatch({ type: editingEvent ? 'UPDATE_EVENT' : 'ADD_EVENT', payload: eventToSave });
+      closeEventDialog();
+  
+      if (editingEvent) {
+        toast({ title: "Event Updated", description: "The event has been successfully updated." });
+      } else {
+        setEventToSend(eventToSave);
+        setIsNotifyEventDialogOpen(true);
+      }
+    }
+  };
+  
+  const handleDeleteEvent = (id: string) => {
+    if (dispatch) {
+      dispatch({ type: 'DELETE_EVENT', payload: { id } });
+      toast({ title: "Event Deleted", description: "The event has been removed.", variant: "destructive" });
+    }
+  };
+  
+  const handleSendEventNotification = async () => {
+    if (!eventToSend) return;
+  
+    const subscribers = residents
+        .flatMap(r => r.members)
+        .filter(m => m.subscriptions.events)
+        .map(m => m.email);
+  
+    if (subscribers.length > 0) {
+        const result = await sendEventNotification(subscribers, eventToSend);
+        if (result.success) {
+            toast({
+                title: "Event Published & Subscribers Notified",
+                description: `"${eventToSend.title}" has been published and an email sent to ${subscribers.length} subscribers.`,
+            });
+        } else {
+            toast({
+                title: "Email Failed to Send",
+                description: result.error || "An unknown error occurred.",
+                variant: "destructive",
+            });
+        }
+    } else {
+        toast({
+            title: "Event Published",
+            description: `"${eventToSend.title}" has been published. There are no subscribers to notify.`,
+        });
+    }
+  
+    setIsNotifyEventDialogOpen(false);
+    setEventToSend(null);
   };
 
 
@@ -491,6 +602,9 @@ export default function AdminPage() {
 
   const currentNewsletterData = editingNewsletter || newNewsletter;
   const setCurrentNewsletterData = (editingNewsletter ? setEditingNewsletter : setNewNewsletter) as React.Dispatch<React.SetStateAction<any>>;
+
+  const currentEventData = editingEvent || newEvent;
+  const setCurrentEventData = (editingEvent ? setEditingEvent : setNewEvent) as React.Dispatch<React.SetStateAction<any>>;
 
   // Logic for board member dialog
   const isEditingBoardMember = !!editingBoardMember;
@@ -702,7 +816,7 @@ export default function AdminPage() {
                       </DialogContent>
                   </Dialog>
 
-                  <Dialog open={isNotifyDialogOpen} onOpenChange={setIsNotifyDialogOpen}>
+                  <Dialog open={isNotifyNewsletterDialogOpen} onOpenChange={setIsNotifyNewsletterDialogOpen}>
                       <DialogContent>
                           <DialogHeader>
                               <DialogTitle>Newsletter Added!</DialogTitle>
@@ -713,7 +827,7 @@ export default function AdminPage() {
                           <DialogFooter>
                               <Button variant="outline" onClick={() => {
                                   toast({ title: "Newsletter Published", description: "The new newsletter has been saved." });
-                                  setIsNotifyDialogOpen(false);
+                                  setIsNotifyNewsletterDialogOpen(false);
                                   setNewsletterToSend(null);
                               }}>
                                   No, just publish
@@ -785,6 +899,150 @@ export default function AdminPage() {
                       </TableBody>
                   </Table>
               </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+                <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                        <CalendarDays className="w-6 h-6 text-primary" />
+                        <div>
+                            <CardTitle className="text-xl font-bold font-headline">Manage Events</CardTitle>
+                            <CardDescription>
+                            Create, edit, and publish neighborhood events.
+                            </CardDescription>
+                        </div>
+                    </div>
+                    <Button onClick={() => openEventDialog()}>
+                        <PlusCircle className="mr-2 h-4 w-4" />
+                        Add Event
+                    </Button>
+                </div>
+            </CardHeader>
+            <CardContent>
+                <Dialog open={isEventDialogOpen} onOpenChange={setIsEventDialogOpen}>
+                    <DialogContent className="sm:max-w-2xl">
+                        <DialogHeader>
+                            <DialogTitle>{editingEvent ? 'Edit' : 'Add New'} Event</DialogTitle>
+                            <DialogDescription>
+                                Fill out the details for the neighborhood event.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <div className="grid gap-4 py-4 max-h-[60vh] overflow-y-auto px-6">
+                            <div className="space-y-2">
+                                <Label htmlFor="event-title">Title</Label>
+                                <Input id="event-title" value={currentEventData.title} onChange={(e) => setCurrentEventData({ ...currentEventData, title: e.target.value })} />
+                            </div>
+                             <div className="space-y-2">
+                                <Label htmlFor="event-description">Description</Label>
+                                <Textarea id="event-description" value={currentEventData.description} onChange={(e) => setCurrentEventData({ ...currentEventData, description: e.target.value })} rows={3} />
+                            </div>
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <Label htmlFor="event-date">Date</Label>
+                                    <Input id="event-date" type="date" value={currentEventData.date} onChange={(e) => setCurrentEventData({ ...currentEventData, date: e.target.value })} />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="event-time">Time</Label>
+                                    <Input id="event-time" value={currentEventData.time} onChange={(e) => setCurrentEventData({ ...currentEventData, time: e.target.value })} placeholder="e.g., 2:00 PM - 7:00 PM" />
+                                </div>
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="event-location">Location</Label>
+                                <Input id="event-location" value={currentEventData.location} onChange={(e) => setCurrentEventData({ ...currentEventData, location: e.target.value })} placeholder="e.g., Community Green" />
+                            </div>
+                            <div className="space-y-2">
+                                <Label>Image (Optional)</Label>
+                                {currentEventData.image ? (
+                                    <div className="relative aspect-video w-full">
+                                        <Image src={currentEventData.image} alt="Event preview" fill className="rounded-md object-cover"/>
+                                        <Button variant="destructive" size="sm" className="absolute top-2 right-2" onClick={() => setCurrentEventData({...currentEventData, image: null})}>Remove</Button>
+                                    </div>
+                                ) : (
+                                    <Button variant="outline" className="w-full" onClick={() => eventImageInputRef.current?.click()}>
+                                        <ImageIcon className="mr-2 h-4 w-4"/>
+                                        Upload Image
+                                    </Button>
+                                )}
+                                <Input type="file" ref={eventImageInputRef} onChange={handleEventImageChange} className="hidden" accept="image/*" />
+                            </div>
+                        </div>
+                        <DialogFooter>
+                            <Button type="button" variant="outline" onClick={closeEventDialog}>Cancel</Button>
+                            <Button type="submit" onClick={handleSaveEvent}>{editingEvent ? 'Save Changes' : 'Add Event'}</Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
+                <Dialog open={isNotifyEventDialogOpen} onOpenChange={setIsNotifyEventDialogOpen}>
+                    <DialogContent>
+                        <DialogHeader>
+                            <DialogTitle>Event Added!</DialogTitle>
+                            <DialogDescription>
+                                Would you like to send an email notification to all subscribed residents about this new event?
+                            </DialogDescription>
+                        </DialogHeader>
+                        <DialogFooter>
+                            <Button variant="outline" onClick={() => {
+                                toast({ title: "Event Published", description: "The new event has been saved." });
+                                setIsNotifyEventDialogOpen(false);
+                                setEventToSend(null);
+                            }}>
+                                No, just publish
+                            </Button>
+                            <Button onClick={handleSendEventNotification}>Yes, notify subscribers</Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>Title</TableHead>
+                            <TableHead>Date</TableHead>
+                            <TableHead>Location</TableHead>
+                            <TableHead className="text-right">Actions</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {events.length > 0 ? (
+                            events.map((event) => (
+                                <TableRow key={event.id}>
+                                    <TableCell className="font-medium">{event.title}</TableCell>
+                                    <TableCell>{format(new Date(event.date), "PP")}</TableCell>
+                                    <TableCell>{event.location}</TableCell>
+                                    <TableCell className="text-right space-x-2">
+                                        <Button variant="outline" size="icon" onClick={() => openEventDialog(event)}>
+                                            <Pencil className="h-4 w-4" />
+                                        </Button>
+                                        <AlertDialog>
+                                            <AlertDialogTrigger asChild>
+                                                <Button variant="destructive" size="icon">
+                                                    <Trash2 className="h-4 w-4" />
+                                                </Button>
+                                            </AlertDialogTrigger>
+                                            <AlertDialogContent>
+                                                <AlertDialogHeader>
+                                                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                    <AlertDialogDescription>
+                                                        This action cannot be undone. This will permanently delete this event.
+                                                    </AlertDialogDescription>
+                                                </AlertDialogHeader>
+                                                <AlertDialogFooter>
+                                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                    <AlertDialogAction onClick={() => handleDeleteEvent(event.id)}>Continue</AlertDialogAction>
+                                                </AlertDialogFooter>
+                                            </AlertDialogContent>
+                                        </AlertDialog>
+                                    </TableCell>
+                                </TableRow>
+                            ))
+                        ) : (
+                            <TableRow>
+                                <TableCell colSpan={4} className="h-24 text-center">No events have been added yet.</TableCell>
+                            </TableRow>
+                        )}
+                    </TableBody>
+                </Table>
+            </CardContent>
           </Card>
 
           <Card>

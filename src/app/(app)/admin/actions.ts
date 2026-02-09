@@ -2,7 +2,7 @@
 'use server';
 
 import { sendEmail } from '@/ai/flows/send-email-flow';
-import type { PendingAlert, Newsletter } from '@/context/residents-context';
+import type { PendingAlert, Newsletter, Event } from '@/context/residents-context';
 
 export async function sendWelcomeEmail(to: string, name: string) {
   return await sendEmail({
@@ -21,7 +21,7 @@ export async function sendNewsletterNotification(bcc: string[], newsletter: News
     const html = `<p>A new neighborhood newsletter, "<strong>${newsletter.name}</strong>", has been published.</p><p>You can view it by clicking the link below:</p><p><a href="${newsletterUrl}">View Newsletter</a></p><hr/><p><small>To unsubscribe from these notifications, please update your settings in the Neighborhood Hub.</small></p>`;
 
     // We send to a dummy 'to' address because Resend requires it,
-    // but the actual recipients are all in the BCC list.
+    // the actual recipients are all in the BCC list.
     const dummyToEmail = process.env.RESEND_FROM_EMAIL;
     if (!dummyToEmail || dummyToEmail === 'noreply@yourcustomdomain.com') {
         const errorMsg = "RESEND_FROM_EMAIL is not set correctly. Cannot send newsletter notification.";
@@ -56,6 +56,41 @@ export async function sendAlertNotification(bcc: string[], alert: PendingAlert) 
     const dummyToEmail = process.env.RESEND_FROM_EMAIL;
     if (!dummyToEmail || dummyToEmail === 'noreply@yourcustomdomain.com') {
         const errorMsg = "RESEND_FROM_EMAIL is not set correctly. Cannot send alert notification.";
+        console.error(errorMsg);
+        return { success: false, error: errorMsg };
+    }
+
+    return await sendEmail({
+        to: dummyToEmail,
+        bcc,
+        subject,
+        text,
+        html,
+    });
+}
+
+export async function sendEventNotification(bcc: string[], event: Event) {
+    const subject = `New Event: ${event.title}`;
+    const baseUrl = process.env.APP_BASE_URL || 'http://localhost:3000';
+    const eventUrl = `${baseUrl}/events/${event.id}`;
+    const text = `A new neighborhood event has been announced: "${event.title}"!\n\nWhen: ${event.date} at ${event.time}\nWhere: ${event.location}\n\nFind out more and see details here: ${eventUrl}\n\nTo unsubscribe from these notifications, please update your settings in the Neighborhood Hub.`;
+    const html = `
+        <h2>New Neighborhood Event: ${event.title}</h2>
+        <p>A new event has been added to the calendar!</p>
+        <ul>
+            <li><strong>What:</strong> ${event.title}</li>
+            <li><strong>When:</strong> ${event.date} at ${event.time}</li>
+            <li><strong>Where:</strong> ${event.location}</li>
+        </ul>
+        <p>You can find more details and add it to your calendar by clicking the link below:</p>
+        <p><a href="${eventUrl}">View Event Details</a></p>
+        <hr/>
+        <p><small>To unsubscribe from these notifications, please update your settings in the Neighborhood Hub.</small></p>
+    `;
+
+    const dummyToEmail = process.env.RESEND_FROM_EMAIL;
+    if (!dummyToEmail || dummyToEmail === 'noreply@yourcustomdomain.com') {
+        const errorMsg = "RESEND_FROM_EMAIL is not set correctly. Cannot send event notification.";
         console.error(errorMsg);
         return { success: false, error: errorMsg };
     }

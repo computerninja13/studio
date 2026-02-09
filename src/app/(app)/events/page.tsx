@@ -1,3 +1,6 @@
+
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -8,10 +11,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { events } from "@/lib/data";
 import { Calendar, Clock, MapPin } from 'lucide-react';
+import { useResidents } from "@/context/residents-context";
+import { format } from "date-fns";
 
 export default function EventsPage() {
+  const { events } = useResidents();
+  
   return (
     <>
       <div className="flex items-center">
@@ -22,14 +28,17 @@ export default function EventsPage() {
           <Link href={`/events/${event.id}`} key={event.id}>
             <Card className="flex flex-col h-full transform transition-all duration-300 hover:shadow-2xl hover:-translate-y-1">
               <CardHeader className="p-0">
-                <Image
-                  alt={event.title}
-                  className="object-cover rounded-t-lg aspect-[3/2]"
-                  data-ai-hint={event.imageHint}
-                  height="400"
-                  src={event.image}
-                  width="600"
-                />
+                {event.image && (
+                    <div className="aspect-[3/2] relative">
+                    <Image
+                        alt={event.title}
+                        className="object-cover rounded-t-lg"
+                        data-ai-hint={event.imageHint}
+                        src={event.image}
+                        fill
+                    />
+                    </div>
+                )}
               </CardHeader>
               <CardContent className="p-6 flex-1">
                 <CardTitle className="font-headline tracking-tight text-xl mb-2">{event.title}</CardTitle>
@@ -38,7 +47,7 @@ export default function EventsPage() {
               <CardFooter className="p-6 pt-0 bg-muted/50 flex flex-col items-start gap-2 rounded-b-lg">
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                       <Calendar className="w-4 h-4"/>
-                      <span>{event.date}</span>
+                      <span>{format(new Date(event.date), "PP")}</span>
                   </div>
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                       <Clock className="w-4 h-4"/>
@@ -52,6 +61,11 @@ export default function EventsPage() {
             </Card>
           </Link>
         ))}
+         {events.length === 0 && (
+          <div className="col-span-full text-center py-16">
+            <p className="text-muted-foreground">No upcoming events have been scheduled yet.</p>
+          </div>
+        )}
       </div>
     </>
   );
