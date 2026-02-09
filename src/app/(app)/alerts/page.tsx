@@ -10,7 +10,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { useResidents, useResidentsDispatch } from "@/context/residents-context";
+import { type Alert } from "@/context/residents-context";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,12 +35,34 @@ import { Textarea } from "@/components/ui/textarea";
 import { PlusCircle, Image as ImageIcon, Mail, Phone, User, Trash2 } from "lucide-react";
 import { useState, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { useUser } from "@/context/user-context";
+import { useUser, useCollection, useFirebase, useMemoFirebase } from "@/firebase";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { collection, addDoc, serverTimestamp, query, where, orderBy, doc, deleteDoc } from "firebase/firestore";
+import { Skeleton } from "@/components/ui/skeleton";
+
+function AlertSkeleton() {
+    return (
+        <Card className="flex flex-col">
+            <Skeleton className="aspect-[4/3] w-full" />
+            <CardHeader>
+                <Skeleton className="h-6 w-3/4" />
+                <Skeleton className="h-4 w-1/2" />
+            </CardHeader>
+            <CardContent className="flex-1 space-y-2">
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-2/3" />
+            </CardContent>
+            <CardFooter className="flex-col items-start gap-3 bg-muted/50 p-4">
+                <Skeleton className="h-5 w-1/2" />
+                <Skeleton className="h-5 w-3/4" />
+            </CardFooter>
+        </Card>
+    );
+}
 
 export default function AlertsPage() {
-  const { alerts } = useResidents();
-  const dispatch = useResidentsDispatch();
+  const { firestore } = useFirebase();
   const user = useUser();
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
@@ -56,6 +78,12 @@ export default function AlertsPage() {
   const [newAlert, setNewAlert] = useState(initialNewAlertState);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const alertsQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, "alerts"), where("approved", "==", true), orderBy("timestamp", "desc"));
+  }, [firestore]);
+  const { data: alerts, isLoading: alertsLoading } = useCollection<Alert>(alertsQuery);
+
 
   const handlePhotoChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -69,7 +97,7 @@ export default function AlertsPage() {
   };
 
 
-  const handleCreateAlert = () => {
+  const handleCreateAlert = async () => {
     if (!newAlert.title || !newAlert.description) {
       toast({
         title: "Missing Information",
@@ -78,36 +106,55 @@ export default function AlertsPage() {
       });
       return;
     }
-    if (dispatch) {
-      dispatch({ type: "ADD_PENDING_ALERT", payload: {
-        id: `pa-${new Date().getTime()}`,
-        authorId: user.id, // Assume user context provides an id
-        author: user.name,
-        authorEmail: user.email,
-        authorPhone: user.phone,
-        title: newAlert.title,
-        category: newAlert.category,
-        description: newAlert.description,
-        image: newAlert.image,
-        imageHint: newAlert.imageHint,
-      } });
+     if (!firestore || !user || user.id === 'anonymous') {
       toast({
-        title: "Alert Submitted",
-        description: "Your alert has been sent to an admin for approval.",
+        title: "Authentication Error",
+        description: "You must be logged in to create an alert.",
+        variant: "destructive",
       });
-      setOpen(false);
-      setNewAlert(initialNewAlertState);
+      return;
+    }
+
+    try {
+        await addDoc(collection(firestore, 'alerts'), {
+            authorId: user.id,
+            author: user.name,
+            authorEmail: user.email,
+            authorPhone: user.phone,
+            title: newAlert.title,
+            category: newAlert.category,
+            description: newAlert.description,
+            image: newAlert.image,
+            imageHint: newAlert.imageHint,
+            approved: false,
+            createdAt: serverTimestamp(),
+        });
+
+        toast({
+            title: "Alert Submitted",
+            description: "Your alert has been sent to an admin for approval.",
+        });
+        setOpen(false);
+        setNewAlert(initialNewAlertState);
+    } catch (error) {
+        console.error("Error creating alert:", error);
+        toast({ title: "Submission Failed", description: "Could not submit your alert. Please try again.", variant: "destructive" });
     }
   };
   
-  const handleDeleteAlert = (id: string) => {
-    if(dispatch) {
-        dispatch({ type: 'DELETE_ALERT', payload: { id }});
+  const handleDeleteAlert = async (id: string) => {
+    if(!firestore) return;
+    const alertRef = doc(firestore, 'alerts', id);
+    try {
+        await deleteDoc(alertRef);
         toast({
             title: "Alert Removed",
             description: "The alert has been successfully deleted.",
             variant: "destructive"
         })
+    } catch (error) {
+        console.error("Error deleting alert:", error);
+        toast({ title: "Deletion Failed", description: "Could not delete the alert.", variant: "destructive" });
     }
   }
 
@@ -218,7 +265,8 @@ export default function AlertsPage() {
         </Dialog>
       </div>
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {alerts.length > 0 ? alerts.map((alert) => (
+        {alertsLoading && Array.from({length: 3}).map((_, i) => <AlertSkeleton key={i} />)}
+        {!alertsLoading && alerts && alerts.length > 0 ? alerts.map((alert) => (
           <Card
             key={alert.id}
             className="overflow-hidden transform transition-all duration-300 hover:shadow-xl hover:scale-105 flex flex-col"
@@ -244,7 +292,7 @@ export default function AlertsPage() {
                 </Badge>
               </div>
               <CardDescription>
-                Posted on {alert.timestamp}
+                Posted on {new Date(alert.timestamp).toLocaleDateString()}
               </CardDescription>
             </CardHeader>
             <CardContent className="flex-1 space-y-4">
@@ -295,9 +343,11 @@ export default function AlertsPage() {
             </CardFooter>
           </Card>
         )) : (
-          <div className="col-span-full text-center py-16">
-            <p className="text-muted-foreground">No active alerts right now.</p>
-          </div>
+         !alertsLoading && (
+            <div className="col-span-full text-center py-16">
+                <p className="text-muted-foreground">No active alerts right now.</p>
+            </div>
+          )
         )}
       </div>
     </>

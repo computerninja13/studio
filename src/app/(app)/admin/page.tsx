@@ -30,19 +30,23 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import Image from "next/image";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import type { RuleAndTip, BoardMember, Resident } from "@/context/residents-context";
+import type { RuleAndTip, BoardMember, Resident, Alert as PendingAlert } from "@/context/residents-context";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
 import { sendWelcomeEmail, sendAlertNotification, sendNewsletterNotification, sendEventNotification } from "./actions";
 import { format } from "date-fns";
+import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
+import { collection, query, where, doc, updateDoc, deleteDoc, getDocs } from "firebase/firestore";
+import { Skeleton } from "@/components/ui/skeleton";
 
 
 export default function AdminPage() {
-  const { pendingApprovals, pendingAlerts, rulesAndTips, addresses, residents, boardMembers, newsletters, events } = useResidents();
+  const { pendingApprovals, rulesAndTips, addresses, residents, boardMembers, newsletters, events } = useResidents();
   const dispatch = useResidentsDispatch();
   const { toast } = useToast();
+  const { firestore } = useFirebase();
   
   const [isRuleDialogOpen, setIsRuleDialogOpen] = useState(false);
   const [editingRule, setEditingRule] = useState<RuleAndTip | null>(null);
@@ -109,6 +113,12 @@ export default function AdminPage() {
   const [isNotifyEventDialogOpen, setIsNotifyEventDialogOpen] = useState(false);
   const [eventToSend, setEventToSend] = useState<Event | null>(null);
 
+  const pendingAlertsQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, "alerts"), where("approved", "==", false));
+  }, [firestore]);
+  const { data: pendingAlerts, isLoading: pendingAlertsLoading } = useCollection<PendingAlert>(pendingAlertsQuery);
+
 
   const handleApprove = (approval: PendingApproval) => {
     if (dispatch) {
@@ -155,41 +165,42 @@ export default function AdminPage() {
   };
 
   const handleApproveAlert = async (id: string) => {
-    if (dispatch) {
-      const alertToApprove = pendingAlerts.find(a => a.id === id);
-      if (!alertToApprove) return;
+    if (!firestore) return;
+    const alertToApprove = pendingAlerts?.find(a => a.id === id);
+    if (!alertToApprove) return;
 
-      const subscribers = residents
-        .flatMap(r => r.members)
-        .filter(m => m.subscriptions.alerts)
-        .map(m => m.email);
+    // Fetch users who subscribed to alerts
+    const q = query(collection(firestore, 'users'), where('subscriptions.alerts', '==', true));
+    const querySnapshot = await getDocs(q);
+    const subscribers = querySnapshot.docs.map(doc => doc.data().email).filter(email => email);
 
-      if (subscribers.length > 0) {
-        await sendAlertNotification(subscribers, alertToApprove);
-        toast({
-            title: "Alert Approved & Subscribers Notified",
-            description: "The alert has been published and an email has been sent to subscribers.",
-        });
-      } else {
-        toast({
-            title: "Alert Approved",
-            description: "The alert has been published to the neighborhood.",
-        });
-      }
-      
-      dispatch({ type: 'APPROVE_ALERT', payload: { id } });
-    }
-  };
-
-  const handleDenyAlert = (id: string) => {
-    if (dispatch) {
-      dispatch({ type: 'DENY_ALERT', payload: { id } });
+    if (subscribers.length > 0) {
+      await sendAlertNotification(subscribers, alertToApprove);
       toast({
-        title: "Alert Denied",
-        description: "The alert has been rejected.",
-        variant: "destructive",
+        title: "Alert Approved & Subscribers Notified",
+        description: `The alert has been published and an email has been sent to ${subscribers.length} subscribers.`,
+      });
+    } else {
+      toast({
+          title: "Alert Approved",
+          description: "The alert has been published to the neighborhood.",
       });
     }
+
+    const alertRef = doc(firestore, 'alerts', id);
+    // Overwrite timestamp on approval to be the approval time
+    await updateDoc(alertRef, { approved: true, timestamp: new Date().toISOString() });
+  };
+
+  const handleDenyAlert = async (id: string) => {
+    if (!firestore) return;
+    const alertRef = doc(firestore, 'alerts', id);
+    await deleteDoc(alertRef);
+    toast({
+      title: "Alert Denied",
+      description: "The alert has been rejected and deleted.",
+      variant: "destructive",
+    });
   };
 
   const handleRuleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -705,58 +716,67 @@ export default function AdminPage() {
           </Card>
 
           <Card>
-          <CardHeader>
-              <div className="flex items-center gap-3">
-              <Megaphone className="w-6 h-6 text-primary" />
-              <div>
-                  <CardTitle className="text-xl font-bold font-headline">Approve Neighborhood Alerts</CardTitle>
-                  <CardDescription>
-                  Review and publish alerts submitted by residents.
-                  </CardDescription>
-              </div>
-              </div>
-          </CardHeader>
-          <CardContent>
-              <Table>
-              <TableHeader>
-                  <TableRow>
-                  <TableHead>Title</TableHead>
-                  <TableHead>Category</TableHead>
-                  <TableHead>Author</TableHead>
-                  <TableHead>Description</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-              </TableHeader>
-              <TableBody>
-                  {pendingAlerts.length > 0 ? (
-                  pendingAlerts.map((alert) => (
-                      <TableRow key={alert.id}>
-                      <TableCell className="font-medium">{alert.title}</TableCell>
-                      <TableCell>
-                          <Badge variant="secondary">{alert.category}</Badge>
-                      </TableCell>
-                      <TableCell>{alert.author}</TableCell>
-                      <TableCell className="text-sm text-muted-foreground max-w-xs truncate">{alert.description}</TableCell>
-                      <TableCell className="text-right space-x-2">
-                          <Button variant="outline" size="sm" onClick={() => handleDenyAlert(alert.id)}>
-                          Deny
-                          </Button>
-                          <Button size="sm" onClick={() => handleApproveAlert(alert.id)}>
-                          Approve
-                          </Button>
-                      </TableCell>
-                      </TableRow>
-                  ))
-                  ) : (
-                  <TableRow>
-                      <TableCell colSpan={5} className="h-24 text-center">
-                      No pending alerts.
-                      </TableCell>
-                  </TableRow>
-                  )}
-              </TableBody>
-              </Table>
-          </CardContent>
+            <CardHeader>
+                <div className="flex items-center gap-3">
+                <Megaphone className="w-6 h-6 text-primary" />
+                <div>
+                    <CardTitle className="text-xl font-bold font-headline">Approve Neighborhood Alerts</CardTitle>
+                    <CardDescription>
+                    Review and publish alerts submitted by residents.
+                    </CardDescription>
+                </div>
+                </div>
+            </CardHeader>
+            <CardContent>
+                <Table>
+                <TableHeader>
+                    <TableRow>
+                    <TableHead>Title</TableHead>
+                    <TableHead>Category</TableHead>
+                    <TableHead>Author</TableHead>
+                    <TableHead>Description</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {pendingAlertsLoading && (
+                        <TableRow>
+                            <TableCell colSpan={5} className="h-24 text-center">
+                                <p className="text-muted-foreground">Loading pending alerts...</p>
+                            </TableCell>
+                        </TableRow>
+                    )}
+                    {!pendingAlertsLoading && pendingAlerts && pendingAlerts.length > 0 ? (
+                    pendingAlerts.map((alert) => (
+                        <TableRow key={alert.id}>
+                        <TableCell className="font-medium">{alert.title}</TableCell>
+                        <TableCell>
+                            <Badge variant="secondary">{alert.category}</Badge>
+                        </TableCell>
+                        <TableCell>{alert.author}</TableCell>
+                        <TableCell className="text-sm text-muted-foreground max-w-xs truncate">{alert.description}</TableCell>
+                        <TableCell className="text-right space-x-2">
+                            <Button variant="outline" size="sm" onClick={() => handleDenyAlert(alert.id)}>
+                            Deny
+                            </Button>
+                            <Button size="sm" onClick={() => handleApproveAlert(alert.id)}>
+                            Approve
+                            </Button>
+                        </TableCell>
+                        </TableRow>
+                    ))
+                    ) : (
+                    !pendingAlertsLoading && (
+                        <TableRow>
+                            <TableCell colSpan={5} className="h-24 text-center">
+                            No pending alerts.
+                            </TableCell>
+                        </TableRow>
+                    )
+                    )}
+                </TableBody>
+                </Table>
+            </CardContent>
           </Card>
           
           <Card>
@@ -1376,3 +1396,5 @@ export default function AdminPage() {
     </div>
   );
 }
+
+    

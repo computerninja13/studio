@@ -100,8 +100,6 @@ export type BoardMember = {
 type ResidentsState = {
   residents: Resident[];
   pendingApprovals: PendingApproval[];
-  alerts: Alert[];
-  pendingAlerts: PendingAlert[];
   rulesAndTips: RuleAndTip[];
   newsletters: Newsletter[];
   events: Event[];
@@ -115,10 +113,6 @@ type Action =
   | { type: "DENY_USER"; payload: { id: string }; }
   | { type: "DELETE_RESIDENT"; payload: { id: string }; }
   | { type: "DELETE_MEMBER_FROM_HOUSEHOLD"; payload: { residentId: string; memberEmail: string; } }
-  | { type: "ADD_PENDING_ALERT"; payload: PendingAlert; }
-  | { type: "APPROVE_ALERT"; payload: { id: string }; }
-  | { type: "DENY_ALERT"; payload: { id: string }; }
-  | { type: "DELETE_ALERT"; payload: { id: string }; }
   | { type: "ADD_RULE"; payload: RuleAndTip }
   | { type: "UPDATE_RULE"; payload: RuleAndTip }
   | { type: "DELETE_RULE"; payload: { id: string } }
@@ -153,8 +147,6 @@ function residentsReducer(state: ResidentsState, action: Action): ResidentsState
 const initialState: ResidentsState = {
     residents: [],
     pendingApprovals: [],
-    alerts: [],
-    pendingAlerts: [],
     rulesAndTips: [],
     newsletters: [],
     events: [],
@@ -189,3 +181,5 @@ export function useResidentsDispatch() {
   }
   return context;
 }
+
+    

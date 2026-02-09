@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from 'next/link';
@@ -26,11 +27,25 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { useResidents } from '@/context/residents-context';
+import { useResidents, type Alert } from '@/context/residents-context';
+import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
+import { collection, query, where, orderBy, limit } from 'firebase/firestore';
 
 export default function Dashboard() {
-  const { residents, alerts, events, newsletters } = useResidents();
-  const recentAlerts = alerts.slice(0, 3);
+  const { residents, events, newsletters } = useResidents();
+  const { firestore } = useFirebase();
+
+  const recentAlertsQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, 'alerts'), where('approved', '==', true), orderBy('timestamp', 'desc'), limit(3));
+  }, [firestore]);
+  const { data: recentAlerts, isLoading: recentAlertsLoading } = useCollection<Alert>(recentAlertsQuery);
+
+  const allAlertsQuery = useMemoFirebase(() => {
+      if (!firestore) return null;
+      return query(collection(firestore, 'alerts'), where('approved', '==', true));
+  }, [firestore]);
+  const { data: allAlerts } = useCollection(allAlertsQuery);
   
   return (
     <>
@@ -88,7 +103,7 @@ export default function Dashboard() {
                 <Activity className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                <div className="text-2xl font-bold">{alerts.length} Alerts</div>
+                <div className="text-2xl font-bold">{allAlerts?.length ?? 0} Alerts</div>
                 <p className="text-xs text-muted-foreground">
                     Currently active in the neighborhood
                 </p>
@@ -121,7 +136,7 @@ export default function Dashboard() {
                     </TableRow>
                     </TableHeader>
                     <TableBody>
-                    {recentAlerts.length > 0 ? (
+                    {recentAlerts && recentAlerts.length > 0 ? (
                       recentAlerts.map(alert => (
                         <TableRow key={alert.id}>
                             <TableCell>
@@ -135,13 +150,13 @@ export default function Dashboard() {
                                     {alert.category}
                                 </Badge>
                             </TableCell>
-                            <TableCell className="text-right">{alert.timestamp}</TableCell>
+                            <TableCell className="text-right">{new Date(alert.timestamp).toLocaleDateString()}</TableCell>
                         </TableRow>
                       ))
                     ) : (
                         <TableRow>
                             <TableCell colSpan={3} className="h-24 text-center">
-                                No recent alerts.
+                                {recentAlertsLoading ? "Loading alerts..." : "No recent alerts."}
                             </TableCell>
                         </TableRow>
                     )}
@@ -155,3 +170,5 @@ export default function Dashboard() {
     </>
   );
 }
+
+    
