@@ -21,7 +21,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown, Copy, Newspaper, CalendarDays } from "lucide-react";
-import { useResidentsDispatch, type Newsletter, type Event } from "@/context/residents-context";
+import { useResidents, type Newsletter, type Event } from "@/context/residents-context";
 import { Separator } from "@/components/ui/separator";
 import { useState, useRef, useMemo } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -38,13 +38,13 @@ import { cn } from "@/lib/utils";
 import { sendWelcomeEmail, sendAlertNotification, sendNewsletterNotification, sendEventNotification } from "./actions";
 import { format } from "date-fns";
 import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
-import { collection, query, where, doc, updateDoc, deleteDoc, getDocs, setDoc } from "firebase/firestore";
+import { collection, query, where, doc, updateDoc, deleteDoc, getDocs, setDoc, orderBy } from "firebase/firestore";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { User } from "@/context/user-context";
 
 
 export default function AdminPage() {
-  const { addresses, events } = useResidents();
+  const { addresses } = useResidents();
   const dispatch = useResidentsDispatch();
   const { toast } = useToast();
   const { firestore } = useFirebase();
@@ -95,8 +95,7 @@ export default function AdminPage() {
   
   const [isEventDialogOpen, setIsEventDialogOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<Event | null>(null);
-  const initialNewEventState: Event = {
-    id: `event-${new Date().getTime()}`,
+  const initialNewEventState: Omit<Event, 'id'> = {
     title: "",
     description: "",
     date: format(new Date(), "yyyy-MM-dd"),
@@ -105,7 +104,7 @@ export default function AdminPage() {
     image: null,
     imageHint: "event photo",
   };
-  const [newEvent, setNewEvent] = useState<Event>(initialNewEventState);
+  const [newEvent, setNewEvent] = useState<Omit<Event, 'id'>>(initialNewEventState);
   
   const [isNotifyEventDialogOpen, setIsNotifyEventDialogOpen] = useState(false);
   const [eventToSend, setEventToSend] = useState<Event | null>(null);
@@ -129,8 +128,11 @@ export default function AdminPage() {
   const rulesQuery = useMemoFirebase(() => firestore ? collection(firestore, "rules") : null, [firestore]);
   const { data: rulesAndTips, isLoading: rulesLoading } = useCollection<RuleAndTip>(rulesQuery);
   
-  const liveNewslettersQuery = useMemoFirebase(() => firestore ? collection(firestore, 'newsletters') : null, [firestore]);
+  const liveNewslettersQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'newsletters'), orderBy("publishedDate", "desc")) : null, [firestore]);
   const { data: liveNewsletters, isLoading: newslettersLoading } = useCollection<Newsletter>(liveNewslettersQuery);
+
+  const liveEventsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'events'), orderBy("date", "desc")) : null, [firestore]);
+  const { data: liveEvents, isLoading: eventsLoading } = useCollection<Event>(liveEventsQuery);
 
 
   // Memoized data for Board Management
@@ -567,8 +569,8 @@ export default function AdminPage() {
     if (event) {
         setEditingEvent(event);
     } else {
-        setEditingEvent(null);
         setNewEvent(initialNewEventState);
+        setEditingEvent(null);
     }
     setIsEventDialogOpen(true);
   };
@@ -595,31 +597,39 @@ export default function AdminPage() {
     }
   };
   
-  const handleSaveEvent = () => {
+  const handleSaveEvent = async () => {
+    if (!firestore) return;
     const eventToSave = editingEvent || newEvent;
     if (!eventToSave.title || !eventToSave.description || !eventToSave.date || !eventToSave.time || !eventToSave.location) {
       toast({ title: "Missing Information", description: "Please fill out all event details.", variant: "destructive" });
       return;
     }
   
-    if (dispatch) {
-      dispatch({ type: editingEvent ? 'UPDATE_EVENT' : 'ADD_EVENT', payload: eventToSave });
-      closeEventDialog();
+    const isEditing = !!editingEvent;
+    const docId = isEditing ? editingEvent.id : doc(collection(firestore, 'events')).id;
+    const eventRef = doc(firestore, 'events', docId);
+
+    const payload: Event = {
+      id: docId,
+      ...eventToSave
+    };
+
+    await setDoc(eventRef, payload, { merge: true });
+
+    closeEventDialog();
   
-      if (editingEvent) {
-        toast({ title: "Event Updated", description: "The event has been successfully updated." });
-      } else {
-        setEventToSend(eventToSave);
-        setIsNotifyEventDialogOpen(true);
-      }
+    if (isEditing) {
+      toast({ title: "Event Updated", description: "The event has been successfully updated." });
+    } else {
+      setEventToSend(payload);
+      setIsNotifyEventDialogOpen(true);
     }
   };
   
-  const handleDeleteEvent = (id: string) => {
-    if (dispatch) {
-      dispatch({ type: 'DELETE_EVENT', payload: { id } });
-      toast({ title: "Event Deleted", description: "The event has been removed.", variant: "destructive" });
-    }
+  const handleDeleteEvent = async (id: string) => {
+    if (!firestore) return;
+    await deleteDoc(doc(firestore, 'events', id));
+    toast({ title: "Event Deleted", description: "The event has been removed.", variant: "destructive" });
   };
   
   const handleSendEventNotification = async () => {
@@ -1081,8 +1091,10 @@ export default function AdminPage() {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {events.length > 0 ? (
-                            events.map((event) => (
+                        {eventsLoading ? (
+                            <TableRow><TableCell colSpan={4} className="h-24 text-center">Loading events...</TableCell></TableRow>
+                        ) : liveEvents && liveEvents.length > 0 ? (
+                            liveEvents.map((event) => (
                                 <TableRow key={event.id}>
                                     <TableCell className="font-medium">{event.title}</TableCell>
                                     <TableCell>{format(new Date(event.date), "PP")}</TableCell>
@@ -1444,7 +1456,3 @@ export default function AdminPage() {
     </div>
   );
 }
-
-    
-
-    

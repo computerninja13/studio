@@ -12,13 +12,58 @@ import {
 import { Calendar, Clock, MapPin, ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { useResidents } from "@/context/residents-context";
 import { format } from "date-fns";
+import { useDoc, useFirebase, useMemoFirebase } from "@/firebase";
+import { doc } from "firebase/firestore";
+import type { Event } from "@/context/residents-context";
+import { Skeleton } from "@/components/ui/skeleton";
+
+function EventDetailSkeleton() {
+    return (
+        <>
+            <div className="flex items-center gap-4">
+                <Skeleton className="h-10 w-10" />
+                <Skeleton className="h-8 w-64" />
+            </div>
+            <Card className="overflow-hidden">
+                <Skeleton className="aspect-[16/9] w-full" />
+                <CardContent className="p-6">
+                  <div className="grid gap-6 md:grid-cols-3">
+                      <div className="md:col-span-2 space-y-4">
+                          <Skeleton className="h-10 w-3/4" />
+                          <Skeleton className="h-5 w-full" />
+                          <Skeleton className="h-5 w-5/6" />
+                      </div>
+                      <div className="space-y-4 rounded-lg bg-muted/50 p-4">
+                          <Skeleton className="h-6 w-24" />
+                          <div className="space-y-4">
+                            <Skeleton className="h-10 w-full" />
+                            <Skeleton className="h-10 w-full" />
+                            <Skeleton className="h-10 w-full" />
+                          </div>
+                      </div>
+                  </div>
+                </CardContent>
+            </Card>
+        </>
+    )
+}
 
 export default function EventDetailPage() {
-  const { events } = useResidents();
   const params = useParams();
-  const event = events.find((e) => e.id === params.id);
+  const { firestore } = useFirebase();
+  const eventId = Array.isArray(params.id) ? params.id[0] : params.id;
+
+  const eventRef = useMemoFirebase(() => {
+    if (!firestore || !eventId) return null;
+    return doc(firestore, 'events', eventId);
+  }, [firestore, eventId]);
+
+  const { data: event, isLoading } = useDoc<Event>(eventRef);
+
+  if (isLoading) {
+    return <EventDetailSkeleton />;
+  }
 
   if (!event) {
     notFound();

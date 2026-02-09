@@ -12,11 +12,40 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Calendar, Clock, MapPin } from 'lucide-react';
-import { useResidents } from "@/context/residents-context";
 import { format } from "date-fns";
+import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
+import { collection, query, orderBy } from "firebase/firestore";
+import type { Event } from "@/context/residents-context";
+import { Skeleton } from "@/components/ui/skeleton";
+
+function EventCardSkeleton() {
+  return (
+    <Card className="flex flex-col h-full">
+      <CardHeader className="p-0">
+        <Skeleton className="aspect-[3/2] w-full rounded-t-lg" />
+      </CardHeader>
+      <CardContent className="p-6 flex-1">
+        <Skeleton className="h-6 w-3/4 mb-2" />
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-5/6 mt-2" />
+      </CardContent>
+      <CardFooter className="p-6 pt-0 bg-muted/50 flex flex-col items-start gap-3 rounded-b-lg">
+        <Skeleton className="h-5 w-1/2" />
+        <Skeleton className="h-5 w-1/3" />
+        <Skeleton className="h-5 w-2/3" />
+      </CardFooter>
+    </Card>
+  )
+}
 
 export default function EventsPage() {
-  const { events } = useResidents();
+  const { firestore } = useFirebase();
+  const eventsQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, "events"), orderBy("date", "desc"));
+  }, [firestore]);
+
+  const { data: events, isLoading: eventsLoading } = useCollection<Event>(eventsQuery);
   
   return (
     <>
@@ -24,7 +53,8 @@ export default function EventsPage() {
         <h1 className="text-lg font-semibold md:text-2xl font-headline">Upcoming Events</h1>
       </div>
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {events.map((event) => (
+        {eventsLoading && Array.from({ length: 3 }).map((_, i) => <EventCardSkeleton key={i} />)}
+        {!eventsLoading && events && events.map((event) => (
           <Link href={`/events/${event.id}`} key={event.id}>
             <Card className="flex flex-col h-full transform transition-all duration-300 hover:shadow-2xl hover:-translate-y-1">
               <CardHeader className="p-0">
@@ -61,7 +91,7 @@ export default function EventsPage() {
             </Card>
           </Link>
         ))}
-         {events.length === 0 && (
+         {!eventsLoading && events?.length === 0 && (
           <div className="col-span-full text-center py-16">
             <p className="text-muted-foreground">No upcoming events have been scheduled yet.</p>
           </div>

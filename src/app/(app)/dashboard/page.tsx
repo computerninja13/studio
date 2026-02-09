@@ -32,7 +32,7 @@ import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
 import { collection, query, where, orderBy, limit } from 'firebase/firestore';
 
 export default function Dashboard() {
-  const { residents, events } = useResidents();
+  const { residents } = useResidents();
   const { firestore } = useFirebase();
 
   const recentAlertsQuery = useMemoFirebase(() => {
@@ -49,6 +49,9 @@ export default function Dashboard() {
   
   const newslettersQuery = useMemoFirebase(() => firestore ? collection(firestore, 'newsletters') : null, [firestore]);
   const { data: newsletters } = useCollection(newslettersQuery);
+
+  const eventsQuery = useMemoFirebase(() => firestore ? collection(firestore, 'events') : null, [firestore]);
+  const { data: events } = useCollection(eventsQuery);
 
   return (
     <>
@@ -82,7 +85,7 @@ export default function Dashboard() {
                 <CalendarDays className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                <div className="text-2xl font-bold">{events.length} Events</div>
+                <div className="text-2xl font-bold">{events?.length ?? 0} Events</div>
                 <p className="text-xs text-muted-foreground">
                     Scheduled for this summer
                 </p>
@@ -173,5 +176,3 @@ export default function Dashboard() {
     </>
   );
 }
-
-    

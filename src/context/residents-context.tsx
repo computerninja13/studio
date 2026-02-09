@@ -98,7 +98,6 @@ export type BoardMember = {
 
 type ResidentsState = {
   residents: Resident[];
-  events: Event[];
   addresses: string[];
   boardMembers: BoardMember[];
 };
@@ -106,9 +105,6 @@ type ResidentsState = {
 type Action = 
   | { type: "DELETE_RESIDENT"; payload: { id: string }; }
   | { type: "DELETE_MEMBER_FROM_HOUSEHOLD"; payload: { residentId: string; memberEmail: string; } }
-  | { type: "ADD_EVENT"; payload: Event }
-  | { type: "UPDATE_EVENT"; payload: Event }
-  | { type: "DELETE_EVENT"; payload: { id: string } }
   | { type: "ADD_ADDRESS"; payload: { address: string } }
   | { type: "ADD_ADDRESSES"; payload: { addresses: string[] } }
   | { type: "DELETE_ADDRESS"; payload: { address: string } }
@@ -133,7 +129,6 @@ function residentsReducer(state: ResidentsState, action: Action): ResidentsState
 
 const initialState: ResidentsState = {
     residents: [],
-    events: [],
     addresses: [],
     boardMembers: [],
 };
@@ -165,5 +160,3 @@ export function useResidentsDispatch() {
   }
   return context;
 }
-
-    
