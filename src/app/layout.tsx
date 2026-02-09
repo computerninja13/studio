@@ -6,7 +6,7 @@ import './globals.css';
 import * as data from '@/lib/data';
 
 export const metadata: Metadata = {
-  title: 'Neighborhood Hub',
+  title: 'Silver Lake Portal',
   description: 'Your neighborhood, connected.',
   viewport: {
     width: 'device-width',
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'Neighborhood Hub',
+    title: 'Silver Lake Portal',
   },
   formatDetection: {
     telephone: false,

@@ -7,9 +7,9 @@ import type { PendingAlert, Newsletter, Event } from '@/context/residents-contex
 export async function sendWelcomeEmail(to: string, name: string) {
   return await sendEmail({
     to,
-    subject: 'Welcome to the Neighborhood Hub!',
-    text: `Hi ${name},\n\nWelcome! Your account has been approved and you can now access the Neighborhood Hub.\n\nBest,\nThe Silver Lake Association`,
-    html: `<p>Hi ${name},</p><p>Welcome! Your account has been approved and you can now access the Neighborhood Hub.</p><p>Best,<br/>The Silver Lake Association</p>`,
+    subject: 'Welcome to the Silver Lake Portal!',
+    text: `Hi ${name},\n\nWelcome! Your account has been approved and you can now access the Silver Lake Portal.\n\nBest,\nThe Silver Lake Association`,
+    html: `<p>Hi ${name},</p><p>Welcome! Your account has been approved and you can now access the Silver Lake Portal.</p><p>Best,<br/>The Silver Lake Association</p>`,
   });
 }
 
@@ -17,8 +17,8 @@ export async function sendNewsletterNotification(bcc: string[], newsletter: News
     const subject = `New Newsletter Published: ${newsletter.name}`;
     const baseUrl = process.env.APP_BASE_URL || 'http://localhost:3000';
     const newsletterUrl = `${baseUrl}/newsletters/${newsletter.id}`;
-    const text = `A new neighborhood newsletter, "${newsletter.name}", has been published.\n\nYou can view it here: ${newsletterUrl}\n\nTo unsubscribe from these notifications, please update your settings in the Neighborhood Hub.`;
-    const html = `<p>A new neighborhood newsletter, "<strong>${newsletter.name}</strong>", has been published.</p><p>You can view it by clicking the link below:</p><p><a href="${newsletterUrl}">View Newsletter</a></p><hr/><p><small>To unsubscribe from these notifications, please update your settings in the Neighborhood Hub.</small></p>`;
+    const text = `A new neighborhood newsletter, "${newsletter.name}", has been published.\n\nYou can view it here: ${newsletterUrl}\n\nTo unsubscribe from these notifications, please update your settings in the Silver Lake Portal.`;
+    const html = `<p>A new neighborhood newsletter, "<strong>${newsletter.name}</strong>", has been published.</p><p>You can view it by clicking the link below:</p><p><a href="${newsletterUrl}">View Newsletter</a></p><hr/><p><small>To unsubscribe from these notifications, please update your settings in the Silver Lake Portal.</small></p>`;
 
     // We send to a dummy 'to' address because Resend requires it,
     // the actual recipients are all in the BCC list.
@@ -42,15 +42,15 @@ export async function sendAlertNotification(bcc: string[], alert: PendingAlert) 
     const subject = `Neighborhood Alert: ${alert.category}`;
     const baseUrl = process.env.APP_BASE_URL || 'http://localhost:3000';
     const alertUrl = `${baseUrl}/alerts`; 
-    const text = `A new neighborhood alert has been published:\n\nCategory: ${alert.category}\nTitle: ${alert.title}\nDescription: ${alert.description}\n\nView all alerts here: ${alertUrl}\n\nTo unsubscribe from these notifications, please update your settings in the Neighborhood Hub.`;
+    const text = `A new neighborhood alert has been published:\n\nCategory: ${alert.category}\nTitle: ${alert.title}\nDescription: ${alert.description}\n\nView all alerts here: ${alertUrl}\n\nTo unsubscribe from these notifications, please update your settings in the Silver Lake Portal.`;
     const html = `
         <h2>New Neighborhood Alert</h2>
         <p><strong>Category:</strong> ${alert.category}</p>
         <p><strong>Title:</strong> ${alert.title}</p>
         <p><strong>Description:</strong> ${alert.description}</p>
-        <p>View all current alerts on the <a href="${alertUrl}">Neighborhood Hub</a>.</p>
+        <p>View all current alerts on the <a href="${alertUrl}">Silver Lake Portal</a>.</p>
         <hr/>
-        <p><small>To unsubscribe from these notifications, please update your settings in the Neighborhood Hub.</small></p>
+        <p><small>To unsubscribe from these notifications, please update your settings in the Silver Lake Portal.</small></p>
     `;
 
     const dummyToEmail = process.env.RESEND_FROM_EMAIL;
@@ -73,7 +73,7 @@ export async function sendEventNotification(bcc: string[], event: Event) {
     const subject = `New Event: ${event.title}`;
     const baseUrl = process.env.APP_BASE_URL || 'http://localhost:3000';
     const eventUrl = `${baseUrl}/events/${event.id}`;
-    const text = `A new neighborhood event has been announced: "${event.title}"!\n\nWhen: ${event.date} at ${event.time}\nWhere: ${event.location}\n\nFind out more and see details here: ${eventUrl}\n\nTo unsubscribe from these notifications, please update your settings in the Neighborhood Hub.`;
+    const text = `A new neighborhood event has been announced: "${event.title}"!\n\nWhen: ${event.date} at ${event.time}\nWhere: ${event.location}\n\nFind out more and see details here: ${eventUrl}\n\nTo unsubscribe from these notifications, please update your settings in the Silver Lake Portal.`;
     const html = `
         <h2>New Neighborhood Event: ${event.title}</h2>
         <p>A new event has been added to the calendar!</p>
@@ -85,7 +85,7 @@ export async function sendEventNotification(bcc: string[], event: Event) {
         <p>You can find more details and add it to your calendar by clicking the link below:</p>
         <p><a href="${eventUrl}">View Event Details</a></p>
         <hr/>
-        <p><small>To unsubscribe from these notifications, please update your settings in the Neighborhood Hub.</small></p>
+        <p><small>To unsubscribe from these notifications, please update your settings in the Silver Lake Portal.</small></p>
     `;
 
     const dummyToEmail = process.env.RESEND_FROM_EMAIL;

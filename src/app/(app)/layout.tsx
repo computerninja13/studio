@@ -21,7 +21,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <div className="flex h-14 items-center border-b px-4 lg:h-[60px] lg:px-6">
               <Link href="/" className="flex items-center gap-2 font-semibold text-sidebar-foreground">
                 <AppLogo className="h-6 w-6" />
-                <span className="">Neighborhood Hub</span>
+                <span className="">Silver Lake Portal</span>
               </Link>
             </div>
             <div className="flex-1">
@@ -46,7 +46,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 <div className="flex h-14 items-center border-b px-4 lg:h-[60px] lg:px-6">
                   <Link href="/" className="flex items-center gap-2 font-semibold">
                     <AppLogo className="h-6 w-6" />
-                    <span className="">Neighborhood Hub</span>
+                    <span className="">Silver Lake Portal</span>
                   </Link>
                 </div>
                 <MainNav />

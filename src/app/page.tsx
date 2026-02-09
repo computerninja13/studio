@@ -55,7 +55,7 @@ export default function LoginPage() {
             <div className="flex justify-center items-center gap-2 mb-4">
               <AppLogo className="w-8 h-8 text-primary" />
               <CardTitle className="text-3xl font-bold font-headline tracking-tight">
-                Neighborhood Hub
+                Silver Lake Portal
               </CardTitle>
             </div>
             <CardDescription>
@@ -113,5 +113,3 @@ export default function LoginPage() {
     </main>
   );
 }
-
-    

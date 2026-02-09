@@ -83,8 +83,8 @@ export function PendingApprovalForm() {
         </CardTitle>
         <CardDescription>
           {requestSent 
-            ? "Your request to join the neighborhood hub has been sent. You will be notified once an admin has approved your account." 
-            : "To complete your registration, please select your address to request access to the neighborhood hub."}
+            ? "Your request to join the Silver Lake Portal has been sent. You will be notified once an admin has approved your account." 
+            : "To complete your registration, please select your address to request access to the Silver Lake Portal."}
         </CardDescription>
       </CardHeader>
       <CardContent>

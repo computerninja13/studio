@@ -93,7 +93,7 @@ export default function SettingsPage() {
           <CardHeader>
             <CardTitle>Notifications</CardTitle>
             <CardDescription>
-              Manage how you receive notifications from the Neighborhood Hub.
+              Manage how you receive notifications from the Silver Lake Portal.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">

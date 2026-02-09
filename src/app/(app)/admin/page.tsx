@@ -636,7 +636,7 @@ export default function AdminPage() {
                       <DialogHeader>
                           <DialogTitle>Resident Approved!</DialogTitle>
                           <DialogDescription>
-                              An email can now be sent to {approvedUserInfo?.name} to welcome them to the neighborhood hub.
+                              An email can now be sent to {approvedUserInfo?.name} to welcome them to the Silver Lake Portal.
                           </DialogDescription>
                       </DialogHeader>
                       <div className="mt-4 p-4 bg-muted rounded-md space-y-2">
