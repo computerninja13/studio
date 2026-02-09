@@ -5,11 +5,14 @@ import { sendEmail } from '@/ai/flows/send-email-flow';
 import type { PendingAlert, Newsletter, Event } from '@/context/residents-context';
 
 export async function sendWelcomeEmail(to: string, name: string) {
+  const baseUrl = process.env.APP_BASE_URL || 'http://localhost:3000';
+  const portalUrl = baseUrl;
+
   return await sendEmail({
     to,
     subject: 'Welcome to the Silver Lake Portal!',
-    text: `Hi ${name},\n\nWelcome! Your account has been approved and you can now access the Silver Lake Portal.\n\nBest,\nThe Silver Lake Association`,
-    html: `<p>Hi ${name},</p><p>Welcome! Your account has been approved and you can now access the Silver Lake Portal.</p><p>Best,<br/>The Silver Lake Association</p>`,
+    text: `Hi ${name},\n\nWelcome! Your account has been approved and you can now access the Silver Lake Portal at ${portalUrl}\n\nBest,\nThe Silver Lake Association`,
+    html: `<p>Hi ${name},</p><p>Welcome! Your account has been approved and you can now access the <a href="${portalUrl}">Silver Lake Portal</a>.</p><p>Best,<br/>The Silver Lake Association</p>`,
   });
 }
 
