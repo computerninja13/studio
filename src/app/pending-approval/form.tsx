@@ -1,9 +1,8 @@
 
 "use client";
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { format } from "date-fns";
 import { Check, ChevronsUpDown, Home } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,10 +26,9 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { useResidents, useResidentsDispatch } from "@/context/residents-context";
 import { useToast } from '@/hooks/use-toast';
-import { useFirebase, useUser } from '@/firebase';
-import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { useFirebase, useUser, useCollection, useMemoFirebase } from '@/firebase';
+import { doc, setDoc, serverTimestamp, collection, query, where, getDocs } from 'firebase/firestore';
 
 export function PendingApprovalForm() {
   const router = useRouter();
@@ -38,7 +36,7 @@ export function PendingApprovalForm() {
   const { firestore } = useFirebase();
   const { user: authUser } = useUser();
   const { toast } = useToast();
-  const { addresses } = useResidents(); // Keep using this for the available addresses for now
+  
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState("");
   const [requestSent, setRequestSent] = useState(false);
@@ -46,6 +44,14 @@ export function PendingApprovalForm() {
   const name = searchParams.get("name") || "New User";
   const email = searchParams.get("email") || "no-email@provided.com";
   const phone = searchParams.get("phone") || undefined;
+
+  const addressesQuery = useMemoFirebase(() => {
+      if (!firestore) return null;
+      return collection(firestore, 'addresses');
+  }, [firestore]);
+  const { data: addressDocs } = useCollection(addressesQuery);
+
+  const availableAddresses = useMemo(() => addressDocs?.map(doc => doc.id).sort() || [], [addressDocs]);
 
   const handleSubmit = async () => {
     if (!value) {
@@ -67,17 +73,29 @@ export function PendingApprovalForm() {
     }
 
     try {
+        // Check if a resident already exists for this address
+        const q = query(collection(firestore, 'residents'), where("address", "==", value));
+        const querySnapshot = await getDocs(q);
+        if (!querySnapshot.empty) {
+            toast({
+                title: "Address Already Registered",
+                description: "This address is already associated with a resident. Please contact an admin if you believe this is an error.",
+                variant: "destructive",
+            });
+            return;
+        }
+
         const residentDocRef = doc(firestore, 'residents', authUser.uid);
         await setDoc(residentDocRef, {
-            id: authUser.uid,
-            name: name,
-            email: email,
-            phone: phone || "",
             address: value,
             approved: false, // Applications require admin approval
             userId: authUser.uid,
             requestDate: serverTimestamp(),
         });
+
+        // We don't need to write to the 'users' collection here because that was done at signup.
+        // We only create the 'resident' document to link the user to an address.
+
         setRequestSent(true);
         toast({
             title: "Request Sent!",
@@ -126,7 +144,7 @@ export function PendingApprovalForm() {
                     className="w-full justify-between"
                   >
                     {value
-                      ? addresses.find((address) => address === value)
+                      ? availableAddresses.find((address) => address === value)
                       : "Select address..."}
                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                   </Button>
@@ -137,7 +155,7 @@ export function PendingApprovalForm() {
                     <CommandList>
                       <CommandEmpty>No address found.</CommandEmpty>
                       <CommandGroup>
-                        {addresses.map((address) => (
+                        {availableAddresses.map((address) => (
                           <CommandItem
                             key={address}
                             value={address}

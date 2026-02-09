@@ -141,27 +141,6 @@ type Dispatch = (action: Action) => void;
 const ResidentsStateContext = createContext<ResidentsState | undefined>(undefined);
 const ResidentsDispatchContext = createContext<Dispatch | undefined>(undefined);
 
-const sortResidentsByAddress = (residents: Resident[]) => {
-    const getStreetInfo = (address: string) => {
-        const match = address.match(/^(\d+)\s+(.*)$/);
-        if (!match) return { number: Infinity, street: address.toLowerCase() };
-        const streetName = match[2].toLowerCase();
-        const houseNumber = parseInt(match[1], 10);
-        return { number: houseNumber, street: streetName };
-    };
-
-    return [...residents].sort((a, b) => {
-        const aInfo = getStreetInfo(a.address);
-        const bInfo = getStreetInfo(b.address);
-
-        if (aInfo.street < bInfo.street) return -1;
-        if (aInfo.street > bInfo.street) return 1;
-        if (aInfo.number < bInfo.number) return -1;
-        if (aInfo.number > bInfo.number) return 1;
-        return 0;
-    });
-};
-
 function residentsReducer(state: ResidentsState, action: Action): ResidentsState {
   // All reducer logic is now a no-op as we move to Firebase.
   // This will be removed in a future step.
