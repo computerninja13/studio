@@ -11,26 +11,22 @@
           "type": "string",
           "description": "Unique identifier for the Resident entity."
         },
-        "firstName": {
+        "name": {
           "type": "string",
-          "description": "The first name of the resident."
-        },
-        "lastName": {
-          "type": "string",
-          "description": "The last name of the resident."
+          "description": "The full name of the primary resident."
         },
         "email": {
           "type": "string",
-          "description": "The email address of the resident.",
+          "description": "The email address of the primary resident.",
           "format": "email"
         },
         "phone": {
           "type": "string",
-          "description": "The phone number of the resident."
+          "description": "The phone number of the primary resident."
         },
-        "addressId": {
+        "address": {
           "type": "string",
-          "description": "Reference to Address. (Relationship: Address 1:N Resident)"
+          "description": "The street address of the resident."
         },
         "approved": {
           "type": "boolean",
@@ -39,14 +35,16 @@
         "userId": {
           "type": "string",
           "description": "Reference to User. (Relationship: User 1:1 Resident)"
+        },
+        "requestDate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The date the resident requested to join."
         }
       },
       "required": [
         "id",
-        "firstName",
-        "lastName",
-        "email",
-        "addressId",
+        "address",
         "approved",
         "userId"
       ]
@@ -55,36 +53,10 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Address",
       "type": "object",
-      "description": "Represents a physical address in the neighborhood.",
+      "description": "Represents a physical address in the neighborhood. The document ID is the address string.",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Address entity."
-        },
-        "street": {
-          "type": "string",
-          "description": "The street address."
-        },
-        "city": {
-          "type": "string",
-          "description": "The city."
-        },
-        "state": {
-          "type": "string",
-          "description": "The state."
-        },
-        "zip": {
-          "type": "string",
-          "description": "The zip code."
-        }
       },
-      "required": [
-        "id",
-        "street",
-        "city",
-        "state",
-        "zip"
-      ]
+      "required": []
     },
     "Newsletter": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -135,90 +107,116 @@
           "type": "string",
           "description": "The description of the event."
         },
-        "startTime": {
-          "type": "string",
-          "description": "The start time of the event.",
-          "format": "date-time"
+        "date": {
+            "type": "string",
+            "description": "The date of the event."
         },
-        "endTime": {
-          "type": "string",
-          "description": "The end time of the event.",
-          "format": "date-time"
+        "time": {
+            "type": "string",
+            "description": "The time of the event."
         },
-        "addressId": {
+        "location": {
           "type": "string",
-          "description": "Reference to Address. (Relationship: Address 1:N Event). The address where the event is located."
+          "description": "Where the event is located."
+        },
+        "image": {
+            "type": "string",
+            "description": "URL for an optional event image.",
+            "format": "uri"
+        },
+        "imageHint": {
+            "type": "string",
+            "description": "AI hint for the event image."
         }
       },
       "required": [
         "id",
         "title",
         "description",
-        "startTime",
-        "endTime",
-        "addressId"
-      ]
-    },
-    "Notification": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Notification",
-      "type": "object",
-      "description": "Represents a notification for neighborhood alerts (lost dogs, found items, etc.).",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Notification entity."
-        },
-        "message": {
-          "type": "string",
-          "description": "The message content of the notification."
-        },
-        "type": {
-          "type": "string",
-          "description": "The type of notification (e.g., 'Lost Dog', 'Found Item', 'Announcement')."
-        },
-        "residentId": {
-          "type": "string",
-          "description": "Reference to Resident. (Relationship: Resident 1:N Notification). The resident who created the notification."
-        },
-        "createdDate": {
-          "type": "string",
-          "description": "The date the notification was created.",
-          "format": "date-time"
-        }
-      },
-      "required": [
-        "id",
-        "message",
-        "type",
-        "residentId",
-        "createdDate"
+        "date",
+        "time",
+        "location"
       ]
     },
     "User": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "User",
       "type": "object",
-      "description": "Represents a user of the application.  Note: Authentication details should be handled by an external authentication provider.",
+      "description": "Represents a user of the application.",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the User entity."
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "phone": { "type": "string" },
+        "avatar": { "type": "string", "format": "uri" },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "notifications": {
+          "type": "object",
+          "properties": {
+            "emailNotifications": { "type": "boolean" },
+            "notificationFrequency": { "type": "string" }
+          }
         },
-        "externalId": {
-          "type": "string",
-          "description": "The unique identifier from the external authentication provider (e.g., Google, Facebook)."
-        },
-        "authenticationType": {
-          "type": "string",
-          "description": "The type of authentication used (e.g., 'google', 'facebook')."
+        "subscriptions": {
+          "type": "object",
+          "properties": {
+            "newsletters": { "type": "boolean" },
+            "events": { "type": "boolean" },
+            "alerts": { "type": "boolean" }
+          }
         }
       },
-      "required": [
-        "id",
-        "externalId",
-        "authenticationType"
-      ]
+      "required": ["id", "name", "email", "role", "createdAt"]
+    },
+     "Alert": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Alert",
+      "type": "object",
+      "description": "Represents a neighborhood alert (lost dogs, found items, etc.).",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string" },
+        "authorId": { "type": "string", "description": "The UID of the resident who created the alert." },
+        "author": { "type": "string" },
+        "authorEmail": { "type": "string", "format": "email" },
+        "authorPhone": { "type": "string" },
+        "image": { "type": "string", "format": "uri" },
+        "imageHint": { "type": "string" },
+        "approved": { "type": "boolean" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "description", "category", "authorId", "author", "approved", "timestamp"]
+    },
+    "RuleAndTip": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "RuleAndTip",
+      "type": "object",
+      "description": "Represents a community rule or helpful tip.",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "image": { "type": "string", "format": "uri" },
+        "imageHint": { "type": "string" },
+        "pdfUrl": { "type": "string", "format": "uri" }
+      },
+      "required": ["id", "title", "description"]
+    },
+    "BoardMember": {
+       "$schema": "http://json-schema.org/draft-07/schema#",
+       "title": "BoardMember",
+       "type": "object",
+       "description": "Represents a member of the board of directors.",
+       "properties": {
+         "residentId": { "type": "string" },
+         "primaryMember": { "type": "string" },
+         "district": { "type": "string" },
+         "responsibilities": { "type": "array", "items": { "type": "string" } }
+       },
+       "required": ["residentId", "primaryMember", "district"]
     }
   },
   "auth": {
@@ -237,13 +235,7 @@
           "schema": {
             "$ref": "#/backend/entities/User"
           },
-          "description": "Stores user authentication information. Includes externalId and authenticationType for various login methods.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique identifier for the user."
-            }
-          ]
+          "description": "Stores user profile information, preferences, and role."
         }
       },
       {
@@ -253,13 +245,7 @@
           "schema": {
             "$ref": "#/backend/entities/Address"
           },
-          "description": "Stores address information.",
-          "params": [
-            {
-              "name": "addressId",
-              "description": "The unique identifier for the address."
-            }
-          ]
+          "description": "Stores the list of valid addresses for registration. The document ID is the address itself."
         }
       },
       {
@@ -269,13 +255,7 @@
           "schema": {
             "$ref": "#/backend/entities/Resident"
           },
-          "description": "Stores resident information, including a reference to the User and Address. Includes the 'approved' field, for authorization independence.",
-          "params": [
-            {
-              "name": "residentId",
-              "description": "The unique identifier for the resident."
-            }
-          ]
+          "description": "Stores resident information, including a reference to the User and Address. Includes the 'approved' field for authorization."
         }
       },
       {
@@ -285,13 +265,7 @@
           "schema": {
             "$ref": "#/backend/entities/Newsletter"
           },
-          "description": "Stores neighborhood newsletters.",
-          "params": [
-            {
-              "name": "newsletterId",
-              "description": "The unique identifier for the newsletter."
-            }
-          ]
+          "description": "Stores neighborhood newsletters."
         }
       },
       {
@@ -301,29 +275,31 @@
           "schema": {
             "$ref": "#/backend/entities/Event"
           },
-          "description": "Stores neighborhood events.",
-          "params": [
-            {
-              "name": "eventId",
-              "description": "The unique identifier for the event."
-            }
-          ]
+          "description": "Stores neighborhood events."
+        }
+      },
+       {
+        "path": "/alerts/{alertId}",
+        "definition": {
+            "entityName": "Alert",
+            "schema": { "$ref": "#/backend/entities/Alert" },
+            "description": "Stores neighborhood alerts, which require admin approval."
         }
       },
       {
-        "path": "/notifications/{notificationId}",
+        "path": "/rules/{ruleId}",
         "definition": {
-          "entityName": "Notification",
-          "schema": {
-            "$ref": "#/backend/entities/Notification"
-          },
-          "description": "Stores neighborhood notifications.",
-          "params": [
-            {
-              "name": "notificationId",
-              "description": "The unique identifier for the notification."
-            }
-          ]
+            "entityName": "RuleAndTip",
+            "schema": { "$ref": "#/backend/entities/RuleAndTip" },
+            "description": "Stores community rules and tips."
+        }
+      },
+       {
+        "path": "/boardMembers/{residentId}",
+        "definition": {
+            "entityName": "BoardMember",
+            "schema": { "$ref": "#/backend/entities/BoardMember" },
+            "description": "Stores information about board members."
         }
       },
       {
@@ -333,16 +309,9 @@
           "schema": {
             "$ref": "#/backend/entities/User"
           },
-          "description": "Collection to store UIDs of admin users. Existence of a document indicates admin role.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique identifier for the user."
-            }
-          ]
+          "description": "Collection to store UIDs of admin users. Existence of a document indicates admin role."
         }
       }
-    ],
-    "reasoning": "This Firestore data structure is designed to support the 'Neighborhood Hub' application, focusing on security, scalability, and ease of maintenance. It leverages denormalization to ensure authorization independence and supports secure list operations. The structure addresses the core features: user authentication, address verification, admin approval, resident directory, newsletter distribution, events calendar, and neighborhood alerts.\n\n*   **Users**: User authentication information (IDs, authentication types) are stored separately from Resident data. This allows for flexible authentication methods (Google, etc.) and simplifies user management.\n*   **Addresses**: Addresses are stored in a separate collection, allowing for easy lookup and management of address data. Each Resident document contains the addressId to establish the relationship.\n*   **Residents**: Resident data includes a reference to the User document (userId) and the Address document (addressId). The 'approved' field indicates whether the resident's application has been approved by an admin.\n*   **Newsletters, Events, Notifications**: These are stored in separate collections.  Notifications include the residentId of the creator.\n*   **Admin Approval**:  The `approved` field in the Resident entity in combination with security rules verifying the user exists in `/roles_admin/{uid}` dictates the authorization necessary to access application content.\n\n**Authorization Independence (CRITICAL):** The structure achieves authorization independence by using the `approved` field on the `/residents/{residentId}` document. Security rules can check this field directly without needing to perform `get()` operations on parent documents.\n\n**QAPs (Rules are not Filters):**\n\n*   Secure `list` operations for approved residents are enabled by directly checking the `approved` field in the Resident document during the list operation.\n*   The segregation of Newsletters, Events, and Notifications into separate collections ensures that listing these items does not require complex filtering based on user roles or approval status. Access to these collections can be controlled based on the user's approval status, preventing unauthorized access."
+    ]
   }
 }
