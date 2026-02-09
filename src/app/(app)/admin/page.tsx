@@ -654,7 +654,7 @@ export default function AdminPage() {
                               newsletters.map((newsletter) => (
                                   <TableRow key={newsletter.id}>
                                       <TableCell className="font-medium">{newsletter.name}</TableCell>
-                                      <TableCell>{format(new Date(newsletter.publishedDate), "PP")}</TableCell>
+                                      <TableCell>{format(new Date(`${newsletter.publishedDate}T00:00:00`), "PP")}</TableCell>
                                       <TableCell>
                                         <Button asChild variant="link" className="p-0 h-auto">
                                             <Link href={newsletter.pdfUrl || "#"} target="_blank" rel="noopener noreferrer">

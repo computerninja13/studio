@@ -41,7 +41,7 @@ export default function NewsletterDetailPage() {
             <CardTitle className="font-headline tracking-tight text-3xl">
               {newsletter.name}
             </CardTitle>
-            <CardDescription>Published on {format(new Date(newsletter.publishedDate), "PPPP")}</CardDescription>
+            <CardDescription>Published on {format(new Date(`${newsletter.publishedDate}T00:00:00`), "PPPP")}</CardDescription>
         </CardHeader>
         <CardContent className="h-[calc(100vh-250px)]">
             {newsletter.pdfUrl ? (

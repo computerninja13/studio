@@ -30,7 +30,7 @@ export default function NewslettersPage() {
             <Card className="flex flex-col h-full transition-shadow duration-300 hover:shadow-lg">
               <CardHeader>
                 <CardTitle className="font-headline tracking-tight text-xl">{newsletter.name}</CardTitle>
-                <CardDescription>Published on {format(new Date(newsletter.publishedDate), "PP")}</CardDescription>
+                <CardDescription>Published on {format(new Date(`${newsletter.publishedDate}T00:00:00`), "PP")}</CardDescription>
               </CardHeader>
               <CardContent className="flex-1 flex items-center justify-center">
                   <FileText className="w-16 h-16 text-muted-foreground" />
