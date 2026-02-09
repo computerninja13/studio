@@ -8,6 +8,19 @@ import * as data from '@/lib/data';
 export const metadata: Metadata = {
   title: 'Neighborhood Hub',
   description: 'Your neighborhood, connected.',
+  viewport: {
+    width: 'device-width',
+    initialScale: 1,
+    maximumScale: 1,
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'Neighborhood Hub',
+  },
+  formatDetection: {
+    telephone: false,
+  },
 };
 
 export default function RootLayout({
