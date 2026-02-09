@@ -64,23 +64,20 @@ export const newsletters = [
   {
     id: "news-1",
     title: "Summer 2024 Edition",
-    date: "July 15, 2024",
-    excerpt: "Recap of the annual block party, park cleanup results, and a welcome to our new neighbors...",
-    content: "Full content of the Summer 2024 newsletter. This would contain detailed articles, photos, and announcements."
+    publishedDate: "2024-07-15",
+    content: "<p>Recap of the annual block party, park cleanup results, and a welcome to our new neighbors. We had a fantastic turnout for the block party, with over 100 residents enjoying the food, music, and games. The park cleanup was also a huge success, with volunteers collecting over 20 bags of trash. We'd also like to extend a warm welcome to the Johnson family on Maple St and the Williams family on Oak Ave!</p>"
   },
   {
     id: "news-2",
     title: "Spring 2024 Edition",
-    date: "April 20, 2024",
-    excerpt: "Information about the upcoming garage sale, reminders about landscaping rules, and an interview with a long-time resident...",
-    content: "Full content of the Spring 2024 newsletter."
+    publishedDate: "2024-04-20",
+    content: "<p>Information about the upcoming garage sale, reminders about landscaping rules, and an interview with a long-time resident. The neighborhood-wide garage sale will be on Saturday, May 18th. Please remember to keep your lawns mowed and gardens tidy. And don't miss our chat with Betty, who has lived on Pine Lane for over 40 years!</p>"
   },
   {
     id: "news-3",
     title: "Winter 2023 Edition",
-    date: "January 10, 2024",
-    excerpt: "Holiday decorating contest winners, snow removal policies, and a feature on local winter activities...",
-    content: "Full content of the Winter 2023 newsletter."
+    publishedDate: "2024-01-10",
+    content: "<p>Holiday decorating contest winners, snow removal policies, and a feature on local winter activities. Congratulations to the Smith family for their spectacular light display! As a reminder, please clear your sidewalks of snow and ice within 24 hours of a snowfall. Looking for something to do? Check out the new ice rink at the community center.</p>"
   },
 ];
 

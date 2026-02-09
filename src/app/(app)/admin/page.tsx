@@ -20,8 +20,8 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown, Copy } from "lucide-react";
-import { useResidents, useResidentsDispatch, type PendingApproval } from "@/context/residents-context";
+import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown, Copy, Newspaper } from "lucide-react";
+import { useResidents, useResidentsDispatch, type PendingApproval, type Newsletter } from "@/context/residents-context";
 import { Separator } from "@/components/ui/separator";
 import { useState, useRef } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -36,10 +36,11 @@ import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover
 import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
 import { sendWelcomeEmail } from "./actions";
+import { format } from "date-fns";
 
 
 export default function AdminPage() {
-  const { pendingApprovals, pendingAlerts, rulesAndTips, addresses, residents, boardMembers } = useResidents();
+  const { pendingApprovals, pendingAlerts, rulesAndTips, addresses, residents, boardMembers, newsletters } = useResidents();
   const dispatch = useResidentsDispatch();
   const { toast } = useToast();
   
@@ -76,6 +77,15 @@ export default function AdminPage() {
   const [openResidentSelect, setOpenResidentSelect] = useState(false);
   const [responsibilitiesInput, setResponsibilitiesInput] = useState("");
 
+  const [isNewsletterDialogOpen, setIsNewsletterDialogOpen] = useState(false);
+  const [editingNewsletter, setEditingNewsletter] = useState<Newsletter | null>(null);
+  const initialNewNewsletterState = {
+    id: `news-${new Date().getTime()}`,
+    title: "",
+    content: "",
+    publishedDate: format(new Date(), "yyyy-MM-dd"),
+  };
+  const [newNewsletter, setNewNewsletter] = useState(initialNewNewsletterState);
 
   const handleApprove = (approval: PendingApproval) => {
     if (dispatch) {
@@ -362,8 +372,48 @@ export default function AdminPage() {
     }
   };
 
+  const openNewsletterDialog = (newsletter?: Newsletter) => {
+    if (newsletter) {
+        setEditingNewsletter(newsletter);
+    } else {
+        setEditingNewsletter(null);
+        setNewNewsletter(initialNewNewsletterState);
+    }
+    setIsNewsletterDialogOpen(true);
+  };
+
+  const closeNewsletterDialog = () => {
+      setIsNewsletterDialogOpen(false);
+      setEditingNewsletter(null);
+      setNewNewsletter(initialNewNewsletterState);
+  };
+
+  const handleSaveNewsletter = () => {
+      const newsletterToSave = editingNewsletter || newNewsletter;
+      if (!newsletterToSave.title || !newsletterToSave.content) {
+          toast({ title: "Missing Information", description: "Please fill out title and content.", variant: "destructive" });
+          return;
+      }
+      
+      if (dispatch) {
+          dispatch({ type: editingNewsletter ? 'UPDATE_NEWSLETTER' : 'ADD_NEWSLETTER', payload: newsletterToSave });
+          toast({ title: editingNewsletter ? "Newsletter Updated" : "Newsletter Published", description: `The newsletter has been successfully ${editingNewsletter ? 'updated' : 'published'}.` });
+      }
+      closeNewsletterDialog();
+  };
+
+  const handleDeleteNewsletter = (id: string) => {
+      if (dispatch) {
+          dispatch({ type: 'DELETE_NEWSLETTER', payload: { id } });
+          toast({ title: "Newsletter Deleted", description: "The newsletter has been removed.", variant: "destructive" });
+      }
+  };
+
   const currentRuleData = editingRule || newRule;
   const setCurrentRuleData = (editingRule ? setEditingRule : setNewRule) as React.Dispatch<React.SetStateAction<any>>;
+
+  const currentNewsletterData = editingNewsletter || newNewsletter;
+  const setCurrentNewsletterData = (editingNewsletter ? setEditingNewsletter : setNewNewsletter) as React.Dispatch<React.SetStateAction<any>>;
 
   // Logic for board member dialog
   const isEditingBoardMember = !!editingBoardMember;
@@ -516,6 +566,106 @@ export default function AdminPage() {
               </TableBody>
               </Table>
           </CardContent>
+          </Card>
+          
+          <Card>
+              <CardHeader>
+                  <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                          <Newspaper className="w-6 h-6 text-primary" />
+                          <div>
+                              <CardTitle className="text-xl font-bold font-headline">Manage Newsletters</CardTitle>
+                              <CardDescription>
+                              Create, edit, and publish neighborhood newsletters.
+                              </CardDescription>
+                          </div>
+                      </div>
+                      <Button onClick={() => openNewsletterDialog()}>
+                          <PlusCircle className="mr-2 h-4 w-4" />
+                          Add Newsletter
+                      </Button>
+                  </div>
+              </CardHeader>
+              <CardContent>
+                   <Dialog open={isNewsletterDialogOpen} onOpenChange={setIsNewsletterDialogOpen}>
+                      <DialogContent className="sm:max-w-2xl grid-rows-[auto_1fr_auto]">
+                          <DialogHeader>
+                          <DialogTitle>{editingNewsletter ? 'Edit' : 'Add New'} Newsletter</DialogTitle>
+                          <DialogDescription>
+                              Fill out the details below to {editingNewsletter ? 'update this newsletter' : 'create a new newsletter'}.
+                          </DialogDescription>
+                          </DialogHeader>
+                          <div className="grid gap-4 py-4 overflow-y-auto px-6 max-h-[60vh]">
+                              <div className="space-y-2">
+                                  <Label htmlFor="newsletter-title">Title</Label>
+                                  <Input id="newsletter-title" value={currentNewsletterData.title} onChange={(e) => setCurrentNewsletterData({ ...currentNewsletterData, title: e.target.value })} />
+                              </div>
+                              <div className="space-y-2">
+                                  <Label htmlFor="newsletter-content">Content</Label>
+                                  <Textarea id="newsletter-content" value={currentNewsletterData.content} onChange={(e) => setCurrentNewsletterData({ ...currentNewsletterData, content: e.target.value })} rows={10} />
+                                  <p className="text-xs text-muted-foreground">You can use basic HTML for formatting, like &lt;b&gt;bold&lt;/b&gt;, &lt;i&gt;italics&lt;/i&gt;, and &lt;ul&gt;&lt;li&gt;lists&lt;/li&gt;&lt;/ul&gt;.</p>
+                              </div>
+                          </div>
+                          <DialogFooter>
+                          <Button type="button" variant="outline" onClick={closeNewsletterDialog}>Cancel</Button>
+                          <Button type="submit" onClick={handleSaveNewsletter}>{editingNewsletter ? 'Save Changes' : 'Publish Newsletter'}</Button>
+                          </DialogFooter>
+                      </DialogContent>
+                  </Dialog>
+                  <Table>
+                      <TableHeader>
+                          <TableRow>
+                              <TableHead>Title</TableHead>
+                              <TableHead>Published Date</TableHead>
+                              <TableHead className="text-right">Actions</TableHead>
+                          </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                          {newsletters.length > 0 ? (
+                              newsletters.map((newsletter) => (
+                                  <TableRow key={newsletter.id}>
+                                      <TableCell className="font-medium">{newsletter.title}</TableCell>
+                                      <TableCell>{format(new Date(newsletter.publishedDate), "PP")}</TableCell>
+                                      <TableCell className="text-right space-x-2">
+                                          <Button variant="outline" size="icon" onClick={() => openNewsletterDialog(newsletter)}>
+                                              <Pencil className="h-4 w-4" />
+                                              <span className="sr-only">Edit</span>
+                                          </Button>
+                                          <AlertDialog>
+                                              <AlertDialogTrigger asChild>
+                                                  <Button variant="destructive" size="icon">
+                                                      <Trash2 className="h-4 w-4" />
+                                                       <span className="sr-only">Delete</span>
+                                                  </Button>
+                                              </AlertDialogTrigger>
+                                              <AlertDialogContent>
+                                                  <AlertDialogHeader>
+                                                  <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                  <AlertDialogDescription>
+                                                      This action cannot be undone. This will permanently delete this newsletter.
+                                                  </AlertDialogDescription>
+                                                  </AlertDialogHeader>
+                                                  <AlertDialogFooter>
+                                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                  <AlertDialogAction onClick={() => handleDeleteNewsletter(newsletter.id)}>
+                                                      Continue
+                                                  </AlertDialogAction>
+                                                  </AlertDialogFooter>
+                                              </AlertDialogContent>
+                                          </AlertDialog>
+                                      </TableCell>
+                                  </TableRow>
+                              ))
+                          ) : (
+                              <TableRow>
+                                  <TableCell colSpan={3} className="h-24 text-center">
+                                      No newsletters have been published yet.
+                                  </TableCell>
+                              </TableRow>
+                          )}
+                      </TableBody>
+                  </Table>
+              </CardContent>
           </Card>
 
           <Card>

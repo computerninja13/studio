@@ -28,6 +28,7 @@ export default function RootLayout({
           initialPendingApprovals={data.pendingApprovals}
           initialAlerts={data.alerts}
           initialRules={data.rulesAndTips}
+          initialNewsletters={data.newsletters}
           initialAddresses={data.addresses}
           initialBoardMembers={data.boardMembers}
         >
@@ -38,5 +39,3 @@ export default function RootLayout({
     </html>
   );
 }
-
-    
