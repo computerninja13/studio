@@ -111,6 +111,7 @@ type Action =
   | { type: "ADD_PENDING_APPROVAL"; payload: PendingApproval }
   | { type: "APPROVE_USER"; payload: { id: string }; }
   | { type: "DENY_USER"; payload: { id: string }; }
+  | { type: "DELETE_RESIDENT"; payload: { id: string }; }
   | { type: "ADD_PENDING_ALERT"; payload: PendingAlert; }
   | { type: "APPROVE_ALERT"; payload: { id: string }; }
   | { type: "DENY_ALERT"; payload: { id: string }; }
@@ -218,6 +219,11 @@ function residentsReducer(state: ResidentsState, action: Action): ResidentsState
       return {
         ...state,
         pendingApprovals: state.pendingApprovals.filter(p => p.id !== action.payload.id),
+      };
+    case "DELETE_RESIDENT":
+      return {
+        ...state,
+        residents: state.residents.filter(r => r.id !== action.payload.id),
       };
     case "ADD_PENDING_ALERT":
         return {

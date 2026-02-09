@@ -5,15 +5,16 @@ import { useState, useMemo } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Mail, Search, User, Shield, Settings as SettingsIcon, Phone, UserCheck, Download } from 'lucide-react';
+import { Mail, Search, User, Shield, Settings as SettingsIcon, Phone, UserCheck, Download, Trash2 } from 'lucide-react';
 import { useResidents, useResidentsDispatch, type Resident } from '@/context/residents-context';
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
-import { DialogTrigger } from '@radix-ui/react-dialog';
 import { useUser } from '@/context/user-context';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+
 
 function ManageResidentDialog({ resident }: { resident: Resident }) {
     const dispatch = useResidentsDispatch();
@@ -73,6 +74,8 @@ function ManageResidentDialog({ resident }: { resident: Resident }) {
 export default function DirectoryPage() {
     const [searchTerm, setSearchTerm] = useState("");
     const { residents, boardMembers } = useResidents();
+    const dispatch = useResidentsDispatch();
+    const { toast } = useToast();
     const user = useUser();
 
     const boardMemberNames = useMemo(() => new Set(boardMembers.map(bm => bm.primaryMember)), [boardMembers]);
@@ -113,6 +116,18 @@ export default function DirectoryPage() {
         link.click();
         document.body.removeChild(link);
     };
+
+    const handleDeleteResident = (residentId: string) => {
+        if (dispatch) {
+            dispatch({ type: 'DELETE_RESIDENT', payload: { id: residentId } });
+            toast({
+                title: "Household Deleted",
+                description: "The household has been removed from the directory.",
+                variant: "destructive"
+            });
+        }
+    };
+
 
   return (
     <>
@@ -186,13 +201,35 @@ export default function DirectoryPage() {
                             </div>
                         </CardContent>
                         {user.role === 'admin' && (
-                             <CardFooter>
+                             <CardFooter className="flex-col items-stretch gap-2">
                                 <DialogTrigger asChild>
                                     <Button variant="ghost" className="w-full">
                                         <SettingsIcon className="mr-2 h-4 w-4"/>
                                         Manage Household
                                     </Button>
                                 </DialogTrigger>
+                                <AlertDialog>
+                                    <AlertDialogTrigger asChild>
+                                        <Button variant="destructive" className="w-full">
+                                            <Trash2 className="mr-2 h-4 w-4" />
+                                            Delete Household
+                                        </Button>
+                                    </AlertDialogTrigger>
+                                    <AlertDialogContent>
+                                        <AlertDialogHeader>
+                                            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                            <AlertDialogDescription>
+                                                This action cannot be undone. This will permanently delete the household at {resident.address} and all associated members.
+                                            </AlertDialogDescription>
+                                        </AlertDialogHeader>
+                                        <AlertDialogFooter>
+                                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                            <AlertDialogAction onClick={() => handleDeleteResident(resident.id)}>
+                                                Continue
+                                            </AlertDialogAction>
+                                        </AlertDialogFooter>
+                                    </AlertDialogContent>
+                                </AlertDialog>
                             </CardFooter>
                         )}
                     </Card>
