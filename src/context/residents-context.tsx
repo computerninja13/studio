@@ -11,6 +11,11 @@ export type ResidentMember = {
     phone?: string;
     role: 'admin' | 'user';
     avatar: string;
+    subscriptions: {
+        newsletters: boolean;
+        events: boolean;
+        alerts: boolean;
+    }
 };
 
 export type Resident = {
@@ -159,6 +164,11 @@ function residentsReducer(state: ResidentsState, action: Action): ResidentsState
             phone: userToApprove.phone,
             role: 'user',
             avatar: `https://picsum.photos/seed/${newMemberId}/100/100`,
+            subscriptions: {
+                newsletters: true,
+                events: true,
+                alerts: true,
+            }
         };
 
         if (existingResident) {

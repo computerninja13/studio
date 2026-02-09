@@ -35,28 +35,28 @@ export const residents = [
     id: "res-1",
     address: "789 Pine Ln",
     members: [
-        { name: "John Smith", email: "jsmith@example.com", phone: "555-555-1234", role: 'user', avatar: "https://picsum.photos/seed/mem1/100/100" },
-        { name: "Jane Smith", email: "janes@example.com", phone: "555-555-5678", role: 'admin', avatar: "https://picsum.photos/seed/mem2/100/100" }
+        { name: "John Smith", email: "jsmith@example.com", phone: "555-555-1234", role: 'user', avatar: "https://picsum.photos/seed/mem1/100/100", subscriptions: { newsletters: true, events: true, alerts: true } },
+        { name: "Jane Smith", email: "janes@example.com", phone: "555-555-5678", role: 'admin', avatar: "https://picsum.photos/seed/mem2/100/100", subscriptions: { newsletters: true, events: true, alerts: false } }
     ],
   },
   {
     id: "res-2",
     address: "101 Elm Ct",
-    members: [{ name: "Maria Garcia", email: "mgarcia@example.com", phone: "555-222-3333", role: 'user', avatar: "https://picsum.photos/seed/mem3/100/100" }],
+    members: [{ name: "Maria Garcia", email: "mgarcia@example.com", phone: "555-222-3333", role: 'user', avatar: "https://picsum.photos/seed/mem3/100/100", subscriptions: { newsletters: true, events: false, alerts: true } }],
   },
   {
     id: "res-3",
     address: "212 Birch Rd",
     members: [
-        { name: "David Chen", email: "dchen@example.com", phone: "555-888-9999", role: 'user', avatar: "https://picsum.photos/seed/mem4/100/100" },
-        { name: "Emily Chen", email: "echen@example.com", phone: "555-888-1111", role: 'user', avatar: "https://picsum.photos/seed/mem5/100/100" },
-        { name: "Leo Chen", email: "lchen@example.com", role: 'user', avatar: "https://picsum.photos/seed/mem6/100/100" }
+        { name: "David Chen", email: "dchen@example.com", phone: "555-888-9999", role: 'user', avatar: "https://picsum.photos/seed/mem4/100/100", subscriptions: { newsletters: false, events: true, alerts: true } },
+        { name: "Emily Chen", email: "echen@example.com", phone: "555-888-1111", role: 'user', avatar: "https://picsum.photos/seed/mem5/100/100", subscriptions: { newsletters: true, events: true, alerts: true } },
+        { name: "Leo Chen", email: "lchen@example.com", role: 'user', avatar: "https://picsum.photos/seed/mem6/100/100", subscriptions: { newsletters: true, events: true, alerts: false } }
     ],
   },
     {
     id: "res-4",
     address: "333 Cedar Dr",
-    members: [{ name: "Sam Jones", email: "sjones@example.com", phone: "555-777-6666", role: 'user', avatar: "https://picsum.photos/seed/mem7/100/100" }],
+    members: [{ name: "Sam Jones", email: "sjones@example.com", phone: "555-777-6666", role: 'user', avatar: "https://picsum.photos/seed/mem7/100/100", subscriptions: { newsletters: true, events: true, alerts: true } }],
   },
 ];
 

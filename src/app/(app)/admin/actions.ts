@@ -2,6 +2,7 @@
 'use server';
 
 import { sendEmail } from '@/ai/flows/send-email-flow';
+import type { PendingAlert, Newsletter } from '@/context/residents-context';
 
 export async function sendWelcomeEmail(to: string, name: string) {
   return await sendEmail({
@@ -10,4 +11,46 @@ export async function sendWelcomeEmail(to: string, name: string) {
     text: `Hi ${name},\n\nWelcome! Your account has been approved and you can now access the Neighborhood Hub.\n\nBest,\nThe Silver Lake Association`,
     html: `<p>Hi ${name},</p><p>Welcome! Your account has been approved and you can now access the Neighborhood Hub.</p><p>Best,<br/>The Silver Lake Association</p>`,
   });
+}
+
+export async function sendNewsletterNotification(bcc: string[], newsletter: Newsletter) {
+    const subject = `New Newsletter Published: ${newsletter.name}`;
+    // TODO: Replace with your actual application's domain
+    const newsletterUrl = `https://your-app-url.com/newsletters/${newsletter.id}`;
+    const text = `A new neighborhood newsletter, "${newsletter.name}", has been published.\n\nYou can view it here: ${newsletterUrl}\n\nTo unsubscribe from these notifications, please update your settings in the Neighborhood Hub.`;
+    const html = `<p>A new neighborhood newsletter, "<strong>${newsletter.name}</strong>", has been published.</p><p>You can view it by clicking the link below:</p><p><a href="${newsletterUrl}">View Newsletter</a></p><hr/><p><small>To unsubscribe from these notifications, please update your settings in the Neighborhood Hub.</small></p>`;
+
+    // We send to a dummy 'to' address because Resend requires it,
+    // but the actual recipients are all in the BCC list.
+    return await sendEmail({
+        to: 'noreply@yourcustomdomain.com', 
+        bcc,
+        subject,
+        text,
+        html,
+    });
+}
+
+export async function sendAlertNotification(bcc: string[], alert: PendingAlert) {
+    const subject = `Neighborhood Alert: ${alert.title}`;
+    // TODO: Replace with your actual application's domain
+    const alertUrl = `https://your-app-url.com/alerts`; 
+    const text = `A new neighborhood alert has been published:\n\nCategory: ${alert.category}\nTitle: ${alert.title}\nDescription: ${alert.description}\n\nView all alerts here: ${alertUrl}\n\nTo unsubscribe from these notifications, please update your settings in the Neighborhood Hub.`;
+    const html = `
+        <h2>New Neighborhood Alert</h2>
+        <p><strong>Category:</strong> ${alert.category}</p>
+        <p><strong>Title:</strong> ${alert.title}</p>
+        <p><strong>Description:</strong> ${alert.description}</p>
+        <p>View all current alerts on the <a href="${alertUrl}">Neighborhood Hub</a>.</p>
+        <hr/>
+        <p><small>To unsubscribe from these notifications, please update your settings in the Neighborhood Hub.</small></p>
+    `;
+
+    return await sendEmail({
+        to: 'noreply@yourcustomdomain.com',
+        bcc,
+        subject,
+        text,
+        html,
+    });
 }

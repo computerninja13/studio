@@ -35,7 +35,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
-import { sendWelcomeEmail } from "./actions";
+import { sendWelcomeEmail, sendAlertNotification, sendNewsletterNotification } from "./actions";
 import { format } from "date-fns";
 
 
@@ -88,6 +88,9 @@ export default function AdminPage() {
   };
   const [newNewsletter, setNewNewsletter] = useState<Newsletter>(initialNewNewsletterState);
 
+  const [isNotifyDialogOpen, setIsNotifyDialogOpen] = useState(false);
+  const [newsletterToSend, setNewsletterToSend] = useState<Newsletter | null>(null);
+
   const handleApprove = (approval: PendingApproval) => {
     if (dispatch) {
       dispatch({ type: 'APPROVE_USER', payload: { id: approval.id } });
@@ -132,13 +135,30 @@ export default function AdminPage() {
     }
   };
 
-  const handleApproveAlert = (id: string) => {
+  const handleApproveAlert = async (id: string) => {
     if (dispatch) {
+      const alertToApprove = pendingAlerts.find(a => a.id === id);
+      if (!alertToApprove) return;
+
+      const subscribers = residents
+        .flatMap(r => r.members)
+        .filter(m => m.subscriptions.alerts)
+        .map(m => m.email);
+
+      if (subscribers.length > 0) {
+        await sendAlertNotification(subscribers, alertToApprove);
+        toast({
+            title: "Alert Approved & Subscribers Notified",
+            description: "The alert has been published and an email has been sent to subscribers.",
+        });
+      } else {
+        toast({
+            title: "Alert Approved",
+            description: "The alert has been published to the neighborhood.",
+        });
+      }
+      
       dispatch({ type: 'APPROVE_ALERT', payload: { id } });
-      toast({
-        title: "Alert Approved",
-        description: "The alert has been published to the neighborhood.",
-      });
     }
   };
 
@@ -413,9 +433,16 @@ export default function AdminPage() {
               pdfUrl: newsletterToSave.pdf ? URL.createObjectURL(newsletterToSave.pdf) : newsletterToSave.pdfUrl,
           };
           dispatch({ type: editingNewsletter ? 'UPDATE_NEWSLETTER' : 'ADD_NEWSLETTER', payload });
-          toast({ title: editingNewsletter ? "Newsletter Updated" : "Newsletter Added", description: `The newsletter has been successfully ${editingNewsletter ? 'updated' : 'added'}.` });
+          
+          closeNewsletterDialog();
+
+          if (editingNewsletter) {
+            toast({ title: "Newsletter Updated", description: "The newsletter has been successfully updated." });
+          } else {
+            setNewsletterToSend(payload);
+            setIsNotifyDialogOpen(true);
+          }
       }
-      closeNewsletterDialog();
   };
 
   const handleDeleteNewsletter = (id: string) => {
@@ -424,6 +451,40 @@ export default function AdminPage() {
           toast({ title: "Newsletter Deleted", description: "The newsletter has been removed.", variant: "destructive" });
       }
   };
+
+  const handleSendNewsletterNotification = async () => {
+    if (!newsletterToSend) return;
+
+    const subscribers = residents
+        .flatMap(r => r.members)
+        .filter(m => m.subscriptions.newsletters)
+        .map(m => m.email);
+
+    if (subscribers.length > 0) {
+        const result = await sendNewsletterNotification(subscribers, newsletterToSend);
+        if (result.success) {
+            toast({
+                title: "Newsletter Published & Subscribers Notified",
+                description: `"${newsletterToSend.name}" has been published and an email sent to ${subscribers.length} subscribers.`,
+            });
+        } else {
+            toast({
+                title: "Email Failed to Send",
+                description: result.error || "An unknown error occurred.",
+                variant: "destructive",
+            });
+        }
+    } else {
+        toast({
+            title: "Newsletter Published",
+            description: `"${newsletterToSend.name}" has been published. There are no subscribers to notify.`,
+        });
+    }
+
+    setIsNotifyDialogOpen(false);
+    setNewsletterToSend(null);
+  };
+
 
   const currentRuleData = editingRule || newRule;
   const setCurrentRuleData = (editingRule ? setEditingRule : setNewRule) as React.Dispatch<React.SetStateAction<any>>;
@@ -640,6 +701,28 @@ export default function AdminPage() {
                           </DialogFooter>
                       </DialogContent>
                   </Dialog>
+
+                  <Dialog open={isNotifyDialogOpen} onOpenChange={setIsNotifyDialogOpen}>
+                      <DialogContent>
+                          <DialogHeader>
+                              <DialogTitle>Newsletter Added!</DialogTitle>
+                              <DialogDescription>
+                                  Would you like to send an email notification to all subscribed residents about this new newsletter?
+                              </DialogDescription>
+                          </DialogHeader>
+                          <DialogFooter>
+                              <Button variant="outline" onClick={() => {
+                                  toast({ title: "Newsletter Published", description: "The new newsletter has been saved." });
+                                  setIsNotifyDialogOpen(false);
+                                  setNewsletterToSend(null);
+                              }}>
+                                  No, just publish
+                              </Button>
+                              <Button onClick={handleSendNewsletterNotification}>Yes, notify subscribers</Button>
+                          </DialogFooter>
+                      </DialogContent>
+                  </Dialog>
+
                   <Table>
                       <TableHeader>
                           <TableRow>
