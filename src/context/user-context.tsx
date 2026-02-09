@@ -15,7 +15,6 @@ export type User = {
   phone?: string;
   notifications: {
     emailNotifications: boolean;
-    pushNotifications: boolean;
     notificationFrequency: 'immediately' | 'daily' | 'weekly' | 'never';
   };
   subscriptions: {
@@ -41,7 +40,6 @@ const initialState: User = {
   phone: '555-555-5555',
   notifications: {
     emailNotifications: true,
-    pushNotifications: false,
     notificationFrequency: "immediately",
   },
   subscriptions: {
