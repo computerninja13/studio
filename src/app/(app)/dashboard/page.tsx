@@ -69,15 +69,12 @@ function PendingApprovalView() {
         try {
             const batch = writeBatch(firestore);
 
-            // 1. Approve the resident document (use set with merge for safety)
             const residentRef = doc(firestore, 'residents', user.id);
             batch.set(residentRef, { approved: true }, { merge: true });
 
-            // 2. Update the user role (use set with merge for safety)
             const userRef = doc(firestore, 'users', user.id);
             batch.set(userRef, { role: 'admin' }, { merge: true });
 
-            // 3. Add to the admin roles collection for security rule checks
             const adminRoleRef = doc(firestore, 'roles_admin', user.id);
             batch.set(adminRoleRef, { uid: user.id });
 
@@ -88,7 +85,6 @@ function PendingApprovalView() {
                 description: "You have been promoted to an administrator. The page will now reload to apply your new permissions."
             });
             
-            // Wait a moment for the toast to be visible, then reload the page
             setTimeout(() => window.location.reload(), 2000);
 
         } catch (e) {
@@ -296,8 +292,7 @@ export default function Dashboard() {
 
     const { data: resident, isLoading: residentLoading } = useDoc<Resident>(residentDocRef);
     
-    // A user is only fully approved if they have the admin role AND their resident doc is approved.
-    const isApproved = user.role === 'admin' && (resident?.approved ?? false);
+    const isApproved = resident?.approved ?? false;
 
     const isLoading = user.id === 'anonymous' || residentLoading;
 
@@ -332,4 +327,3 @@ export default function Dashboard() {
         </>
     );
 }
-
