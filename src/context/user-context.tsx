@@ -64,57 +64,79 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
   const { data: profileData, isLoading: profileLoading } = useDoc<Omit<User, 'id' | 'email'>>(userDocRef);
 
   const user = useMemo<User | null>(() => {
-    if (authLoading || (!profileData && profileLoading)) return null;
-    if (!authUser) return null;
+    // While auth is loading, or we have no authUser, we can't create a user object.
+    if (authLoading || !authUser) return null;
+    // While the profile is loading for the first time, also wait.
+    if (!profileData && profileLoading) return null;
 
-    const defaultNotifications = {
-      emailNotifications: true,
-      notificationFrequency: 'immediately' as const,
-    };
-    const defaultSubscriptions = {
-      newsletters: true,
-      events: true,
-      alerts: true,
-    };
-
-    if (profileData) {
-       const notifications = {
-        emailNotifications: profileData.notifications?.emailNotifications ?? defaultNotifications.emailNotifications,
-        notificationFrequency: profileData.notifications?.notificationFrequency ?? defaultNotifications.notificationFrequency,
+    try {
+      const defaultNotifications = {
+        emailNotifications: true,
+        notificationFrequency: 'immediately' as const,
+      };
+      const defaultSubscriptions = {
+        newsletters: true,
+        events: true,
+        alerts: true,
       };
 
-      const subscriptions = {
-          newsletters: profileData.subscriptions?.newsletters ?? defaultSubscriptions.newsletters,
-          events: profileData.subscriptions?.events ?? defaultSubscriptions.events,
-          alerts: profileData.subscriptions?.alerts ?? defaultSubscriptions.alerts,
-      };
+      // This is the fallback for when there's no profile data in Firestore yet.
+      // We build a user from auth info and defaults.
+      if (!profileData) {
+        return {
+          id: authUser.uid,
+          email: authUser.email || "",
+          name: authUser.displayName || "New User",
+          avatar: authUser.photoURL || null,
+          role: 'user',
+          phone: authUser.phoneNumber || "",
+          notifications: defaultNotifications,
+          subscriptions: defaultSubscriptions,
+        };
+      }
+
+      // If we have profileData, build the user object carefully.
+      const notifications = (profileData.notifications && typeof profileData.notifications === 'object')
+        ? {
+            emailNotifications: profileData.notifications.emailNotifications ?? defaultNotifications.emailNotifications,
+            notificationFrequency: profileData.notifications.notificationFrequency ?? defaultNotifications.notificationFrequency,
+          }
+        : defaultNotifications;
+
+      const subscriptions = (profileData.subscriptions && typeof profileData.subscriptions === 'object')
+        ? {
+            newsletters: profileData.subscriptions.newsletters ?? defaultSubscriptions.newsletters,
+            events: profileData.subscriptions.events ?? defaultSubscriptions.events,
+            alerts: profileData.subscriptions.alerts ?? defaultSubscriptions.alerts,
+          }
+        : defaultSubscriptions;
 
       return {
         id: authUser.uid,
         email: authUser.email || profileData.email || "",
         name: profileData.name || authUser.displayName || "New User",
         avatar: profileData.avatar || authUser.photoURL || null,
-        phone: profileData.phone || authUser.phoneNumber || "",
+        phone: profileData.phone || "",
         role: profileData.role || 'user',
         notifications,
         subscriptions,
       };
-    }
-    
-    // If authUser exists but profileData doesn't (even after loading),
-    // it's an inconsistent state. We return a user object based on auth info
-    // to prevent the app from breaking.
-    return {
-      id: authUser.uid,
-      email: authUser.email || "",
-      name: authUser.displayName || "New User",
-      avatar: authUser.photoURL || null,
-      role: 'user', // Default to 'user'
-      phone: authUser.phoneNumber || "",
-      notifications: defaultNotifications,
-      subscriptions: defaultSubscriptions,
-    };
 
+    } catch (e) {
+      // If any error occurs during the above logic (e.g., unexpected data format),
+      // log it and return a safe, minimal user object to prevent the app from crashing.
+      console.error("Critical error building user profile, creating safe fallback:", e);
+      return {
+        id: authUser.uid,
+        email: authUser.email || "",
+        name: authUser.displayName || "Fallback User",
+        avatar: authUser.photoURL || null,
+        role: 'user',
+        phone: "",
+        notifications: { emailNotifications: false, notificationFrequency: "never" },
+        subscriptions: { newsletters: false, events: false, alerts: false },
+      };
+    }
   }, [authUser, profileData, authLoading, profileLoading]);
 
   const updateProfile = (payload: Partial<User>) => {
