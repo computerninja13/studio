@@ -82,7 +82,8 @@ service cloud.firestore {
      * @principle Users can apply for membership, but only admins can approve them. Approved members can see the directory.
      */
     match /residents/{residentId} {
-      allow get, list: if isApprovedResident() || isAdmin();
+      allow get: if isOwner(residentId) || isAdmin();
+      allow list: if isApprovedResident() || isAdmin();
       allow create: if isOwner(residentId) && request.resource.data.userId == request.auth.uid && request.resource.data.approved == false;
       allow update: if isAdmin();
       allow delete: if isAdmin() || isOwner(residentId);
