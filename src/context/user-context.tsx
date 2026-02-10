@@ -68,71 +68,64 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
       return null;
     }
 
-    // Start with a baseline, guaranteed-safe user object from auth data.
-    // This is the object we will return if the profile data is missing or corrupt.
-    const baselineUser: User = {
-      id: authUser.uid,
-      email: authUser.email || "",
-      name: authUser.displayName || "New User",
-      avatar: authUser.photoURL || null,
-      role: 'user', // Default role
-      phone: authUser.phoneNumber || "",
-      notifications: { // Default notifications
-        emailNotifications: true,
-        notificationFrequency: 'immediately',
-      },
-      subscriptions: { // Default subscriptions
-        newsletters: true,
-        events: true,
-        alerts: true,
-      },
+    const defaultUser: User = {
+        id: authUser.uid,
+        email: authUser.email || "",
+        name: authUser.displayName || "New User",
+        avatar: authUser.photoURL || null,
+        role: 'user',
+        phone: authUser.phoneNumber || "",
+        notifications: {
+            emailNotifications: true,
+            notificationFrequency: 'immediately',
+        },
+        subscriptions: {
+            newsletters: true,
+            events: true,
+            alerts: true,
+        },
     };
 
-    // If there's no profile data yet (still loading or doesn't exist),
-    // return the safe baseline object immediately.
-    if (!profileData || typeof profileData !== 'object') {
-        return baselineUser;
-    }
-
-    // If we have profile data, create a new object by layering the validated
-    // fields from Firestore on top of our safe baseline.
-    const finalUser = { ...baselineUser };
-
-    // Validate and apply simple fields
-    if (typeof profileData.name === 'string' && profileData.name) finalUser.name = profileData.name;
-    if (typeof profileData.email === 'string' && profileData.email) finalUser.email = profileData.email;
-    if (typeof profileData.avatar === 'string') finalUser.avatar = profileData.avatar;
-    if (typeof profileData.phone === 'string') finalUser.phone = profileData.phone;
-    if (profileData.role === 'admin' || profileData.role === 'user') finalUser.role = profileData.role;
-
-    // Validate and apply the nested 'notifications' object
-    // This check handles if `notifications` is null, undefined, or not an object.
-    if (profileData.notifications && typeof profileData.notifications === 'object') {
-      if (typeof profileData.notifications.emailNotifications === 'boolean') {
-        finalUser.notifications.emailNotifications = profileData.notifications.emailNotifications;
-      }
-      if (['immediately', 'daily', 'weekly', 'never'].includes(profileData.notifications.notificationFrequency)) {
-        finalUser.notifications.notificationFrequency = profileData.notifications.notificationFrequency;
-      }
-    }
-
-    // Validate and apply the nested 'subscriptions' object
-    // This check handles if `subscriptions` is null, undefined, or not an object.
-    if (profileData.subscriptions && typeof profileData.subscriptions === 'object') {
-      if (typeof profileData.subscriptions.newsletters === 'boolean') {
-        finalUser.subscriptions.newsletters = profileData.subscriptions.newsletters;
-      }
-      if (typeof profileData.subscriptions.events === 'boolean') {
-        finalUser.subscriptions.events = profileData.subscriptions.events;
-      }
-      if (typeof profileData.subscriptions.alerts === 'boolean') {
-        finalUser.subscriptions.alerts = profileData.subscriptions.alerts;
-      }
+    if (profileLoading) {
+      // While the profile is loading, return a basic version of the user
+      // to prevent the UI from crashing.
+      return defaultUser;
     }
     
-    return finalUser;
+    if (!profileData) {
+      // If no profile exists in Firestore, return the default user from auth.
+      return defaultUser;
+    }
 
-  }, [authUser, profileData, authLoading]);
+    try {
+      // This is the robust way to merge the data.
+      // It handles cases where profileData.notifications or .subscriptions are null.
+      const notificationsFromDb = (profileData.notifications && typeof profileData.notifications === 'object') ? profileData.notifications : {};
+      const subscriptionsFromDb = (profileData.subscriptions && typeof profileData.subscriptions === 'object') ? profileData.subscriptions : {};
+
+      return {
+        id: authUser.uid,
+        name: typeof profileData.name === 'string' && profileData.name ? profileData.name : defaultUser.name,
+        email: typeof profileData.email === 'string' && profileData.email ? profileData.email : defaultUser.email,
+        avatar: typeof profileData.avatar === 'string' ? profileData.avatar : defaultUser.avatar,
+        role: profileData.role === 'admin' || profileData.role === 'user' ? profileData.role : defaultUser.role,
+        phone: typeof profileData.phone === 'string' ? profileData.phone : defaultUser.phone,
+        notifications: {
+          ...defaultUser.notifications,
+          ...notificationsFromDb,
+        },
+        subscriptions: {
+          ...defaultUser.subscriptions,
+          ...subscriptionsFromDb,
+        },
+      };
+    } catch (e) {
+      // If any other unexpected error occurs during merging, fall back to the safe default user.
+      console.error("Error constructing user profile, falling back to default:", e);
+      return defaultUser;
+    }
+
+  }, [authUser, authLoading, profileData, profileLoading]);
 
   const updateProfile = (payload: Partial<User>) => {
     if (!userDocRef) return;
