@@ -28,7 +28,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { type Alert, type Resident } from '@/context/residents-context';
-import { useCollection, useDoc, useFirebase, useMemoFirebase, useUser } from '@/firebase';
+import { useUser } from '@/context/user-context';
+import { useCollection, useDoc, useFirebase, useMemoFirebase } from '@/firebase';
 import { collection, query, where, orderBy, limit, doc } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -215,7 +216,7 @@ function FullDashboard() {
 
 
 export default function Dashboard() {
-    const { user, isLoading: userLoading } = useUser();
+    const user = useUser();
     const { firestore } = useFirebase();
 
     const residentDocRef = useMemoFirebase(() => {
@@ -227,6 +228,7 @@ export default function Dashboard() {
     
     const isApproved = user.role === 'admin' || (resident?.approved ?? false);
 
+    const userLoading = user.id === 'anonymous';
     const isLoading = userLoading || residentLoading;
 
     if (isLoading) {
@@ -260,4 +262,3 @@ export default function Dashboard() {
         </>
     );
 }
-
