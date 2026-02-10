@@ -89,15 +89,12 @@ export default function SignupPage() {
       const adminRoleDocRef = doc(firestore, 'roles_admin', user.uid);
       await setDoc(adminRoleDocRef, { uid: user.uid });
 
-
-      const params = new URLSearchParams({
-        name: values.name,
-        email: values.email,
+      // For the first admin, bypass the address selection and go straight to the admin panel.
+      toast({
+        title: "Admin Account Created",
+        description: "You are now being redirected to the admin panel to set up the site.",
       });
-      if (values.phone) {
-          params.append("phone", values.phone);
-      }
-      router.push(`/pending-approval?${params.toString()}`);
+      router.push('/admin');
 
     } catch (error: any) {
         console.error("Signup Error:", error);
