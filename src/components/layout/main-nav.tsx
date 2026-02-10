@@ -31,7 +31,6 @@ const navItems = [
     href: "/alerts",
     icon: Bell,
     label: "Alerts",
-    badge: "2",
   },
 ];
 
@@ -60,8 +59,10 @@ export function MainNav({ className, ...props }: React.HTMLAttributes<HTMLElemen
         >
           <item.icon className="h-4 w-4" />
           {item.label}
+          {/* @ts-ignore */}
           {item.badge && (
             <Badge className="ml-auto flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-sidebar-primary text-sidebar-primary-foreground">
+              {/* @ts-ignore */}
               {item.badge}
             </Badge>
           )}
