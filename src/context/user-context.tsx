@@ -67,16 +67,32 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     if (authLoading || (!profileData && profileLoading)) return null;
     if (!authUser) return null;
 
+    const defaultNotifications = {
+      emailNotifications: true,
+      notificationFrequency: 'immediately' as const,
+    };
+    const defaultSubscriptions = {
+      newsletters: true,
+      events: true,
+      alerts: true,
+    };
+
     if (profileData) {
       return {
         id: authUser.uid,
         email: authUser.email || profileData.email,
-        name: profileData.name,
-        avatar: profileData.avatar,
-        phone: profileData.phone,
-        role: profileData.role,
-        notifications: profileData.notifications,
-        subscriptions: profileData.subscriptions
+        name: profileData.name || authUser.displayName || "New User",
+        avatar: profileData.avatar || authUser.photoURL || null,
+        phone: profileData.phone || authUser.phoneNumber || "",
+        role: profileData.role || 'user',
+        notifications: {
+          ...defaultNotifications,
+          ...(profileData.notifications || {}),
+        },
+        subscriptions: {
+          ...defaultSubscriptions,
+          ...(profileData.subscriptions || {}),
+        }
       };
     }
     
@@ -87,12 +103,11 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
       id: authUser.uid,
       email: authUser.email || "",
       name: authUser.displayName || "New User",
-      avatar: authUser.photoURL,
+      avatar: authUser.photoURL || null,
       role: 'user', // Default to 'user'
       phone: authUser.phoneNumber || "",
-      // Sensible defaults
-      notifications: { emailNotifications: true, notificationFrequency: 'immediately' },
-      subscriptions: { newsletters: true, events: true, alerts: true },
+      notifications: defaultNotifications,
+      subscriptions: defaultSubscriptions,
     };
 
   }, [authUser, profileData, authLoading, profileLoading]);
