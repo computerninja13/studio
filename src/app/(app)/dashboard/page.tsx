@@ -69,13 +69,13 @@ function PendingApprovalView() {
         try {
             const batch = writeBatch(firestore);
 
-            // 1. Approve the resident document
+            // 1. Approve the resident document (use set with merge for safety)
             const residentRef = doc(firestore, 'residents', user.id);
-            batch.update(residentRef, { approved: true });
+            batch.set(residentRef, { approved: true }, { merge: true });
 
-            // 2. Update the user role
+            // 2. Update the user role (use set with merge for safety)
             const userRef = doc(firestore, 'users', user.id);
-            batch.update(userRef, { role: 'admin' });
+            batch.set(userRef, { role: 'admin' }, { merge: true });
 
             // 3. Add to the admin roles collection for security rule checks
             const adminRoleRef = doc(firestore, 'roles_admin', user.id);
@@ -333,4 +333,3 @@ export default function Dashboard() {
     );
 }
 
-    
