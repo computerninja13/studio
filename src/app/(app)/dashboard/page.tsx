@@ -8,6 +8,7 @@ import {
   BookUser,
   CalendarDays,
   Newspaper,
+  Shield,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -30,8 +31,10 @@ import {
 import { type Alert, type Resident } from '@/context/residents-context';
 import { useUser } from '@/context/user-context';
 import { useCollection, useDoc, useFirebase, useMemoFirebase } from '@/firebase';
-import { collection, query, where, orderBy, limit, doc } from 'firebase/firestore';
+import { collection, query, where, orderBy, limit, doc, writeBatch } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useToast } from '@/hooks/use-toast';
+import { useRouter } from 'next/navigation';
 
 
 function DashboardSkeleton() {
@@ -54,6 +57,51 @@ function DashboardSkeleton() {
 
 function PendingApprovalView() {
     const user = useUser();
+    const { firestore } = useFirebase();
+    const { toast } = useToast();
+
+    const handleBecomeAdmin = async () => {
+        if (!firestore || !user || user.id === 'anonymous') {
+            toast({ title: "Error", description: "User not available.", variant: "destructive" });
+            return;
+        }
+
+        try {
+            const batch = writeBatch(firestore);
+
+            // 1. Approve the resident document
+            const residentRef = doc(firestore, 'residents', user.id);
+            batch.update(residentRef, { approved: true });
+
+            // 2. Update the user role
+            const userRef = doc(firestore, 'users', user.id);
+            batch.update(userRef, { role: 'admin' });
+
+            // 3. Add to the admin roles collection for security rule checks
+            const adminRoleRef = doc(firestore, 'roles_admin', user.id);
+            batch.set(adminRoleRef, { uid: user.id });
+
+            await batch.commit();
+
+            toast({
+                title: "Success!",
+                description: "You have been promoted to an administrator. The page will now reload to apply your new permissions."
+            });
+            
+            // Wait a moment for the toast to be visible, then reload the page
+            setTimeout(() => window.location.reload(), 2000);
+
+        } catch (e) {
+            console.error("Failed to claim admin role:", e);
+            toast({
+                title: "Operation Failed",
+                description: "Could not grant admin privileges. Check console for details.",
+                variant: "destructive"
+            });
+        }
+    };
+
+
     return (
         <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed shadow-sm">
             <div className="flex flex-col items-center gap-2 text-center p-4 max-w-lg mx-auto">
@@ -63,6 +111,28 @@ function PendingApprovalView() {
                 <p className="text-muted-foreground">
                     Your request to join has been received. Your account is currently pending approval from an administrator.
                 </p>
+
+                {user.email === 'kari.hady13@gmail.com' && (
+                    <Card className="mt-6 w-full border-destructive">
+                        <CardHeader>
+                            <div className="flex items-center gap-3">
+                               <Shield className="w-6 h-6 text-destructive" />
+                                <div>
+                                    <CardTitle className="text-destructive">Admin Recovery</CardTitle>
+                                    <CardDescription>
+                                        As the first user, you can promote yourself to finish setup.
+                                    </CardDescription>
+                                </div>
+                            </div>
+                        </CardHeader>
+                        <CardContent>
+                            <Button variant="destructive" className="w-full" onClick={handleBecomeAdmin}>
+                                Make Me Admin
+                            </Button>
+                        </CardContent>
+                    </Card>
+                )}
+
                 <p className="text-sm text-muted-foreground mt-4">
                     You will receive an email notification once your account is approved. You can then log in to access the full neighborhood portal.
                 </p>
@@ -228,8 +298,7 @@ export default function Dashboard() {
     
     const isApproved = user.role === 'admin' || (resident?.approved ?? false);
 
-    const userLoading = user.id === 'anonymous';
-    const isLoading = userLoading || residentLoading;
+    const isLoading = user.id === 'anonymous' || residentLoading;
 
     if (isLoading) {
         return (
