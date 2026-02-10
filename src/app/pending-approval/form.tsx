@@ -1,9 +1,8 @@
-
 "use client";
 
 import { useState, useMemo } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { Check, ChevronsUpDown, Home } from "lucide-react";
+import { useRouter } from 'next/navigation';
+import { Check, ChevronsUpDown, Home, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -28,23 +27,40 @@ import {
 import { cn } from "@/lib/utils";
 import { useToast } from '@/hooks/use-toast';
 import { useFirebase, useUser, useCollection, useMemoFirebase } from '@/firebase';
-import { doc, setDoc, serverTimestamp, collection, query, where, getDocs } from 'firebase/firestore';
+import { doc, setDoc, serverTimestamp, collection, query, where, getDocs, writeBatch } from 'firebase/firestore';
+import { Skeleton } from '@/components/ui/skeleton';
+
+function PendingApprovalSkeleton() {
+    return (
+        <Card className="w-full max-w-lg shadow-2xl">
+            <CardHeader className="text-center">
+                <Home className="mx-auto h-12 w-12 text-primary" />
+                <Skeleton className="h-8 w-48 mx-auto mt-4" />
+                <Skeleton className="h-4 w-full max-w-sm mx-auto mt-2" />
+            </CardHeader>
+            <CardContent>
+                <div className="space-y-6">
+                    <div className="space-y-2">
+                        <Skeleton className="h-4 w-32" />
+                        <Skeleton className="h-10 w-full" />
+                    </div>
+                    <Skeleton className="h-10 w-full" />
+                </div>
+            </CardContent>
+        </Card>
+    )
+}
 
 export function PendingApprovalForm() {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const { firestore } = useFirebase();
-  const { user: authUser } = useUser();
+  const { user: authUser, isUserLoading } = useUser();
   const { toast } = useToast();
   
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState("");
   const [requestSent, setRequestSent] = useState(false);
   
-  const name = searchParams.get("name") || "New User";
-  const email = searchParams.get("email") || "no-email@provided.com";
-  const phone = searchParams.get("phone");
-
   const addressesQuery = useMemoFirebase(() => {
       if (!firestore) return null;
       return collection(firestore, 'addresses');
@@ -52,6 +68,43 @@ export function PendingApprovalForm() {
   const { data: addressDocs } = useCollection(addressesQuery);
 
   const availableAddresses = useMemo(() => addressDocs?.map(doc => doc.id).sort() || [], [addressDocs]);
+
+  const handleBecomeAdmin = async () => {
+    if (!firestore || !authUser || authUser.id === 'anonymous') {
+        toast({ title: "Error", description: "User not available.", variant: "destructive" });
+        return;
+    }
+
+    try {
+        const batch = writeBatch(firestore);
+
+        const residentRef = doc(firestore, 'residents', authUser.id);
+        batch.set(residentRef, { approved: true, userId: authUser.id, address: "Admin Address" }, { merge: true });
+
+        const userRef = doc(firestore, 'users', authUser.id);
+        batch.set(userRef, { role: 'admin' }, { merge: true });
+
+        const adminRoleRef = doc(firestore, 'roles_admin', authUser.id);
+        batch.set(adminRoleRef, { uid: authUser.id });
+
+        await batch.commit();
+
+        toast({
+            title: "Success!",
+            description: "You have been promoted to an administrator. Redirecting to the dashboard..."
+        });
+        
+        setTimeout(() => window.location.href = '/dashboard', 2000);
+
+    } catch (e: any) {
+        console.error("Failed to claim admin role:", e);
+        toast({
+            title: "Operation Failed",
+            description: "Could not grant admin privileges. Check console for details.",
+            variant: "destructive"
+        });
+    }
+  };
 
   const handleSubmit = async () => {
     if (!value) {
@@ -63,7 +116,7 @@ export function PendingApprovalForm() {
       return;
     }
 
-    if (!authUser) {
+    if (!authUser || authUser.id === 'anonymous') {
         toast({
             title: "Authentication Error",
             description: "You must be logged in to complete this step. Please try signing up again.",
@@ -73,7 +126,6 @@ export function PendingApprovalForm() {
     }
 
     try {
-        // Check if a resident already exists for this address
         const q = query(collection(firestore, 'residents'), where("address", "==", value));
         const querySnapshot = await getDocs(q);
         if (!querySnapshot.empty) {
@@ -85,20 +137,17 @@ export function PendingApprovalForm() {
             return;
         }
 
-        const residentDocRef = doc(firestore, 'residents', authUser.uid);
+        const residentDocRef = doc(firestore, 'residents', authUser.id);
         await setDoc(residentDocRef, {
-            id: authUser.uid,
-            name,
-            email,
-            phone: phone || null,
+            id: authUser.id,
+            name: authUser.name,
+            email: authUser.email,
+            phone: authUser.phone || null,
             address: value,
-            approved: false, // Applications require admin approval
-            userId: authUser.uid,
+            approved: false,
+            userId: authUser.id,
             requestDate: serverTimestamp(),
         });
-
-        // We don't need to write to the 'users' collection here because that was done at signup.
-        // We only create the 'resident' document to link the user to an address.
 
         setRequestSent(true);
         toast({
@@ -116,6 +165,10 @@ export function PendingApprovalForm() {
     }
   };
 
+  if (isUserLoading || !authUser) {
+    return <PendingApprovalSkeleton />;
+  }
+
   return (
     <Card className="w-full max-w-lg shadow-2xl">
       <CardHeader className="text-center">
@@ -125,17 +178,12 @@ export function PendingApprovalForm() {
         </CardTitle>
         <CardDescription>
           {requestSent 
-            ? "Your request to join the Silver Lake Portal has been sent. You will be notified once an admin has approved your account." 
-            : "To complete your registration, please select your address to request access to the Silver Lake Portal."}
+            ? "Your request to join has been sent. You will be notified once an admin has approved your account." 
+            : `Welcome, ${authUser.name}! To complete your registration, please select your address to request access.`}
         </CardDescription>
       </CardHeader>
-      <CardContent>
-        {requestSent ? (
-          <div className="text-center">
-            <p className="text-muted-foreground mb-4">You can now close this page. We'll email you at your registered address upon approval.</p>
-            <Button onClick={() => router.push('/')}>Back to Login</Button>
-          </div>
-        ) : (
+      <CardContent className="space-y-6">
+        {!requestSent && (
           <div className="space-y-6">
             <div className="space-y-2">
               <p className="font-medium">Select Your Address</p>
@@ -188,6 +236,39 @@ export function PendingApprovalForm() {
             </Button>
           </div>
         )}
+
+        {requestSent && (
+          <div className="text-center">
+            <p className="text-muted-foreground mb-4">You can now close this page. We'll email you upon approval.</p>
+            <Button onClick={() => router.push('/')}>Back to Login</Button>
+          </div>
+        )}
+
+        {authUser.email === 'kari.hady13@gmail.com' && (
+          <>
+            <div className="relative">
+                <div className="absolute inset-0 flex items-center"><span className="w-full border-t" /></div>
+                <div className="relative flex justify-center text-xs uppercase"><span className="bg-card px-2 text-muted-foreground">Admin Action</span></div>
+            </div>
+             <Card className="w-full border-destructive">
+                <CardHeader>
+                    <div className="flex items-center gap-3">
+                        <Shield className="w-6 h-6 text-destructive" />
+                        <div>
+                            <CardTitle className="text-destructive">Admin Recovery</CardTitle>
+                            <CardDescription>As the first user, you can promote yourself to finish setup.</CardDescription>
+                        </div>
+                    </div>
+                </CardHeader>
+                <CardContent>
+                    <Button variant="destructive" className="w-full" onClick={handleBecomeAdmin}>
+                        Make Me Admin
+                    </Button>
+                </CardContent>
+            </Card>
+          </>
+        )}
+
       </CardContent>
     </Card>
   );
