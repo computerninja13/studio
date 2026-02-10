@@ -27,11 +27,50 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { type Alert } from '@/context/residents-context';
-import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
-import { collection, query, where, orderBy, limit } from 'firebase/firestore';
+import { type Alert, type Resident } from '@/context/residents-context';
+import { useCollection, useDoc, useFirebase, useMemoFirebase, useUser } from '@/firebase';
+import { collection, query, where, orderBy, limit, doc } from 'firebase/firestore';
+import { Skeleton } from '@/components/ui/skeleton';
 
-export default function Dashboard() {
+
+function DashboardSkeleton() {
+    return (
+      <div className="flex flex-1 rounded-lg border border-dashed shadow-sm p-4 lg:p-6 w-full">
+        <div className="w-full space-y-6">
+            <div className="grid gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-4">
+                <Skeleton className="h-28 rounded-lg" />
+                <Skeleton className="h-28 rounded-lg" />
+                <Skeleton className="h-28 rounded-lg" />
+                <Skeleton className="h-28 rounded-lg" />
+            </div>
+            <div className="grid gap-4 md:gap-8 lg:grid-cols-2 xl:grid-cols-3">
+                <Skeleton className="xl:col-span-2 h-80 rounded-lg" />
+            </div>
+        </div>
+      </div>
+    );
+}
+
+function PendingApprovalView() {
+    const user = useUser();
+    return (
+        <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed shadow-sm">
+            <div className="flex flex-col items-center gap-2 text-center p-4 max-w-lg mx-auto">
+                <h3 className="text-2xl font-bold tracking-tight font-headline">
+                    Welcome, {user.name}!
+                </h3>
+                <p className="text-muted-foreground">
+                    Your request to join has been received. Your account is currently pending approval from an administrator.
+                </p>
+                <p className="text-sm text-muted-foreground mt-4">
+                    You will receive an email notification once your account is approved. You can then log in to access the full neighborhood portal.
+                </p>
+            </div>
+        </div>
+    );
+}
+
+function FullDashboard() {
   const { firestore } = useFirebase();
 
   const recentAlertsQuery = useMemoFirebase(() => {
@@ -56,10 +95,6 @@ export default function Dashboard() {
   const { data: residents } = useCollection(residentsQuery);
 
   return (
-    <>
-      <div className="flex items-center">
-        <h1 className="text-lg font-semibold md:text-2xl font-headline">Dashboard</h1>
-      </div>
       <div
         className="flex flex-1 rounded-lg border border-dashed shadow-sm"
       >
@@ -175,8 +210,54 @@ export default function Dashboard() {
             </div>
         </div>
       </div>
-    </>
   );
 }
 
+
+export default function Dashboard() {
+    const { user, isLoading: userLoading } = useUser();
+    const { firestore } = useFirebase();
+
+    const residentDocRef = useMemoFirebase(() => {
+        if (!firestore || !user || user.id === 'anonymous') return null;
+        return doc(firestore, 'residents', user.id);
+    }, [firestore, user?.id]);
+
+    const { data: resident, isLoading: residentLoading } = useDoc<Resident>(residentDocRef);
     
+    const isApproved = user.role === 'admin' || (resident?.approved ?? false);
+
+    const isLoading = userLoading || residentLoading;
+
+    if (isLoading) {
+        return (
+            <>
+                <div className="flex items-center">
+                    <h1 className="text-lg font-semibold md:text-2xl font-headline">Dashboard</h1>
+                </div>
+                <DashboardSkeleton />
+            </>
+        )
+    }
+
+    if (!isApproved) {
+        return (
+             <>
+                <div className="flex items-center">
+                    <h1 className="text-lg font-semibold md:text-2xl font-headline">Pending Approval</h1>
+                </div>
+                <PendingApprovalView />
+            </>
+        );
+    }
+    
+    return (
+        <>
+            <div className="flex items-center">
+                <h1 className="text-lg font-semibold md:text-2xl font-headline">Dashboard</h1>
+            </div>
+            <FullDashboard />
+        </>
+    );
+}
+
