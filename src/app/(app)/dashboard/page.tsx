@@ -296,7 +296,8 @@ export default function Dashboard() {
 
     const { data: resident, isLoading: residentLoading } = useDoc<Resident>(residentDocRef);
     
-    const isApproved = user.role === 'admin' || (resident?.approved ?? false);
+    // A user is only fully approved if they have the admin role AND their resident doc is approved.
+    const isApproved = user.role === 'admin' && (resident?.approved ?? false);
 
     const isLoading = user.id === 'anonymous' || residentLoading;
 
@@ -331,3 +332,5 @@ export default function Dashboard() {
         </>
     );
 }
+
+    
