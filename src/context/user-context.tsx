@@ -64,63 +64,75 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
   const { data: profileData, isLoading: profileLoading } = useDoc<any>(userDocRef);
 
   const user = useMemo<User | null>(() => {
-    if (authLoading || !authUser) return null;
-    if (profileLoading && !profileData) return null; // Wait for initial load
+    if (authLoading || !authUser) {
+      return null;
+    }
 
-    // Start with a safe baseline from auth data
-    const safeUser: User = {
+    // Start with a baseline, guaranteed-safe user object from auth data.
+    // This is the object we will return if the profile data is missing or corrupt.
+    const baselineUser: User = {
       id: authUser.uid,
       email: authUser.email || "",
       name: authUser.displayName || "New User",
       avatar: authUser.photoURL || null,
-      role: 'user',
+      role: 'user', // Default role
       phone: authUser.phoneNumber || "",
-      notifications: {
+      notifications: { // Default notifications
         emailNotifications: true,
         notificationFrequency: 'immediately',
       },
-      subscriptions: {
+      subscriptions: { // Default subscriptions
         newsletters: true,
         events: true,
         alerts: true,
       },
     };
 
-    // If we have profile data from Firestore, defensively merge it.
-    if (profileData && typeof profileData === 'object') {
-        if (typeof profileData.name === 'string') safeUser.name = profileData.name;
-        if (typeof profileData.email === 'string') safeUser.email = profileData.email;
-        if (typeof profileData.avatar === 'string') safeUser.avatar = profileData.avatar;
-        if (typeof profileData.phone === 'string') safeUser.phone = profileData.phone;
-        if (profileData.role === 'admin' || profileData.role === 'user') safeUser.role = profileData.role;
-
-        // Defensively merge notifications
-        if (profileData.notifications && typeof profileData.notifications === 'object') {
-            if (typeof profileData.notifications.emailNotifications === 'boolean') {
-                safeUser.notifications.emailNotifications = profileData.notifications.emailNotifications;
-            }
-            if (['immediately', 'daily', 'weekly', 'never'].includes(profileData.notifications.notificationFrequency)) {
-                safeUser.notifications.notificationFrequency = profileData.notifications.notificationFrequency;
-            }
-        }
-
-        // Defensively merge subscriptions
-        if (profileData.subscriptions && typeof profileData.subscriptions === 'object') {
-            if (typeof profileData.subscriptions.newsletters === 'boolean') {
-                safeUser.subscriptions.newsletters = profileData.subscriptions.newsletters;
-            }
-            if (typeof profileData.subscriptions.events === 'boolean') {
-                safeUser.subscriptions.events = profileData.subscriptions.events;
-            }
-            if (typeof profileData.subscriptions.alerts === 'boolean') {
-                safeUser.subscriptions.alerts = profileData.subscriptions.alerts;
-            }
-        }
+    // If there's no profile data yet (still loading or doesn't exist),
+    // return the safe baseline object immediately.
+    if (!profileData || typeof profileData !== 'object') {
+        return baselineUser;
     }
 
-    return safeUser;
+    // If we have profile data, create a new object by layering the validated
+    // fields from Firestore on top of our safe baseline.
+    const finalUser = { ...baselineUser };
+
+    // Validate and apply simple fields
+    if (typeof profileData.name === 'string' && profileData.name) finalUser.name = profileData.name;
+    if (typeof profileData.email === 'string' && profileData.email) finalUser.email = profileData.email;
+    if (typeof profileData.avatar === 'string') finalUser.avatar = profileData.avatar;
+    if (typeof profileData.phone === 'string') finalUser.phone = profileData.phone;
+    if (profileData.role === 'admin' || profileData.role === 'user') finalUser.role = profileData.role;
+
+    // Validate and apply the nested 'notifications' object
+    // This check handles if `notifications` is null, undefined, or not an object.
+    if (profileData.notifications && typeof profileData.notifications === 'object') {
+      if (typeof profileData.notifications.emailNotifications === 'boolean') {
+        finalUser.notifications.emailNotifications = profileData.notifications.emailNotifications;
+      }
+      if (['immediately', 'daily', 'weekly', 'never'].includes(profileData.notifications.notificationFrequency)) {
+        finalUser.notifications.notificationFrequency = profileData.notifications.notificationFrequency;
+      }
+    }
+
+    // Validate and apply the nested 'subscriptions' object
+    // This check handles if `subscriptions` is null, undefined, or not an object.
+    if (profileData.subscriptions && typeof profileData.subscriptions === 'object') {
+      if (typeof profileData.subscriptions.newsletters === 'boolean') {
+        finalUser.subscriptions.newsletters = profileData.subscriptions.newsletters;
+      }
+      if (typeof profileData.subscriptions.events === 'boolean') {
+        finalUser.subscriptions.events = profileData.subscriptions.events;
+      }
+      if (typeof profileData.subscriptions.alerts === 'boolean') {
+        finalUser.subscriptions.alerts = profileData.subscriptions.alerts;
+      }
+    }
     
-  }, [authUser, profileData, authLoading, profileLoading]);
+    return finalUser;
+
+  }, [authUser, profileData, authLoading]);
 
   const updateProfile = (payload: Partial<User>) => {
     if (!userDocRef) return;
