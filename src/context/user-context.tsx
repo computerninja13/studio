@@ -52,8 +52,6 @@ const initialState: User = {
   }
 };
 
-const isObject = (v: any) => typeof v === 'object' && !Array.isArray(v) && v !== null;
-
 export function UserProvider({ children }: { children: React.ReactNode }) {
   const { user: authUser, isUserLoading: authLoading } = useFirebaseAuth();
   const { firestore } = useFirebase();
@@ -80,21 +78,26 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     };
 
     if (profileData) {
+       const notifications = {
+        emailNotifications: profileData.notifications?.emailNotifications ?? defaultNotifications.emailNotifications,
+        notificationFrequency: profileData.notifications?.notificationFrequency ?? defaultNotifications.notificationFrequency,
+      };
+
+      const subscriptions = {
+          newsletters: profileData.subscriptions?.newsletters ?? defaultSubscriptions.newsletters,
+          events: profileData.subscriptions?.events ?? defaultSubscriptions.events,
+          alerts: profileData.subscriptions?.alerts ?? defaultSubscriptions.alerts,
+      };
+
       return {
         id: authUser.uid,
-        email: authUser.email || profileData.email,
+        email: authUser.email || profileData.email || "",
         name: profileData.name || authUser.displayName || "New User",
         avatar: profileData.avatar || authUser.photoURL || null,
         phone: profileData.phone || authUser.phoneNumber || "",
         role: profileData.role || 'user',
-        notifications: {
-          ...defaultNotifications,
-          ...(isObject(profileData.notifications) ? profileData.notifications : {}),
-        },
-        subscriptions: {
-          ...defaultSubscriptions,
-          ...(isObject(profileData.subscriptions) ? profileData.subscriptions : {}),
-        }
+        notifications,
+        subscriptions,
       };
     }
     
