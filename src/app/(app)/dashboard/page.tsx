@@ -236,29 +236,29 @@ export default function Dashboard() {
     const isAuthLoading = user.isLoading || residentLoading;
     
     const recentAlertsQuery = useMemoFirebase(() => {
-        if (!firestore || !isApproved) return null;
+        if (!firestore || residentLoading || !isApproved) return null;
         return query(collection(firestore, 'alerts'), where('approved', '==', true), orderBy('timestamp', 'desc'), limit(3));
-    }, [firestore, isApproved]);
+    }, [firestore, residentLoading, isApproved]);
 
     const allAlertsQuery = useMemoFirebase(() => {
-        if (!firestore || !isApproved) return null;
+        if (!firestore || residentLoading || !isApproved) return null;
         return query(collection(firestore, 'alerts'), where('approved', '==', true));
-    }, [firestore, isApproved]);
+    }, [firestore, residentLoading, isApproved]);
     
     const newslettersQuery = useMemoFirebase(() => {
-        if (!firestore || !isApproved) return null;
+        if (!firestore || residentLoading || !isApproved) return null;
         return collection(firestore, 'newsletters');
-    }, [firestore, isApproved]);
+    }, [firestore, residentLoading, isApproved]);
 
     const eventsQuery = useMemoFirebase(() => {
-        if (!firestore || !isApproved) return null;
+        if (!firestore || residentLoading || !isApproved) return null;
         return collection(firestore, 'events');
-    }, [firestore, isApproved]);
+    }, [firestore, residentLoading, isApproved]);
     
     const residentsQuery = useMemoFirebase(() => {
-        if (!firestore || !isApproved) return null;
+        if (!firestore || residentLoading || !isApproved) return null;
         return query(collection(firestore, 'residents'), where('approved', '==', true));
-    }, [firestore, isApproved]);
+    }, [firestore, residentLoading, isApproved]);
 
     const { data: recentAlerts, isLoading: recentAlertsLoading } = useCollection<Alert>(recentAlertsQuery);
     const { data: allAlertsData, isLoading: allAlertsLoading } = useCollection(allAlertsQuery);
@@ -280,7 +280,7 @@ export default function Dashboard() {
     }
 
     // Special view for Super Admin to approve themselves, preventing dashboard crash
-    if (user.id === 'Hpo675d78OOQ2PZOhflxmT6OsFp2' && !resident?.approved) {
+    if (user.id === 'Hpo675d78OOQ2PZOhflxmT6OsFp2' && !isApproved) {
         return (
              <>
                 <div className="flex items-center">
@@ -330,3 +330,4 @@ export default function Dashboard() {
     );
 }
 
+    
