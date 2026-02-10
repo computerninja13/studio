@@ -49,7 +49,7 @@ export default function LoginPage() {
   async function onSubmit(values: z.infer<typeof formSchema>) {
     try {
       await signInWithEmailAndPassword(auth, values.email, values.password);
-      router.push("/dashboard");
+      router.push("/profile");
     } catch (error: any) {
       console.error("Login Error:", error);
       let errorMessage = "An unknown error occurred during login.";
