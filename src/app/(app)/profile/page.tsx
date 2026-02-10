@@ -17,6 +17,10 @@ import { User as UserIcon, Mail, Phone } from "lucide-react";
 import { useUser, useUserDispatch } from "@/context/user-context";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useFirebase } from "@/firebase";
+import { doc, setDoc } from "firebase/firestore";
+import { Separator } from "@/components/ui/separator";
+
 
 function ProfileSkeleton() {
     return (
@@ -54,6 +58,7 @@ export default function ProfilePage() {
   const dispatch = useUserDispatch();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
+  const { firestore } = useFirebase();
 
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [name, setName] = useState("");
@@ -96,6 +101,28 @@ export default function ProfilePage() {
             title: "Changes Saved",
             description: "Your profile has been updated successfully.",
         });
+    }
+  };
+
+  const handleClaimAdmin = async () => {
+    if (user && user.id !== 'anonymous' && firestore) {
+        const adminRoleRef = doc(firestore, 'roles_admin', user.id);
+        const userDocRef = doc(firestore, 'users', user.id);
+        try {
+            await setDoc(adminRoleRef, { uid: user.id });
+            // Also update the role on the user document for UI purposes
+            await setDoc(userDocRef, { role: 'admin' }, { merge: true });
+            toast({
+                title: "Admin Role Claimed",
+                description: "You are now an administrator. Please refresh the page to see admin controls.",
+            });
+        } catch (error: any) {
+            toast({
+                title: "Error Claiming Admin Role",
+                description: error.message || "An unknown error occurred.",
+                variant: "destructive",
+            });
+        }
     }
   };
 
@@ -156,6 +183,19 @@ export default function ProfilePage() {
             </div>
           </div>
           <Button onClick={handleSaveChanges}>Save Changes</Button>
+
+          {user.email === 'kari.hady13@gmail.com' && (
+              <div className="pt-6">
+                  <Separator />
+                  <div className="space-y-4 pt-6">
+                      <div>
+                        <h3 className="font-semibold text-lg text-destructive">Admin Recovery</h3>
+                        <p className="text-sm text-muted-foreground">This is a temporary tool to fix your account's admin status. Click the button below to claim your administrator role.</p>
+                      </div>
+                      <Button variant="destructive" onClick={handleClaimAdmin}>Claim Admin Role</Button>
+                  </div>
+              </div>
+          )}
         </CardContent>
       </Card>
     </>
