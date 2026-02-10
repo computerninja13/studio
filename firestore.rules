@@ -1,35 +1,4 @@
 
-/**
- * This ruleset enforces a security model for a 'Neighborhood Hub' application.
- *
- * Core Philosophy:
- * Access is tiered based on user roles: unauthenticated visitors, signed-in users,
- * 'approved' residents, and 'admins'. A single "Super Admin" has irrevocable
- * root access. Admins have full control, approved residents can access community
- * content and create alerts, while signed-in but unapproved users can only create
- * their user/resident profiles to apply for membership. The default posture is to
- * deny access.
- *
- * Data Structure:
- * The data is organized into several top-level collections: /users, /residents,
- * /addresses, /newsletters, /events, /alerts, /rules, /boardMembers, and /roles_admin.
- * A user's authentication record is in /users/{userId}. Their community profile,
- * which contains the critical `approved` status flag, is in /residents/{userId}.
- * Community content like newsletters and events are in their own collections.
- *
- * Key Security Decisions:
- * - Super Admin: A single user UID is designated as the Super Admin, with full
- *   and unrestricted access. This is for initial setup and recovery.
- * - Admin Role: A user is an admin if a document with their UID exists in the
- *   /roles_admin collection. This provides a fast, centralized way to manage admins.
- * - Resident Approval: Access to most community content is gated by an `approved`
- *   boolean field on a user's corresponding /residents/{userId} document. This
- *   denormalization is critical for performant and secure access checks.
- * - User Enumeration: Listing users or residents is restricted to admins and
- *   approved residents to protect user privacy.
- * - Ownership: Users can manage their own user and resident profiles. Residents
- *   who create alerts can also manage them before they are approved.
- */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -40,6 +9,7 @@ service cloud.firestore {
     }
 
     function isSuperAdmin() {
+      // This UID is designated as the Super Admin with full, unrestricted access.
       return request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
     }
 
@@ -52,10 +22,12 @@ service cloud.firestore {
     }
 
     function isAdmin() {
+      // A user is an admin if a document for them exists in the roles_admin collection.
       return isSignedIn() && exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
     }
 
     function isApprovedResident() {
+      // An approved resident has an `approved: true` field in their resident document.
       let residentDoc = get(/databases/$(database)/documents/residents/$(request.auth.uid));
       return isSignedIn() && residentDoc != null && residentDoc.data.approved == true;
     }
@@ -63,7 +35,6 @@ service cloud.firestore {
     /**
      * @description Stores basic user profile and preference information.
      * @path /users/{userId}
-     * @principle A user has exclusive control over their own profile data.
      */
     match /users/{userId} {
       allow get: if isOwner(userId) || isAdmin() || isApprovedResident() || isSuperAdmin();
@@ -76,7 +47,6 @@ service cloud.firestore {
     /**
      * @description Stores the list of valid addresses for registration.
      * @path /addresses/{addressId}
-     * @principle Any signed-in user can read the list to sign up, but only admins can manage it.
      */
     match /addresses/{addressId} {
       allow get, list: if isSignedIn() || isAdmin() || isSuperAdmin();
@@ -86,12 +56,12 @@ service cloud.firestore {
     /**
      * @description Stores resident profile information. The document ID must be the user's UID.
      * @path /residents/{residentId}
-     * @principle Users can apply for membership, but only admins can approve them. Approved members can see the directory.
      */
     match /residents/{residentId} {
       allow get: if isOwner(residentId) || isAdmin() || isSuperAdmin();
       allow list: if isApprovedResident() || isAdmin() || isSuperAdmin();
-      allow create: if (isOwner(residentId) && request.resource.data.userId == request.auth.uid && request.resource.data.approved == false) || isSuperAdmin();
+      // A user can create their own UNAPPROVED resident doc. Admins/Super can do anything.
+      allow create: if (isOwner(residentId) && request.resource.data.userId == request.auth.uid && request.resource.data.approved == false) || isSuperAdmin() || isAdmin();
       allow update: if isAdmin() || isSuperAdmin();
       allow delete: if isAdmin() || isOwner(residentId) || isSuperAdmin();
     }
@@ -99,7 +69,6 @@ service cloud.firestore {
     /**
      * @description Stores neighborhood newsletters.
      * @path /newsletters/{newsletterId}
-     * @principle Community-wide content is managed by admins but readable by approved community members.
      */
     match /newsletters/{newsletterId} {
       allow get, list: if isApprovedResident() || isAdmin() || isSuperAdmin();
@@ -109,7 +78,6 @@ service cloud.firestore {
     /**
      * @description Stores neighborhood events.
      * @path /events/{eventId}
-     * @principle Community-wide content is managed by admins but readable by approved community members.
      */
     match /events/{eventId} {
       allow get, list: if isApprovedResident() || isAdmin() || isSuperAdmin();
@@ -119,10 +87,10 @@ service cloud.firestore {
     /**
      * @description Stores neighborhood alerts created by residents.
      * @path /alerts/{alertId}
-     * @principle Approved residents can create alerts for admin review. Only admins can publish (approve) them.
      */
     match /alerts/{alertId} {
       allow get, list: if isApprovedResident() || isAdmin() || isSuperAdmin();
+      // An approved resident can create an UNAPPROVED alert for themselves.
       allow create: if isApprovedResident() && request.resource.data.authorId == request.auth.uid && request.resource.data.approved == false;
       allow update: if isAdmin() || isSuperAdmin();
       allow delete: if isAdmin() || (isExistingDoc() && request.auth.uid == resource.data.authorId) || isSuperAdmin();
@@ -131,7 +99,6 @@ service cloud.firestore {
     /**
      * @description Stores community rules and tips.
      * @path /rules/{ruleId}
-     * @principle Managed by admins, readable by approved residents.
      */
     match /rules/{ruleId} {
       allow get, list: if isApprovedResident() || isAdmin() || isSuperAdmin();
@@ -141,7 +108,6 @@ service cloud.firestore {
     /**
      * @description Stores information about board members.
      * @path /boardMembers/{residentId}
-     * @principle Managed by admins, readable by approved residents.
      */
     match /boardMembers/{residentId} {
         allow get, list: if isApprovedResident() || isAdmin() || isSuperAdmin();
@@ -151,12 +117,10 @@ service cloud.firestore {
     /**
      * @description Manages admin roles. Existence of a doc here grants admin rights.
      * @path /roles_admin/{userId}
-     * @principle Only admins can manage other admins. Users can check their own admin status.
      */
     match /roles_admin/{userId} {
       allow get: if isOwner(userId) || isAdmin() || isSuperAdmin();
-      allow create: if isAdmin() || isSuperAdmin();
-      allow list, update, delete: if isAdmin() || isSuperAdmin();
+      allow create, list, update, delete: if isAdmin() || isSuperAdmin();
     }
   }
 }

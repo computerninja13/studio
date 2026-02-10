@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from 'next/link';
@@ -8,7 +7,6 @@ import {
   BookUser,
   CalendarDays,
   Newspaper,
-  Shield,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -31,11 +29,8 @@ import {
 import { type Alert, type Resident } from '@/context/residents-context';
 import { useUser } from '@/context/user-context';
 import { useCollection, useDoc, useFirebase, useMemoFirebase } from '@/firebase';
-import { collection, query, where, orderBy, limit, doc, writeBatch } from 'firebase/firestore';
+import { collection, query, where, orderBy, limit, doc } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useToast } from '@/hooks/use-toast';
-import { useRouter } from 'next/navigation';
-
 
 function DashboardSkeleton() {
     return (
@@ -65,40 +60,27 @@ function PendingApprovalView() {
                     Welcome, {user.name}!
                 </h3>
                 <p className="text-muted-foreground">
-                    Your request to join has been received. Your account is currently pending approval from an administrator.
+                    Your account is pending approval. Once an administrator approves your request, you will have full access to the portal.
                 </p>
                 <p className="text-sm text-muted-foreground mt-4">
-                    You will receive an email notification once your account is approved. You can then log in to access the full neighborhood portal.
+                    If you believe this is an error, or if you are the first user, please contact your neighborhood association administrator. The designated administrator has the ability to approve new members via the Admin panel.
                 </p>
             </div>
         </div>
     );
 }
 
-function FullDashboard() {
-  const { firestore } = useFirebase();
+type FullDashboardProps = {
+    recentAlerts: Alert[] | null;
+    stats: {
+        residents: number;
+        events: number;
+        newsletters: number;
+        alerts: number;
+    }
+}
 
-  const recentAlertsQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return query(collection(firestore, 'alerts'), where('approved', '==', true), orderBy('timestamp', 'desc'), limit(3));
-  }, [firestore]);
-  const { data: recentAlerts, isLoading: recentAlertsLoading } = useCollection<Alert>(recentAlertsQuery);
-
-  const allAlertsQuery = useMemoFirebase(() => {
-      if (!firestore) return null;
-      return query(collection(firestore, 'alerts'), where('approved', '==', true));
-  }, [firestore]);
-  const { data: allAlerts } = useCollection(allAlertsQuery);
-  
-  const newslettersQuery = useMemoFirebase(() => firestore ? collection(firestore, 'newsletters') : null, [firestore]);
-  const { data: newsletters } = useCollection(newslettersQuery);
-
-  const eventsQuery = useMemoFirebase(() => firestore ? collection(firestore, 'events') : null, [firestore]);
-  const { data: events } = useCollection(eventsQuery);
-  
-  const residentsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'residents'), where('approved', '==', true)) : null, [firestore]);
-  const { data: residents } = useCollection(residentsQuery);
-
+function FullDashboard({ recentAlerts, stats }: FullDashboardProps) {
   return (
       <div
         className="flex flex-1 rounded-lg border border-dashed shadow-sm"
@@ -113,7 +95,7 @@ function FullDashboard() {
                 <BookUser className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                <div className="text-2xl font-bold">{residents?.length ?? 0} Households</div>
+                <div className="text-2xl font-bold">{stats.residents} Households</div>
                 <p className="text-xs text-muted-foreground">
                     Currently in the directory
                 </p>
@@ -127,7 +109,7 @@ function FullDashboard() {
                 <CalendarDays className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                <div className="text-2xl font-bold">{events?.length ?? 0} Events</div>
+                <div className="text-2xl font-bold">{stats.events} Events</div>
                 <p className="text-xs text-muted-foreground">
                     Scheduled for this summer
                 </p>
@@ -139,7 +121,7 @@ function FullDashboard() {
                 <Newspaper className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                <div className="text-2xl font-bold">{newsletters?.length ?? 0} Published</div>
+                <div className="text-2xl font-bold">{stats.newsletters} Published</div>
                 <p className="text-xs text-muted-foreground">
                     Catch up on the latest news
                 </p>
@@ -151,7 +133,7 @@ function FullDashboard() {
                 <Activity className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                <div className="text-2xl font-bold">{allAlerts?.length ?? 0} Alerts</div>
+                <div className="text-2xl font-bold">{stats.alerts} Alerts</div>
                 <p className="text-xs text-muted-foreground">
                     Currently active in the neighborhood
                 </p>
@@ -204,7 +186,7 @@ function FullDashboard() {
                     ) : (
                         <TableRow>
                             <TableCell colSpan={3} className="h-24 text-center">
-                                {recentAlertsLoading ? "Loading alerts..." : "No recent alerts."}
+                                {"No recent alerts."}
                             </TableCell>
                         </TableRow>
                     )}
@@ -223,18 +205,53 @@ export default function Dashboard() {
     const user = useUser();
     const { firestore } = useFirebase();
 
+    // First, get the user's resident document to check for approval.
     const residentDocRef = useMemoFirebase(() => {
         if (!firestore || !user || user.id === 'anonymous') return null;
         return doc(firestore, 'residents', user.id);
     }, [firestore, user?.id]);
-
     const { data: resident, isLoading: residentLoading } = useDoc<Resident>(residentDocRef);
     
+    // Determine the approval state.
     const isApproved = resident?.approved ?? false;
 
-    const isLoading = user.id === 'anonymous' || residentLoading;
+    // Conditionally create queries for dashboard data only if the user is approved.
+    const recentAlertsQuery = useMemoFirebase(() => {
+        if (!firestore || !isApproved) return null;
+        return query(collection(firestore, 'alerts'), where('approved', '==', true), orderBy('timestamp', 'desc'), limit(3));
+    }, [firestore, isApproved]);
 
-    if (isLoading) {
+    const allAlertsQuery = useMemoFirebase(() => {
+        if (!firestore || !isApproved) return null;
+        return query(collection(firestore, 'alerts'), where('approved', '==', true));
+    }, [firestore, isApproved]);
+    
+    const newslettersQuery = useMemoFirebase(() => {
+        if (!firestore || !isApproved) return null;
+        return collection(firestore, 'newsletters');
+    }, [firestore, isApproved]);
+
+    const eventsQuery = useMemoFirebase(() => {
+        if (!firestore || !isApproved) return null;
+        return collection(firestore, 'events');
+    }, [firestore, isApproved]);
+    
+    const residentsQuery = useMemoFirebase(() => {
+        if (!firestore || !isApproved) return null;
+        return query(collection(firestore, 'residents'), where('approved', '==', true));
+    }, [firestore, isApproved]);
+
+    // Fetch all the conditional data.
+    const { data: recentAlerts, isLoading: recentAlertsLoading } = useCollection<Alert>(recentAlertsQuery);
+    const { data: allAlertsData, isLoading: allAlertsLoading } = useCollection(allAlertsQuery);
+    const { data: newslettersData, isLoading: newslettersLoading } = useCollection(newslettersQuery);
+    const { data: eventsData, isLoading: eventsLoading } = useCollection(eventsQuery);
+    const { data: residentsData, isLoading: residentsDataLoading } = useCollection(residentsQuery);
+
+    const isDashboardLoading = recentAlertsLoading || allAlertsLoading || newslettersLoading || eventsLoading || residentsDataLoading;
+    const isAuthLoading = user.isLoading || residentLoading;
+
+    if (isAuthLoading) {
         return (
             <>
                 <div className="flex items-center">
@@ -256,12 +273,30 @@ export default function Dashboard() {
         );
     }
     
+    if (isDashboardLoading) {
+        return (
+            <>
+                <div className="flex items-center">
+                    <h1 className="text-lg font-semibold md:text-2xl font-headline">Dashboard</h1>
+                </div>
+                <DashboardSkeleton />
+            </>
+        )
+    }
+
+    const stats = {
+        residents: residentsData?.length ?? 0,
+        events: eventsData?.length ?? 0,
+        newsletters: newslettersData?.length ?? 0,
+        alerts: allAlertsData?.length ?? 0,
+    };
+
     return (
         <>
             <div className="flex items-center">
                 <h1 className="text-lg font-semibold md:text-2xl font-headline">Dashboard</h1>
             </div>
-            <FullDashboard />
+            <FullDashboard recentAlerts={recentAlerts} stats={stats} />
         </>
     );
 }

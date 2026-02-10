@@ -24,10 +24,9 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { AppLogo } from "@/components/icons";
-import { useAuth, useFirestore } from "@/firebase";
+import { useAuth } from "@/firebase";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
-import { doc, getDoc } from "firebase/firestore";
 
 const formSchema = z.object({
   email: z.string().email({ message: "Please enter a valid email." }),
@@ -37,7 +36,6 @@ const formSchema = z.object({
 export default function LoginPage() {
   const router = useRouter();
   const auth = useAuth();
-  const firestore = useFirestore();
   const { toast } = useToast();
 
   const form = useForm<z.infer<typeof formSchema>>({
@@ -50,23 +48,8 @@ export default function LoginPage() {
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     try {
-      const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password);
-      const user = userCredential.user;
-
-      if (!firestore) {
-        toast({ title: "Error", description: "Database not available. Please try again.", variant: "destructive" });
-        return;
-      }
-      
-      const residentRef = doc(firestore, 'residents', user.uid);
-      const residentSnap = await getDoc(residentRef);
-
-      if (residentSnap.exists() && residentSnap.data().approved) {
-        router.push("/dashboard");
-      } else {
-        router.push("/pending-approval");
-      }
-
+      await signInWithEmailAndPassword(auth, values.email, values.password);
+      router.push("/dashboard");
     } catch (error: any) {
       console.error("Login Error:", error);
       let errorMessage = "An unknown error occurred during login.";
