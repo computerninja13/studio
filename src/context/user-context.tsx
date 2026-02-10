@@ -52,6 +52,8 @@ const initialState: User = {
   }
 };
 
+const isObject = (v: any) => typeof v === 'object' && !Array.isArray(v) && v !== null;
+
 export function UserProvider({ children }: { children: React.ReactNode }) {
   const { user: authUser, isUserLoading: authLoading } = useFirebaseAuth();
   const { firestore } = useFirebase();
@@ -87,11 +89,11 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         role: profileData.role || 'user',
         notifications: {
           ...defaultNotifications,
-          ...(profileData.notifications || {}),
+          ...(isObject(profileData.notifications) ? profileData.notifications : {}),
         },
         subscriptions: {
           ...defaultSubscriptions,
-          ...(profileData.subscriptions || {}),
+          ...(isObject(profileData.subscriptions) ? profileData.subscriptions : {}),
         }
       };
     }
