@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { createContext, useContext, useMemo, useEffect } from "react";
+import React, { createContext, useContext, useMemo } from "react";
 import { doc } from 'firebase/firestore';
 import { useUser as useFirebaseAuth, useDoc, useFirebase, useMemoFirebase } from '@/firebase';
 import { setDocumentNonBlocking } from "@/firebase/non-blocking-updates";
@@ -61,82 +61,65 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     return doc(firestore, 'users', authUser.uid);
   }, [authUser?.uid, firestore]);
   
-  const { data: profileData, isLoading: profileLoading } = useDoc<Omit<User, 'id' | 'email'>>(userDocRef);
+  const { data: profileData, isLoading: profileLoading } = useDoc<any>(userDocRef);
 
   const user = useMemo<User | null>(() => {
-    // While auth is loading, or we have no authUser, we can't create a user object.
     if (authLoading || !authUser) return null;
-    // While the profile is loading for the first time, also wait.
-    if (!profileData && profileLoading) return null;
+    if (profileLoading && !profileData) return null; // Wait for initial load
 
-    try {
-      const defaultNotifications = {
+    // Start with a safe baseline from auth data
+    const safeUser: User = {
+      id: authUser.uid,
+      email: authUser.email || "",
+      name: authUser.displayName || "New User",
+      avatar: authUser.photoURL || null,
+      role: 'user',
+      phone: authUser.phoneNumber || "",
+      notifications: {
         emailNotifications: true,
-        notificationFrequency: 'immediately' as const,
-      };
-      const defaultSubscriptions = {
+        notificationFrequency: 'immediately',
+      },
+      subscriptions: {
         newsletters: true,
         events: true,
         alerts: true,
-      };
+      },
+    };
 
-      // This is the fallback for when there's no profile data in Firestore yet.
-      // We build a user from auth info and defaults.
-      if (!profileData) {
-        return {
-          id: authUser.uid,
-          email: authUser.email || "",
-          name: authUser.displayName || "New User",
-          avatar: authUser.photoURL || null,
-          role: 'user',
-          phone: authUser.phoneNumber || "",
-          notifications: defaultNotifications,
-          subscriptions: defaultSubscriptions,
-        };
-      }
+    // If we have profile data from Firestore, defensively merge it.
+    if (profileData && typeof profileData === 'object') {
+        if (typeof profileData.name === 'string') safeUser.name = profileData.name;
+        if (typeof profileData.email === 'string') safeUser.email = profileData.email;
+        if (typeof profileData.avatar === 'string') safeUser.avatar = profileData.avatar;
+        if (typeof profileData.phone === 'string') safeUser.phone = profileData.phone;
+        if (profileData.role === 'admin' || profileData.role === 'user') safeUser.role = profileData.role;
 
-      // If we have profileData, build the user object carefully.
-      const notifications = (profileData.notifications && typeof profileData.notifications === 'object')
-        ? {
-            emailNotifications: profileData.notifications.emailNotifications ?? defaultNotifications.emailNotifications,
-            notificationFrequency: profileData.notifications.notificationFrequency ?? defaultNotifications.notificationFrequency,
-          }
-        : defaultNotifications;
+        // Defensively merge notifications
+        if (profileData.notifications && typeof profileData.notifications === 'object') {
+            if (typeof profileData.notifications.emailNotifications === 'boolean') {
+                safeUser.notifications.emailNotifications = profileData.notifications.emailNotifications;
+            }
+            if (['immediately', 'daily', 'weekly', 'never'].includes(profileData.notifications.notificationFrequency)) {
+                safeUser.notifications.notificationFrequency = profileData.notifications.notificationFrequency;
+            }
+        }
 
-      const subscriptions = (profileData.subscriptions && typeof profileData.subscriptions === 'object')
-        ? {
-            newsletters: profileData.subscriptions.newsletters ?? defaultSubscriptions.newsletters,
-            events: profileData.subscriptions.events ?? defaultSubscriptions.events,
-            alerts: profileData.subscriptions.alerts ?? defaultSubscriptions.alerts,
-          }
-        : defaultSubscriptions;
-
-      return {
-        id: authUser.uid,
-        email: authUser.email || profileData.email || "",
-        name: profileData.name || authUser.displayName || "New User",
-        avatar: profileData.avatar || authUser.photoURL || null,
-        phone: profileData.phone || "",
-        role: profileData.role || 'user',
-        notifications,
-        subscriptions,
-      };
-
-    } catch (e) {
-      // If any error occurs during the above logic (e.g., unexpected data format),
-      // log it and return a safe, minimal user object to prevent the app from crashing.
-      console.error("Critical error building user profile, creating safe fallback:", e);
-      return {
-        id: authUser.uid,
-        email: authUser.email || "",
-        name: authUser.displayName || "Fallback User",
-        avatar: authUser.photoURL || null,
-        role: 'user',
-        phone: "",
-        notifications: { emailNotifications: false, notificationFrequency: "never" },
-        subscriptions: { newsletters: false, events: false, alerts: false },
-      };
+        // Defensively merge subscriptions
+        if (profileData.subscriptions && typeof profileData.subscriptions === 'object') {
+            if (typeof profileData.subscriptions.newsletters === 'boolean') {
+                safeUser.subscriptions.newsletters = profileData.subscriptions.newsletters;
+            }
+            if (typeof profileData.subscriptions.events === 'boolean') {
+                safeUser.subscriptions.events = profileData.subscriptions.events;
+            }
+            if (typeof profileData.subscriptions.alerts === 'boolean') {
+                safeUser.subscriptions.alerts = profileData.subscriptions.alerts;
+            }
+        }
     }
+
+    return safeUser;
+    
   }, [authUser, profileData, authLoading, profileLoading]);
 
   const updateProfile = (payload: Partial<User>) => {
