@@ -232,7 +232,41 @@ export default function Dashboard() {
     }, [firestore, user?.id]);
     const { data: resident, isLoading: residentLoading } = useDoc<Resident>(residentDocRef);
     
+    const isApproved = resident?.approved ?? false;
     const isAuthLoading = user.isLoading || residentLoading;
+    
+    const recentAlertsQuery = useMemoFirebase(() => {
+        if (!firestore || !isApproved) return null;
+        return query(collection(firestore, 'alerts'), where('approved', '==', true), orderBy('timestamp', 'desc'), limit(3));
+    }, [firestore, isApproved]);
+
+    const allAlertsQuery = useMemoFirebase(() => {
+        if (!firestore || !isApproved) return null;
+        return query(collection(firestore, 'alerts'), where('approved', '==', true));
+    }, [firestore, isApproved]);
+    
+    const newslettersQuery = useMemoFirebase(() => {
+        if (!firestore || !isApproved) return null;
+        return collection(firestore, 'newsletters');
+    }, [firestore, isApproved]);
+
+    const eventsQuery = useMemoFirebase(() => {
+        if (!firestore || !isApproved) return null;
+        return collection(firestore, 'events');
+    }, [firestore, isApproved]);
+    
+    const residentsQuery = useMemoFirebase(() => {
+        if (!firestore || !isApproved) return null;
+        return query(collection(firestore, 'residents'), where('approved', '==', true));
+    }, [firestore, isApproved]);
+
+    const { data: recentAlerts, isLoading: recentAlertsLoading } = useCollection<Alert>(recentAlertsQuery);
+    const { data: allAlertsData, isLoading: allAlertsLoading } = useCollection(allAlertsQuery);
+    const { data: newslettersData, isLoading: newslettersLoading } = useCollection(newslettersQuery);
+    const { data: eventsData, isLoading: eventsLoading } = useCollection(eventsQuery);
+    const { data: residentsData, isLoading: residentsDataLoading } = useCollection(residentsQuery);
+
+    const isDashboardLoading = recentAlertsLoading || allAlertsLoading || newslettersLoading || eventsLoading || residentsDataLoading;
 
     if (isAuthLoading) {
         return (
@@ -257,8 +291,6 @@ export default function Dashboard() {
         );
     }
 
-    const isApproved = resident?.approved ?? false;
-
     if (!isApproved) {
         return (
              <>
@@ -269,40 +301,6 @@ export default function Dashboard() {
             </>
         );
     }
-    
-    // The rest of this component will only render for fully approved users.
-    const recentAlertsQuery = useMemoFirebase(() => {
-        if (!firestore) return null; // isApproved is already true here
-        return query(collection(firestore, 'alerts'), where('approved', '==', true), orderBy('timestamp', 'desc'), limit(3));
-    }, [firestore]);
-
-    const allAlertsQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return query(collection(firestore, 'alerts'), where('approved', '==', true));
-    }, [firestore]);
-    
-    const newslettersQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return collection(firestore, 'newsletters');
-    }, [firestore]);
-
-    const eventsQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return collection(firestore, 'events');
-    }, [firestore]);
-    
-    const residentsQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return query(collection(firestore, 'residents'), where('approved', '==', true));
-    }, [firestore]);
-
-    const { data: recentAlerts, isLoading: recentAlertsLoading } = useCollection<Alert>(recentAlertsQuery);
-    const { data: allAlertsData, isLoading: allAlertsLoading } = useCollection(allAlertsQuery);
-    const { data: newslettersData, isLoading: newslettersLoading } = useCollection(newslettersQuery);
-    const { data: eventsData, isLoading: eventsLoading } = useCollection(eventsQuery);
-    const { data: residentsData, isLoading: residentsDataLoading } = useCollection(residentsQuery);
-
-    const isDashboardLoading = recentAlertsLoading || allAlertsLoading || newslettersLoading || eventsLoading || residentsDataLoading;
     
     if (isDashboardLoading) {
         return (
@@ -332,4 +330,3 @@ export default function Dashboard() {
     );
 }
 
-    
