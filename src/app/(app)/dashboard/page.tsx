@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from 'next/link';
@@ -7,6 +8,7 @@ import {
   BookUser,
   CalendarDays,
   Newspaper,
+  Shield,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -50,6 +52,28 @@ function DashboardSkeleton() {
     );
 }
 
+function SuperAdminApprovalView() {
+    return (
+        <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed shadow-sm">
+            <div className="flex flex-col items-center gap-2 text-center p-4 max-w-lg mx-auto">
+                <Shield className="h-12 w-12 text-primary" />
+                <h3 className="text-2xl font-bold tracking-tight font-headline">
+                    Admin Account Setup
+                </h3>
+                <p className="text-muted-foreground">
+                    Your account has Super Admin privileges. To complete your setup, you need to approve your own resident account.
+                </p>
+                <Button asChild className="mt-4">
+                    <Link href="/admin">Go to Admin Panel</Link>
+                </Button>
+                <p className="text-sm text-muted-foreground mt-2">
+                    In the Admin Panel, find your name in the "Approve New Residents" list and click "Approve".
+                </p>
+            </div>
+        </div>
+    )
+}
+
 function PendingApprovalView() {
     const user = useUser();
 
@@ -61,9 +85,6 @@ function PendingApprovalView() {
                 </h3>
                 <p className="text-muted-foreground">
                     Your account is pending approval. Once an administrator approves your request, you will have full access to the portal.
-                </p>
-                <p className="text-sm text-muted-foreground mt-4">
-                    If you believe this is an error, or if you are the first user, please contact your neighborhood association administrator. The designated administrator has the ability to approve new members via the Admin panel.
                 </p>
             </div>
         </div>
@@ -205,50 +226,12 @@ export default function Dashboard() {
     const user = useUser();
     const { firestore } = useFirebase();
 
-    // First, get the user's resident document to check for approval.
     const residentDocRef = useMemoFirebase(() => {
         if (!firestore || !user || user.id === 'anonymous') return null;
         return doc(firestore, 'residents', user.id);
     }, [firestore, user?.id]);
     const { data: resident, isLoading: residentLoading } = useDoc<Resident>(residentDocRef);
     
-    // Determine the approval state.
-    const isApproved = resident?.approved ?? false;
-
-    // Conditionally create queries for dashboard data only if the user is approved.
-    const recentAlertsQuery = useMemoFirebase(() => {
-        if (!firestore || !isApproved) return null;
-        return query(collection(firestore, 'alerts'), where('approved', '==', true), orderBy('timestamp', 'desc'), limit(3));
-    }, [firestore, isApproved]);
-
-    const allAlertsQuery = useMemoFirebase(() => {
-        if (!firestore || !isApproved) return null;
-        return query(collection(firestore, 'alerts'), where('approved', '==', true));
-    }, [firestore, isApproved]);
-    
-    const newslettersQuery = useMemoFirebase(() => {
-        if (!firestore || !isApproved) return null;
-        return collection(firestore, 'newsletters');
-    }, [firestore, isApproved]);
-
-    const eventsQuery = useMemoFirebase(() => {
-        if (!firestore || !isApproved) return null;
-        return collection(firestore, 'events');
-    }, [firestore, isApproved]);
-    
-    const residentsQuery = useMemoFirebase(() => {
-        if (!firestore || !isApproved) return null;
-        return query(collection(firestore, 'residents'), where('approved', '==', true));
-    }, [firestore, isApproved]);
-
-    // Fetch all the conditional data.
-    const { data: recentAlerts, isLoading: recentAlertsLoading } = useCollection<Alert>(recentAlertsQuery);
-    const { data: allAlertsData, isLoading: allAlertsLoading } = useCollection(allAlertsQuery);
-    const { data: newslettersData, isLoading: newslettersLoading } = useCollection(newslettersQuery);
-    const { data: eventsData, isLoading: eventsLoading } = useCollection(eventsQuery);
-    const { data: residentsData, isLoading: residentsDataLoading } = useCollection(residentsQuery);
-
-    const isDashboardLoading = recentAlertsLoading || allAlertsLoading || newslettersLoading || eventsLoading || residentsDataLoading;
     const isAuthLoading = user.isLoading || residentLoading;
 
     if (isAuthLoading) {
@@ -262,6 +245,20 @@ export default function Dashboard() {
         )
     }
 
+    // Special view for Super Admin to approve themselves, preventing dashboard crash
+    if (user.id === 'Hpo675d78OOQ2PZOhflxmT6OsFp2' && !resident?.approved) {
+        return (
+             <>
+                <div className="flex items-center">
+                    <h1 className="text-lg font-semibold md:text-2xl font-headline">Admin Setup</h1>
+                </div>
+                <SuperAdminApprovalView />
+            </>
+        );
+    }
+
+    const isApproved = resident?.approved ?? false;
+
     if (!isApproved) {
         return (
              <>
@@ -272,6 +269,40 @@ export default function Dashboard() {
             </>
         );
     }
+    
+    // The rest of this component will only render for fully approved users.
+    const recentAlertsQuery = useMemoFirebase(() => {
+        if (!firestore) return null; // isApproved is already true here
+        return query(collection(firestore, 'alerts'), where('approved', '==', true), orderBy('timestamp', 'desc'), limit(3));
+    }, [firestore]);
+
+    const allAlertsQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return query(collection(firestore, 'alerts'), where('approved', '==', true));
+    }, [firestore]);
+    
+    const newslettersQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return collection(firestore, 'newsletters');
+    }, [firestore]);
+
+    const eventsQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return collection(firestore, 'events');
+    }, [firestore]);
+    
+    const residentsQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return query(collection(firestore, 'residents'), where('approved', '==', true));
+    }, [firestore]);
+
+    const { data: recentAlerts, isLoading: recentAlertsLoading } = useCollection<Alert>(recentAlertsQuery);
+    const { data: allAlertsData, isLoading: allAlertsLoading } = useCollection(allAlertsQuery);
+    const { data: newslettersData, isLoading: newslettersLoading } = useCollection(newslettersQuery);
+    const { data: eventsData, isLoading: eventsLoading } = useCollection(eventsQuery);
+    const { data: residentsData, isLoading: residentsDataLoading } = useCollection(residentsQuery);
+
+    const isDashboardLoading = recentAlertsLoading || allAlertsLoading || newslettersLoading || eventsLoading || residentsDataLoading;
     
     if (isDashboardLoading) {
         return (
@@ -300,3 +331,5 @@ export default function Dashboard() {
         </>
     );
 }
+
+    
