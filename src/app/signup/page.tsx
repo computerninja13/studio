@@ -27,7 +27,7 @@ import {
 import { AppLogo } from "@/components/icons";
 import { useAuth, useFirestore } from "@/firebase";
 import { createUserWithEmailAndPassword } from "firebase/auth";
-import { doc, setDoc, serverTimestamp } from "firebase/firestore";
+import { doc, setDoc, serverTimestamp, getDocs, collection } from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
 
 const formSchema = z
@@ -65,6 +65,10 @@ export default function SignupPage() {
       const userCredential = await createUserWithEmailAndPassword(auth, values.email, values.password);
       const user = userCredential.user;
 
+      // Check if this is the very first user.
+      const usersSnapshot = await getDocs(collection(firestore, "users"));
+      const isFirstUser = usersSnapshot.size === 0;
+
       const userDocRef = doc(firestore, 'users', user.uid);
       await setDoc(userDocRef, {
         id: user.uid,
@@ -72,7 +76,7 @@ export default function SignupPage() {
         email: values.email,
         phone: values.phone || "",
         avatar: `https://picsum.photos/seed/${user.uid}/100/100`,
-        role: 'admin', // Temporarily set role to admin for first user
+        role: isFirstUser ? 'admin' : 'user',
         notifications: {
           emailNotifications: true,
           notificationFrequency: "immediately",
@@ -85,16 +89,27 @@ export default function SignupPage() {
         createdAt: serverTimestamp(),
       });
       
-      // Also add the user to the roles_admin collection for security rules
-      const adminRoleDocRef = doc(firestore, 'roles_admin', user.uid);
-      await setDoc(adminRoleDocRef, { uid: user.uid });
-
-      // For the first admin, bypass the address selection and go straight to the admin panel.
-      toast({
-        title: "Admin Account Created",
-        description: "You are now being redirected to the admin panel to set up the site.",
-      });
-      router.push('/admin');
+      if (isFirstUser) {
+        // Also add the first user to the roles_admin collection for security rules
+        const adminRoleDocRef = doc(firestore, 'roles_admin', user.uid);
+        await setDoc(adminRoleDocRef, { uid: user.uid });
+        
+        toast({
+          title: "Admin Account Created",
+          description: "You are the first user, so you have been made an admin. Redirecting to admin panel to set up addresses.",
+        });
+        router.push('/admin');
+      } else {
+         // Redirect non-admins to the address selection page
+        const queryParams = new URLSearchParams({
+          name: values.name,
+          email: values.email,
+        });
+        if (values.phone) {
+            queryParams.set('phone', values.phone);
+        }
+        router.push(`/pending-approval?${queryParams.toString()}`);
+      }
 
     } catch (error: any) {
         console.error("Signup Error:", error);

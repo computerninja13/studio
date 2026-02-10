@@ -68,12 +68,12 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
       return null;
     }
 
-    const defaultUser: User = {
+    const safeUser: User = {
         id: authUser.uid,
         email: authUser.email || "",
         name: authUser.displayName || "New User",
         avatar: authUser.photoURL || null,
-        role: 'user',
+        role: 'user', // Always default to 'user' for safety.
         phone: authUser.phoneNumber || "",
         notifications: {
             emailNotifications: true,
@@ -86,45 +86,62 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         },
     };
 
-    if (profileLoading) {
-      // While the profile is loading, return a basic version of the user
-      // to prevent the UI from crashing.
-      return defaultUser;
-    }
-    
-    if (!profileData) {
-      // If no profile exists in Firestore, return the default user from auth.
-      return defaultUser;
+    if (profileLoading || !profileData) {
+      return safeUser;
     }
 
     try {
-      // This is the robust way to merge the data.
-      // It handles cases where profileData.notifications or .subscriptions are null.
-      const notificationsFromDb = (profileData.notifications && typeof profileData.notifications === 'object') ? profileData.notifications : {};
-      const subscriptionsFromDb = (profileData.subscriptions && typeof profileData.subscriptions === 'object') ? profileData.subscriptions : {};
+        const mergedUser = { ...safeUser };
+        
+        if (typeof profileData.name === 'string' && profileData.name) {
+            mergedUser.name = profileData.name;
+        }
+        if (typeof profileData.email === 'string' && profileData.email) {
+            mergedUser.email = profileData.email;
+        }
+        if (typeof profileData.avatar === 'string') {
+            mergedUser.avatar = profileData.avatar;
+        }
+        if (profileData.role === 'admin') {
+            mergedUser.role = 'admin';
+        }
+        if (typeof profileData.phone === 'string') {
+            mergedUser.phone = profileData.phone;
+        }
 
-      return {
-        id: authUser.uid,
-        name: typeof profileData.name === 'string' && profileData.name ? profileData.name : defaultUser.name,
-        email: typeof profileData.email === 'string' && profileData.email ? profileData.email : defaultUser.email,
-        avatar: typeof profileData.avatar === 'string' ? profileData.avatar : defaultUser.avatar,
-        role: profileData.role === 'admin' || profileData.role === 'user' ? profileData.role : defaultUser.role,
-        phone: typeof profileData.phone === 'string' ? profileData.phone : defaultUser.phone,
-        notifications: {
-          ...defaultUser.notifications,
-          ...notificationsFromDb,
-        },
-        subscriptions: {
-          ...defaultUser.subscriptions,
-          ...subscriptionsFromDb,
-        },
-      };
+        if (profileData.notifications && typeof profileData.notifications === 'object') {
+            const safeNotifications = { ...safeUser.notifications };
+            const notificationsFromDb = profileData.notifications as Partial<User['notifications']>;
+            if (typeof notificationsFromDb.emailNotifications === 'boolean') {
+                safeNotifications.emailNotifications = notificationsFromDb.emailNotifications;
+            }
+            if (typeof notificationsFromDb.notificationFrequency === 'string') {
+                safeNotifications.notificationFrequency = notificationsFromDb.notificationFrequency;
+            }
+            mergedUser.notifications = safeNotifications;
+        }
+
+        if (profileData.subscriptions && typeof profileData.subscriptions === 'object') {
+            const safeSubscriptions = { ...safeUser.subscriptions };
+            const subscriptionsFromDb = profileData.subscriptions as Partial<User['subscriptions']>;
+            if (typeof subscriptionsFromDb.newsletters === 'boolean') {
+                safeSubscriptions.newsletters = subscriptionsFromDb.newsletters;
+            }
+            if (typeof subscriptionsFromDb.events === 'boolean') {
+                safeSubscriptions.events = subscriptionsFromDb.events;
+            }
+            if (typeof subscriptionsFromDb.alerts === 'boolean') {
+                safeSubscriptions.alerts = subscriptionsFromDb.alerts;
+            }
+            mergedUser.subscriptions = safeSubscriptions;
+        }
+
+        return mergedUser;
+
     } catch (e) {
-      // If any other unexpected error occurs during merging, fall back to the safe default user.
-      console.error("Error constructing user profile, falling back to default:", e);
-      return defaultUser;
+        console.error("A critical error occurred while merging the user profile, indicating data corruption. Falling back to safe defaults.", e);
+        return safeUser;
     }
-
   }, [authUser, authLoading, profileData, profileLoading]);
 
   const updateProfile = (payload: Partial<User>) => {
