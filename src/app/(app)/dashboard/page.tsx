@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from 'next/link';
@@ -56,46 +57,6 @@ function DashboardSkeleton() {
 
 function PendingApprovalView() {
     const user = useUser();
-    const { firestore } = useFirebase();
-    const { toast } = useToast();
-
-    const handleBecomeAdmin = async () => {
-        if (!firestore || !user || user.id === 'anonymous') {
-            toast({ title: "Error", description: "User not available.", variant: "destructive" });
-            return;
-        }
-
-        try {
-            const batch = writeBatch(firestore);
-
-            const residentRef = doc(firestore, 'residents', user.id);
-            batch.set(residentRef, { approved: true }, { merge: true });
-
-            const userRef = doc(firestore, 'users', user.id);
-            batch.set(userRef, { role: 'admin' }, { merge: true });
-
-            const adminRoleRef = doc(firestore, 'roles_admin', user.id);
-            batch.set(adminRoleRef, { uid: user.id });
-
-            await batch.commit();
-
-            toast({
-                title: "Success!",
-                description: "You have been promoted to an administrator. The page will now reload to apply your new permissions."
-            });
-            
-            setTimeout(() => window.location.reload(), 2000);
-
-        } catch (e) {
-            console.error("Failed to claim admin role:", e);
-            toast({
-                title: "Operation Failed",
-                description: "Could not grant admin privileges. Check console for details.",
-                variant: "destructive"
-            });
-        }
-    };
-
 
     return (
         <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed shadow-sm">
@@ -106,28 +67,6 @@ function PendingApprovalView() {
                 <p className="text-muted-foreground">
                     Your request to join has been received. Your account is currently pending approval from an administrator.
                 </p>
-
-                {user.email === 'kari.hady13@gmail.com' && (
-                    <Card className="mt-6 w-full border-destructive">
-                        <CardHeader>
-                            <div className="flex items-center gap-3">
-                               <Shield className="w-6 h-6 text-destructive" />
-                                <div>
-                                    <CardTitle className="text-destructive">Admin Recovery</CardTitle>
-                                    <CardDescription>
-                                        As the first user, you can promote yourself to finish setup.
-                                    </CardDescription>
-                                </div>
-                            </div>
-                        </CardHeader>
-                        <CardContent>
-                            <Button variant="destructive" className="w-full" onClick={handleBecomeAdmin}>
-                                Make Me Admin
-                            </Button>
-                        </CardContent>
-                    </Card>
-                )}
-
                 <p className="text-sm text-muted-foreground mt-4">
                     You will receive an email notification once your account is approved. You can then log in to access the full neighborhood portal.
                 </p>

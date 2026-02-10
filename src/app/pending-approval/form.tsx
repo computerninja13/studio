@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useMemo } from 'react';
@@ -69,43 +70,6 @@ export function PendingApprovalForm() {
 
   const availableAddresses = useMemo(() => addressDocs?.map(doc => doc.id).sort() || [], [addressDocs]);
 
-  const handleBecomeAdmin = async () => {
-    if (!firestore || !authUser || authUser.id === 'anonymous') {
-        toast({ title: "Error", description: "User not available.", variant: "destructive" });
-        return;
-    }
-
-    try {
-        const batch = writeBatch(firestore);
-
-        const residentRef = doc(firestore, 'residents', authUser.id);
-        batch.set(residentRef, { approved: true, userId: authUser.id, address: "Admin Address" }, { merge: true });
-
-        const userRef = doc(firestore, 'users', authUser.id);
-        batch.set(userRef, { role: 'admin' }, { merge: true });
-
-        const adminRoleRef = doc(firestore, 'roles_admin', authUser.id);
-        batch.set(adminRoleRef, { uid: authUser.id });
-
-        await batch.commit();
-
-        toast({
-            title: "Success!",
-            description: "You have been promoted to an administrator. Redirecting to the dashboard..."
-        });
-        
-        setTimeout(() => window.location.href = '/dashboard', 2000);
-
-    } catch (e: any) {
-        console.error("Failed to claim admin role:", e);
-        toast({
-            title: "Operation Failed",
-            description: "Could not grant admin privileges. Check console for details.",
-            variant: "destructive"
-        });
-    }
-  };
-
   const handleSubmit = async () => {
     if (!value) {
       toast({
@@ -116,7 +80,7 @@ export function PendingApprovalForm() {
       return;
     }
 
-    if (!authUser || authUser.id === 'anonymous') {
+    if (!authUser || authUser.id === 'anonymous' || !firestore) {
         toast({
             title: "Authentication Error",
             description: "You must be logged in to complete this step. Please try signing up again.",
@@ -243,32 +207,6 @@ export function PendingApprovalForm() {
             <Button onClick={() => router.push('/')}>Back to Login</Button>
           </div>
         )}
-
-        {authUser.email === 'kari.hady13@gmail.com' && (
-          <>
-            <div className="relative">
-                <div className="absolute inset-0 flex items-center"><span className="w-full border-t" /></div>
-                <div className="relative flex justify-center text-xs uppercase"><span className="bg-card px-2 text-muted-foreground">Admin Action</span></div>
-            </div>
-             <Card className="w-full border-destructive">
-                <CardHeader>
-                    <div className="flex items-center gap-3">
-                        <Shield className="w-6 h-6 text-destructive" />
-                        <div>
-                            <CardTitle className="text-destructive">Admin Recovery</CardTitle>
-                            <CardDescription>As the first user, you can promote yourself to finish setup.</CardDescription>
-                        </div>
-                    </div>
-                </CardHeader>
-                <CardContent>
-                    <Button variant="destructive" className="w-full" onClick={handleBecomeAdmin}>
-                        Make Me Admin
-                    </Button>
-                </CardContent>
-            </Card>
-          </>
-        )}
-
       </CardContent>
     </Card>
   );

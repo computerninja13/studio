@@ -27,7 +27,7 @@ import {
 import { AppLogo } from "@/components/icons";
 import { useAuth, useFirestore } from "@/firebase";
 import { createUserWithEmailAndPassword } from "firebase/auth";
-import { doc, setDoc, serverTimestamp, getDocs, collection } from "firebase/firestore";
+import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
 
 const formSchema = z
@@ -61,13 +61,13 @@ export default function SignupPage() {
   });
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
+    if (!firestore) {
+      toast({ title: "Error", description: "Database service is not available.", variant: "destructive" });
+      return;
+    }
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, values.email, values.password);
       const user = userCredential.user;
-
-      // Check if this is the very first user.
-      const usersSnapshot = await getDocs(collection(firestore, "users"));
-      const isFirstUser = usersSnapshot.size === 0;
 
       const userDocRef = doc(firestore, 'users', user.uid);
       await setDoc(userDocRef, {
@@ -76,7 +76,7 @@ export default function SignupPage() {
         email: values.email,
         phone: values.phone || "",
         avatar: `https://picsum.photos/seed/${user.uid}/100/100`,
-        role: isFirstUser ? 'admin' : 'user',
+        role: 'user', // All new users are standard users.
         notifications: {
           emailNotifications: true,
           notificationFrequency: "immediately",
@@ -89,27 +89,8 @@ export default function SignupPage() {
         createdAt: serverTimestamp(),
       });
       
-      if (isFirstUser) {
-        // Also add the first user to the roles_admin collection for security rules
-        const adminRoleDocRef = doc(firestore, 'roles_admin', user.uid);
-        await setDoc(adminRoleDocRef, { uid: user.uid });
-        
-        toast({
-          title: "Admin Account Created",
-          description: "You are the first user, so you have been made an admin. Redirecting to admin panel to set up addresses.",
-        });
-        router.push('/admin');
-      } else {
-         // Redirect non-admins to the address selection page
-        const queryParams = new URLSearchParams({
-          name: values.name,
-          email: values.email,
-        });
-        if (values.phone) {
-            queryParams.set('phone', values.phone);
-        }
-        router.push(`/pending-approval?${queryParams.toString()}`);
-      }
+      // Redirect all new users to the pending approval/address selection page.
+      router.push(`/pending-approval`);
 
     } catch (error: any) {
         console.error("Signup Error:", error);
@@ -120,7 +101,7 @@ export default function SignupPage() {
                     errorMessage = 'This email is already registered. Please log in instead.';
                     break;
                 case 'auth/weak-password':
-                    errorMessage = 'The password is too weak. Please use at least 6 characters.';
+                    errorMessage = 'The password is too weak. Please use at least 8 characters.';
                     break;
                 case 'auth/invalid-email':
                     errorMessage = 'Please enter a valid email address.';

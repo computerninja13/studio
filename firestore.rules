@@ -4,10 +4,11 @@
  *
  * Core Philosophy:
  * Access is tiered based on user roles: unauthenticated visitors, signed-in users,
- * 'approved' residents, and 'admins'. Admins have full control, approved residents
- * can access community content and create alerts, while signed-in but
- * unapproved users can only create their user/resident profiles to apply for
- * membership. The default posture is to deny access.
+ * 'approved' residents, and 'admins'. A single "Super Admin" has irrevocable
+ * root access. Admins have full control, approved residents can access community
+ * content and create alerts, while signed-in but unapproved users can only create
+ * their user/resident profiles to apply for membership. The default posture is to
+ * deny access.
  *
  * Data Structure:
  * The data is organized into several top-level collections: /users, /residents,
@@ -17,6 +18,8 @@
  * Community content like newsletters and events are in their own collections.
  *
  * Key Security Decisions:
+ * - Super Admin: A single user UID is designated as the Super Admin, with full
+ *   and unrestricted access. This is for initial setup and recovery.
  * - Admin Role: A user is an admin if a document with their UID exists in the
  *   /roles_admin collection. This provides a fast, centralized way to manage admins.
  * - Resident Approval: Access to most community content is gated by an `approved`
@@ -67,7 +70,7 @@ service cloud.firestore {
       allow list: if isAdmin() || isApprovedResident() || isSuperAdmin();
       allow create: if isOwner(userId) || isSuperAdmin();
       allow update: if isOwner(userId) || isAdmin() || isSuperAdmin();
-      allow delete: if isOwner(userId) || isAdmin();
+      allow delete: if isOwner(userId) || isAdmin() || isSuperAdmin();
     }
 
     /**
@@ -76,8 +79,8 @@ service cloud.firestore {
      * @principle Any signed-in user can read the list to sign up, but only admins can manage it.
      */
     match /addresses/{addressId} {
-      allow get, list: if isSignedIn() || isAdmin();
-      allow create, update, delete: if isAdmin();
+      allow get, list: if isSignedIn() || isAdmin() || isSuperAdmin();
+      allow create, update, delete: if isAdmin() || isSuperAdmin();
     }
 
     /**
@@ -90,7 +93,7 @@ service cloud.firestore {
       allow list: if isApprovedResident() || isAdmin() || isSuperAdmin();
       allow create: if (isOwner(residentId) && request.resource.data.userId == request.auth.uid && request.resource.data.approved == false) || isSuperAdmin();
       allow update: if isAdmin() || isSuperAdmin();
-      allow delete: if isAdmin() || isOwner(residentId);
+      allow delete: if isAdmin() || isOwner(residentId) || isSuperAdmin();
     }
 
     /**
@@ -100,7 +103,7 @@ service cloud.firestore {
      */
     match /newsletters/{newsletterId} {
       allow get, list: if isApprovedResident() || isAdmin() || isSuperAdmin();
-      allow create, update, delete: if isAdmin();
+      allow create, update, delete: if isAdmin() || isSuperAdmin();
     }
 
     /**
@@ -110,7 +113,7 @@ service cloud.firestore {
      */
     match /events/{eventId} {
       allow get, list: if isApprovedResident() || isAdmin() || isSuperAdmin();
-      allow create, update, delete: if isAdmin();
+      allow create, update, delete: if isAdmin() || isSuperAdmin();
     }
 
     /**
@@ -121,8 +124,8 @@ service cloud.firestore {
     match /alerts/{alertId} {
       allow get, list: if isApprovedResident() || isAdmin() || isSuperAdmin();
       allow create: if isApprovedResident() && request.resource.data.authorId == request.auth.uid && request.resource.data.approved == false;
-      allow update: if isAdmin(); // Only admins can approve/edit alerts
-      allow delete: if isAdmin() || (isExistingDoc() && request.auth.uid == resource.data.authorId);
+      allow update: if isAdmin() || isSuperAdmin();
+      allow delete: if isAdmin() || (isExistingDoc() && request.auth.uid == resource.data.authorId) || isSuperAdmin();
     }
 
     /**
@@ -132,7 +135,7 @@ service cloud.firestore {
      */
     match /rules/{ruleId} {
       allow get, list: if isApprovedResident() || isAdmin() || isSuperAdmin();
-      allow create, update, delete: if isAdmin();
+      allow create, update, delete: if isAdmin() || isSuperAdmin();
     }
 
     /**
@@ -142,7 +145,7 @@ service cloud.firestore {
      */
     match /boardMembers/{residentId} {
         allow get, list: if isApprovedResident() || isAdmin() || isSuperAdmin();
-        allow create, update, delete: if isAdmin();
+        allow create, update, delete: if isAdmin() || isSuperAdmin();
     }
 
     /**
@@ -151,9 +154,9 @@ service cloud.firestore {
      * @principle Only admins can manage other admins. Users can check their own admin status.
      */
     match /roles_admin/{userId} {
-      allow get: if isOwner(userId) || isAdmin();
+      allow get: if isOwner(userId) || isAdmin() || isSuperAdmin();
       allow create: if isAdmin() || isSuperAdmin();
-      allow list, update, delete: if isAdmin();
+      allow list, update, delete: if isAdmin() || isSuperAdmin();
     }
   }
 }
