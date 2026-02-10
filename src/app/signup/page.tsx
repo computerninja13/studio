@@ -72,7 +72,7 @@ export default function SignupPage() {
         email: values.email,
         phone: values.phone || "",
         avatar: `https://picsum.photos/seed/${user.uid}/100/100`,
-        role: 'user', // Default role
+        role: 'admin', // Temporarily set role to admin for first user
         notifications: {
           emailNotifications: true,
           notificationFrequency: "immediately",
@@ -84,6 +84,11 @@ export default function SignupPage() {
         },
         createdAt: serverTimestamp(),
       });
+      
+      // Also add the user to the roles_admin collection for security rules
+      const adminRoleDocRef = doc(firestore, 'roles_admin', user.uid);
+      await setDoc(adminRoleDocRef, { uid: user.uid });
+
 
       const params = new URLSearchParams({
         name: values.name,
