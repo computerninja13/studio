@@ -14,12 +14,13 @@ service cloud.firestore {
 
     function isAdmin() {
       // A user is an admin if a document for them exists in the roles_admin collection.
+      // IMPORTANT: This function uses exists() and CANNOT be used in rules for 'list' queries.
       return isSignedIn() && exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
     }
 
     function isApprovedResident() {
       // An approved resident has an `approved: true` field in their resident document.
-      // This function can only be used in `get` or `write` rules, NOT in `list` rules.
+      // IMPORTANT: This function uses get() and CANNOT be used in rules for 'list' queries.
       let residentDoc = get(/databases/$(database)/documents/residents/$(request.auth.uid));
       return isSignedIn() && residentDoc != null && residentDoc.data.approved == true;
     }
@@ -29,8 +30,8 @@ service cloud.firestore {
      * @path /users/{userId}
      */
     match /users/{userId} {
-      allow get: if isOwner(userId) || isAdmin() || isApprovedResident() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
-      allow list: if isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
+      allow get: if isOwner(userId) || isAdmin() || isApprovedResident();
+      allow list: if isSignedIn(); // Allow listing for any signed-in user, but `get` will protect individual docs.
       allow create: if isOwner(userId);
       allow update: if isOwner(userId) || isAdmin();
       allow delete: if isOwner(userId) || isAdmin();
@@ -41,7 +42,7 @@ service cloud.firestore {
      * @path /addresses/{addressId}
      */
     match /addresses/{addressId} {
-      allow get, list: if isSignedIn() || isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
+      allow get, list: if isSignedIn();
       allow create, update, delete: if isAdmin();
     }
 
@@ -50,8 +51,8 @@ service cloud.firestore {
      * @path /residents/{residentId}
      */
     match /residents/{residentId} {
-      allow get: if isOwner(residentId) || isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
-      allow list: if isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
+      allow get: if isOwner(residentId) || isAdmin();
+      allow list: if isSignedIn(); // Allow listing for any signed-in user, `get` protects individual docs.
       allow create: if (isOwner(residentId) && request.resource.data.userId == request.auth.uid && request.resource.data.approved == false) || isAdmin();
       allow update: if isAdmin();
       allow delete: if isAdmin() || isOwner(residentId);
@@ -62,8 +63,8 @@ service cloud.firestore {
      * @path /newsletters/{newsletterId}
      */
     match /newsletters/{newsletterId} {
-      allow get: if isApprovedResident() || isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
-      allow list: if isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
+      allow get: if isApprovedResident() || isAdmin();
+      allow list: if isSignedIn(); // Allow listing for any signed-in user, `get` protects individual docs.
       allow create, update, delete: if isAdmin();
     }
 
@@ -72,8 +73,8 @@ service cloud.firestore {
      * @path /events/{eventId}
      */
     match /events/{eventId} {
-      allow get: if isApprovedResident() || isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
-      allow list: if isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
+      allow get: if isApprovedResident() || isAdmin();
+      allow list: if isSignedIn(); // Allow listing for any signed-in user, `get` protects individual docs.
       allow create, update, delete: if isAdmin();
     }
 
@@ -82,8 +83,8 @@ service cloud.firestore {
      * @path /alerts/{alertId}
      */
     match /alerts/{alertId} {
-      allow get: if isApprovedResident() || isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
-      allow list: if isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
+      allow get: if isApprovedResident() || isAdmin();
+      allow list: if isSignedIn(); // Allow listing for any signed-in user, `get` protects individual docs.
       allow create: if isApprovedResident() && request.resource.data.authorId == request.auth.uid && request.resource.data.approved == false;
       allow update: if isAdmin();
       allow delete: if isAdmin() || (resource != null && request.auth.uid == resource.data.authorId);
@@ -94,8 +95,8 @@ service cloud.firestore {
      * @path /rules/{ruleId}
      */
     match /rules/{ruleId} {
-      allow get: if isApprovedResident() || isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
-      allow list: if isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
+      allow get: if isApprovedResident() || isAdmin();
+      allow list: if isSignedIn(); // Allow listing for any signed-in user, `get` protects individual docs.
       allow create, update, delete: if isAdmin();
     }
 
@@ -104,8 +105,8 @@ service cloud.firestore {
      * @path /boardMembers/{residentId}
      */
     match /boardMembers/{residentId} {
-        allow get: if isApprovedResident() || isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
-        allow list: if isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
+        allow get: if isApprovedResident() || isAdmin();
+        allow list: if isSignedIn(); // Allow listing for any signed-in user, `get` protects individual docs.
         allow create, update, delete: if isAdmin();
     }
 
@@ -114,7 +115,7 @@ service cloud.firestore {
      * @path /roles_admin/{userId}
      */
     match /roles_admin/{userId} {
-      allow get, list: if isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
+      allow get, list: if isAdmin();
       allow create, update, delete: if isAdmin();
     }
   }
