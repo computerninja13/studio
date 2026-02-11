@@ -30,7 +30,7 @@ import {
 } from "@/components/ui/table";
 import { type Alert } from '@/context/residents-context';
 import { useUser } from "@/context/user-context";
-import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
+import { useCollection, useFirebase, useMemoFirebase, FirestorePermissionError, errorEmitter } from '@/firebase';
 import { collection, query, where, orderBy, limit, doc, writeBatch } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
@@ -178,51 +178,56 @@ function SuperAdminApprovalView() {
     const { firestore } = useFirebase();
     const { toast } = useToast();
 
-    const handlePrepareAccount = async () => {
-        if (!firestore || user.id === 'anonymous') {
+    const handlePrepareAccount = () => {
+        if (!firestore || !user || user.id === 'anonymous') {
             toast({ title: "Error", description: "Could not prepare account. User not found.", variant: "destructive" });
             return;
         }
-        
+    
         const batch = writeBatch(firestore);
         const userDocRef = doc(firestore, 'users', user.id);
         const residentRef = doc(firestore, 'residents', user.id);
         const address = `1 Super Admin Way`;
         const addressRef = doc(firestore, 'addresses', address);
 
-        try {
-            batch.set(addressRef, {}, { merge: true });
-            
-            // Set user with role 'admin'
-            batch.set(userDocRef, {
-                role: 'admin',
-            }, { merge: true });
+        const userData = { role: 'admin' };
+        const residentData = {
+            id: user.id,
+            address: address,
+            approved: true,
+            userId: user.id,
+            email: user.email,
+            name: user.name || 'Admin',
+            requestDate: new Date().toISOString(),
+        };
 
-            // Set resident as 'approved'
-            batch.set(residentRef, {
-                id: user.id,
-                address: address,
-                approved: true,
-                userId: user.id,
-                email: user.email,
-                name: user.name || 'Admin',
-                requestDate: new Date().toISOString(),
-            }, { merge: true });
-            
-            await batch.commit();
-
+        batch.set(addressRef, {}, { merge: true });
+        batch.set(userDocRef, userData, { merge: true });
+        batch.set(residentRef, residentData, { merge: true });
+        
+        batch.commit()
+          .then(() => {
             toast({
                 title: "Super Admin Account Created!",
                 description: "Your account is now a fully approved administrator. The page will now reload.",
             });
-
-            // Add a small delay before reloading to allow Firestore to propagate changes
             setTimeout(() => window.location.reload(), 1000);
-
-        } catch (error: any) {
-            console.error("Error preparing account:", error);
-            toast({ title: "Error", description: `Could not prepare account: ${error.message}`, variant: "destructive" });
-        }
+          })
+          .catch((serverError) => {
+            const permissionError = new FirestorePermissionError({
+              path: 'BATCH_WRITE',
+              operation: 'write',
+              requestResourceData: { 
+                  note: "A batch write failed. One of the following operations was denied.",
+                  operations: [
+                    { path: addressRef.path, data: {} },
+                    { path: userDocRef.path, data: userData },
+                    { path: residentRef.path, data: residentData },
+                  ]
+              },
+            });
+            errorEmitter.emit('permission-error', permissionError);
+          });
     };
 
     return (
