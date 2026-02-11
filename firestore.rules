@@ -11,69 +11,77 @@ service cloud.firestore {
       return request.auth.uid == userId;
     }
 
-    function getUserData(userId) {
-      return get(/databases/$(database)/documents/users/$(userId)).data;
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isApproved() {
+      let residentDoc = get(/databases/$(database)/documents/residents/$(request.auth.uid));
+      return exists(/databases/$(database)/documents/residents/$(request.auth.uid))
+          && residentDoc.data.approved == true;
     }
 
     function isAdmin() {
-      // Check if the user document exists and the role is 'admin'
-      return exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
-    }
-
-    function isApprovedResident() {
-      // Check if the resident document exists and they are approved
-      return exists(/databases/$(database)/documents/residents/$(request.auth.uid)) &&
-             get(/databases/$(database)/documents/residents/$(request.auth.uid)).data.approved == true;
+      let userDoc = get(/databases/$(database)/documents/users/$(request.auth.uid));
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          && userDoc.data.role == 'admin';
     }
 
     // --- Collection-Specific Rules ---
     match /users/{userId} {
-      allow read: if isOwner(userId) || isAdmin() || isApprovedResident();
+      allow read: if isOwner(userId) || isAdmin();
       allow create: if isOwner(userId);
       allow update: if isOwner(userId) || isAdmin();
       allow delete: if isAdmin();
     }
 
     match /residents/{residentId} {
-      // An owner can always read their own resident document. This breaks the circular dependency.
-      allow get: if isOwner(residentId) || isAdmin() || isApprovedResident();
-      allow list: if isAdmin();
+      // Owner can always read their own doc. Breaks circular dependency.
+      allow get: if isOwner(residentId) || isAdmin() || isApproved();
+      allow list: if isAdmin() || isApproved();
+      // Allow any signed-in user to create their own resident doc.
       allow create: if isOwner(residentId);
       allow update: if isOwner(residentId) || isAdmin();
       allow delete: if isAdmin();
     }
     
     match /alerts/{alertId} {
-      allow get: if isApprovedResident() || isAdmin();
-      allow list: if isApprovedResident() || isAdmin();
+      // Any approved resident or admin can read/list alerts.
+      allow read: if isApproved() || isAdmin();
+      // Any signed-in user can create an alert (for approval).
       allow create: if isSignedIn();
-      // Only an admin or the original author can update/delete an alert.
-      allow update, delete: if isAdmin() || (isApprovedResident() && request.auth.uid == resource.data.authorId);
+      // Only an admin or the original author can update/delete.
+      allow update, delete: if isAdmin() || (isApproved() && request.auth.uid == resource.data.authorId);
     }
 
     match /addresses/{addressId} {
+      // Any signed-in user can read the list of valid addresses for signup.
       allow read: if isSignedIn();
+      // Only admins can modify the address list.
       allow write: if isAdmin();
     }
 
     match /boardMembers/{memberId} {
-      allow read: if isApprovedResident() || isAdmin();
+      // Any approved resident or admin can read board member info.
+      allow read: if isApproved() || isAdmin();
       allow write: if isAdmin();
     }
 
     match /events/{eventId} {
-      allow read: if isApprovedResident() || isAdmin();
+      // Any approved resident or admin can read event info.
+      allow read: if isApproved() || isAdmin();
       allow write: if isAdmin();
     }
 
     match /newsletters/{newsletterId} {
-      allow read: if isApprovedResident() || isAdmin();
+      // Any approved resident or admin can read newsletters.
+      allow read: if isApproved() || isAdmin();
       allow write: if isAdmin();
     }
 
     match /rules/{ruleId} {
-      allow read: if isApprovedResident() || isAdmin();
+      // Any approved resident or admin can read rules.
+      allow read: if isApproved() || isAdmin();
       allow write: if isAdmin();
     }
   }
