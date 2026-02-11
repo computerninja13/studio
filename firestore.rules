@@ -13,39 +13,42 @@ service cloud.firestore {
 
     // This function can only be used safely in 'get' rules, not 'list' rules.
     function isApproved() {
-      let residentDoc = get(/databases/$(database)/documents/residents/$(request.auth.uid));
+      // This is safe because a user can always get their own resident doc via the isOwner() check below.
       return exists(/databases/$(database)/documents/residents/$(request.auth.uid))
-          && residentDoc.data.approved == true;
+          && get(/databases/$(database)/documents/residents/$(request.auth.uid)).data.approved == true;
     }
     
     // This function can only be used safely in 'get' rules, not 'list' rules.
     function isAdmin() {
-      let userDoc = get(/databases/$(database)/documents/users/$(request.auth.uid));
       return exists(/databases/$(database)/documents/users/$(request.auth.uid))
-          && userDoc.data.role == 'admin';
+          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
     // --- Collection-Specific Rules ---
     match /users/{userId} {
-      allow read: if isOwner(userId) || isAdmin();
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isSignedIn();
       allow create: if isOwner(userId);
       allow update: if isOwner(userId) || isAdmin();
       allow delete: if isAdmin();
     }
 
     match /residents/{residentId} {
-      // Owner can always read their own doc. This breaks the circular dependency.
-      allow get: if isOwner(residentId) || isAdmin();
-      // Signed-in users can list residents; list will be filtered by server based on 'get' rules.
+      // Owner can always read their own doc. Admins can read any. Approved users can read any (for directory).
+      // Crucially, isOwner() breaks the circular dependency that was causing crashes.
+      allow get: if isOwner(residentId) || isAdmin() || isApproved();
+      // Any signed-in user can query the residents collection. This is a safe 'list' rule.
       allow list: if isSignedIn();
-      // Allow any signed-in user to create their own resident doc for approval.
+      // A user can create their own resident document for approval.
       allow create: if isOwner(residentId);
+      // Owner or admin can update.
       allow update: if isOwner(residentId) || isAdmin();
+      // Only admins can delete.
       allow delete: if isAdmin();
     }
     
     match /alerts/{alertId} {
-      // Any approved resident or admin can read individual alerts.
+      // Approved residents and admins can get individual alerts.
       allow get: if isApproved() || isAdmin();
       // Any signed-in user can query for alerts. The server will only return docs they have 'get' access to.
       allow list: if isSignedIn();

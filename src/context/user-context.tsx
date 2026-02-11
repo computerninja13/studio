@@ -77,38 +77,35 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
       return null;
     }
     
-    // Base user from Auth, always available
     const safeUser: User = {
         id: authUser.uid,
         email: authUser.email || "",
         name: authUser.displayName || "New User",
         avatar: authUser.photoURL || `https://picsum.photos/seed/${authUser.uid}/100/100`,
-        role: 'user', // Default to 'user'
+        role: 'user', 
         phone: authUser.phoneNumber || "",
-        approved: false, // Default to not approved
-        notifications: { // Default notifications
+        approved: false, 
+        notifications: { 
             emailNotifications: true,
             notificationFrequency: 'immediately',
         },
-        subscriptions: { // Default subscriptions
+        subscriptions: { 
             newsletters: true,
             events: true,
             alerts: true,
         },
     };
 
-    // If profile data from Firestore is loaded, merge it
     if (profileData) {
         if (typeof profileData.name === 'string') safeUser.name = profileData.name;
         if (typeof profileData.email === 'string') safeUser.email = profileData.email;
         if (typeof profileData.avatar === 'string') safeUser.avatar = profileData.avatar;
-        if (profileData.role === 'admin') safeUser.role = 'admin';
+        if (profileData.role === 'admin' || profileData.role === 'user') safeUser.role = profileData.role;
         if (typeof profileData.phone === 'string') safeUser.phone = profileData.phone;
         if (profileData.notifications) safeUser.notifications = { ...safeUser.notifications, ...profileData.notifications };
         if (profileData.subscriptions) safeUser.subscriptions = { ...safeUser.subscriptions, ...profileData.subscriptions };
     }
     
-    // If resident data from Firestore is loaded, merge it
     if(residentData) {
         if(typeof residentData.approved === 'boolean') safeUser.approved = residentData.approved;
     }
@@ -152,7 +149,6 @@ export function useUser() {
   };
 }
 
-// This hook now returns the update functions directly
 export function useUserDispatch() {
   const context = useContext(UserContext);
   if (context === undefined) {

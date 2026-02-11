@@ -31,7 +31,7 @@ import {
 import { type Alert } from '@/context/residents-context';
 import { useUser } from "@/context/user-context";
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
-import { collection, query, where, orderBy, limit, doc, writeBatch, serverTimestamp } from 'firebase/firestore';
+import { collection, query, where, orderBy, limit, doc, writeBatch } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 
@@ -195,21 +195,7 @@ function SuperAdminApprovalView() {
             
             // Set user with role 'admin'
             batch.set(userDocRef, {
-                id: user.id,
-                name: user.name || 'Admin',
-                email: user.email,
-                avatar: user.avatar || `https://picsum.photos/seed/${user.id}/100/100`,
                 role: 'admin',
-                createdAt: serverTimestamp(),
-                 notifications: {
-                    emailNotifications: true,
-                    notificationFrequency: "immediately",
-                },
-                subscriptions: {
-                    newsletters: true,
-                    events: true,
-                    alerts: true,
-                },
             }, { merge: true });
 
             // Set resident as 'approved'
@@ -220,7 +206,7 @@ function SuperAdminApprovalView() {
                 userId: user.id,
                 email: user.email,
                 name: user.name || 'Admin',
-                requestDate: serverTimestamp(),
+                requestDate: new Date().toISOString(),
             }, { merge: true });
             
             await batch.commit();
@@ -230,7 +216,8 @@ function SuperAdminApprovalView() {
                 description: "Your account is now a fully approved administrator. The page will now reload.",
             });
 
-            window.location.reload();
+            // Add a small delay before reloading to allow Firestore to propagate changes
+            setTimeout(() => window.location.reload(), 1000);
 
         } catch (error: any) {
             console.error("Error preparing account:", error);

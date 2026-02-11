@@ -38,7 +38,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
 import { useUser } from "@/context/user-context";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { collection, addDoc, serverTimestamp, query, where, orderBy, doc, deleteDoc } from "firebase/firestore";
+import { collection, addDoc, query, where, orderBy, doc, deleteDoc } from "firebase/firestore";
 import { Skeleton } from "@/components/ui/skeleton";
 
 function AlertSkeleton() {
@@ -79,10 +79,11 @@ export default function AlertsPage() {
   const [newAlert, setNewAlert] = useState(initialNewAlertState);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // The query will only be created if the user is approved.
   const alertsQuery = useMemoFirebase(() => {
-    if (isUserLoading || !firestore) return null; // Wait for user and firestore
+    if (isUserLoading || !firestore || !user.approved) return null; 
     return query(collection(firestore, "alerts"), where("approved", "==", true), orderBy("timestamp", "desc"));
-  }, [firestore, isUserLoading]);
+  }, [firestore, isUserLoading, user.approved]);
 
   const { data: alerts, isLoading: alertsLoading } = useCollection<Alert>(alertsQuery);
 
@@ -206,7 +207,7 @@ export default function AlertsPage() {
                 <p className="text-sm text-muted-foreground">
                 You must be an approved resident to view neighborhood alerts.
                 </p>
-                {user.id !== 'anonymous' && <p className="text-xs text-muted-foreground mt-2">Your request to join is still pending approval.</p>}
+                {user.id !== 'anonymous' && !user.approved && <p className="text-xs text-muted-foreground mt-2">Your request to join is still pending approval.</p>}
             </div>
             </div>
         </>
