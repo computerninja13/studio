@@ -10,7 +10,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { type Alert } from "@/context/residents-context";
+import { type Alert, type Resident } from "@/context/residents-context";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,7 +35,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { PlusCircle, Image as ImageIcon, Mail, Phone, User, Trash2 } from "lucide-react";
 import { useState, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { useUser, useCollection, useFirebase, useMemoFirebase } from "@/firebase";
+import { useUser as useAuthUser, useCollection, useFirebase, useMemoFirebase, useDoc } from "@/firebase";
+import { useUser } from "@/context/user-context";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { collection, addDoc, serverTimestamp, query, where, orderBy, doc, deleteDoc } from "firebase/firestore";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -63,7 +64,8 @@ function AlertSkeleton() {
 
 export default function AlertsPage() {
   const { firestore } = useFirebase();
-  const user = useUser();
+  const { user: authUser, isUserLoading: authLoading } = useAuthUser();
+  const user = useUser(); // The user from context with role info
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   
@@ -78,12 +80,21 @@ export default function AlertsPage() {
   const [newAlert, setNewAlert] = useState(initialNewAlertState);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const alertsQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return query(collection(firestore, "alerts"), where("approved", "==", true), orderBy("timestamp", "desc"));
-  }, [firestore]);
-  const { data: alerts, isLoading: alertsLoading } = useCollection<Alert>(alertsQuery);
+  // Get resident doc to check for approval
+  const residentDocRef = useMemoFirebase(() => {
+    if (!firestore || !authUser?.uid) return null;
+    return doc(firestore, 'residents', authUser.uid);
+  }, [firestore, authUser?.uid]);
 
+  const { data: resident, isLoading: residentLoading } = useDoc<Resident>(residentDocRef);
+  const isApproved = resident?.approved === true;
+
+  const alertsQuery = useMemoFirebase(() => {
+    if (!firestore || !isApproved) return null; // This prevents the query from running if not approved
+    return query(collection(firestore, "alerts"), where("approved", "==", true), orderBy("timestamp", "desc"));
+  }, [firestore, isApproved]);
+
+  const { data: alerts, isLoading: alertsLoading } = useCollection<Alert>(alertsQuery);
 
   const handlePhotoChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -106,7 +117,7 @@ export default function AlertsPage() {
       });
       return;
     }
-     if (!firestore || !user || user.id === 'anonymous') {
+     if (!firestore || !authUser || authUser.uid === 'anonymous') {
       toast({
         title: "Authentication Error",
         description: "You must be logged in to create an alert.",
@@ -117,7 +128,7 @@ export default function AlertsPage() {
 
     try {
         await addDoc(collection(firestore, 'alerts'), {
-            authorId: user.id,
+            authorId: authUser.uid,
             author: user.name,
             authorEmail: user.email,
             authorPhone: user.phone,
@@ -158,7 +169,6 @@ export default function AlertsPage() {
     }
   }
 
-
   const getBadgeVariant = (category: string) => {
     switch (category) {
       case "Lost/Found Pet":
@@ -172,6 +182,31 @@ export default function AlertsPage() {
         return "outline";
     }
   };
+  
+  const pageLoading = authLoading || residentLoading;
+
+  if (!isApproved && !pageLoading) {
+      return (
+        <>
+            <div className="flex items-center justify-between">
+                <h1 className="text-lg font-semibold md:text-2xl font-headline">
+                Neighborhood Alerts
+                </h1>
+            </div>
+            <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed shadow-sm">
+            <div className="flex flex-col items-center gap-1 text-center p-4">
+                <h3 className="text-2xl font-bold tracking-tight">
+                Access Denied
+                </h3>
+                <p className="text-sm text-muted-foreground">
+                You must be an approved resident to view neighborhood alerts.
+                </p>
+                <p className="text-xs text-muted-foreground mt-2">Your request to join is still pending approval.</p>
+            </div>
+            </div>
+        </>
+      )
+  }
 
   return (
     <>
@@ -354,4 +389,3 @@ export default function AlertsPage() {
   );
 }
 
-    
