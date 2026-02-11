@@ -300,16 +300,6 @@
             "schema": { "$ref": "#/backend/entities/BoardMember" },
             "description": "Stores information about board members."
         }
-      },
-      {
-        "path": "/roles_admin/{userId}",
-        "definition": {
-          "entityName": "User",
-          "schema": {
-            "$ref": "#/backend/entities/User"
-          },
-          "description": "Collection to store UIDs of admin users. Existence of a document indicates admin role."
-        }
       }
     ]
   }

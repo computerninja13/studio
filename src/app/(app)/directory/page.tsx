@@ -14,7 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { useUser as useAuthUser } from '@/context/user-context';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
-import { collection, doc, deleteDoc, setDoc } from 'firebase/firestore';
+import { collection, doc, deleteDoc, setDoc, writeBatch } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { User } from '@/context/user-context';
 
@@ -40,14 +40,8 @@ function ManageResidentDialog({ resident }: { resident: DisplayResident }) {
         setCurrentRole(newRole); // Optimistic UI update
 
         const userDocRef = doc(firestore, 'users', resident.userId);
-        const adminRoleDocRef = doc(firestore, 'roles_admin', resident.userId);
         
         try {
-            if (newRole === 'admin') {
-                await setDoc(adminRoleDocRef, { uid: resident.userId });
-            } else {
-                await deleteDoc(adminRoleDocRef);
-            }
             await setDoc(userDocRef, { role: newRole }, { merge: true });
 
             toast({
@@ -202,14 +196,15 @@ export default function DirectoryPage() {
     const handleDeleteResident = async (resident: DisplayResident) => {
         if (!firestore) return;
         
+        const batch = writeBatch(firestore);
         const residentDocRef = doc(firestore, 'residents', resident.residentId);
         const userDocRef = doc(firestore, 'users', resident.userId);
-        const adminRoleRef = doc(firestore, 'roles_admin', resident.userId);
+        
+        batch.delete(residentDocRef);
+        batch.delete(userDocRef);
 
         try {
-            await deleteDoc(residentDocRef);
-            await deleteDoc(userDocRef);
-            await deleteDoc(adminRoleRef); // Attempt to delete from admin role just in case
+            await batch.commit();
             toast({
                 title: "Household Deleted",
                 description: `The household at ${resident.address} has been removed.`,

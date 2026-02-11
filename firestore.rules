@@ -14,7 +14,7 @@ service cloud.firestore {
 
     function isAdmin() {
       // NOTE: THIS FUNCTION CANNOT BE USED IN RULES FOR 'list' QUERIES
-      return isSignedIn() && exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
+      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
     
     function isApproved() {
@@ -22,20 +22,16 @@ service cloud.firestore {
       return isSignedIn() && get(/databases/$(database)/documents/residents/$(request.auth.uid)).data.approved == true;
     }
 
-    function isSuperAdmin() {
-      return request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
-    }
-
     /**
      * @description Stores basic user profile and preference information.
      * @path /users/{userId}
      */
     match /users/{userId} {
-      allow list: if isSignedIn() || isSuperAdmin();
-      allow get: if isOwner(userId) || isAdmin() || isSuperAdmin();
-      allow create: if isOwner(userId) || isSuperAdmin();
-      allow update: if isOwner(userId) || isAdmin() || isSuperAdmin();
-      allow delete: if isOwner(userId) || isAdmin() || isSuperAdmin();
+      allow list: if isSignedIn();
+      allow get: if isSignedIn();
+      allow create: if isOwner(userId);
+      allow update: if isOwner(userId) || isAdmin();
+      allow delete: if isOwner(userId) || isAdmin();
     }
 
     /**
@@ -43,8 +39,9 @@ service cloud.firestore {
      * @path /addresses/{addressId}
      */
     match /addresses/{addressId} {
-      allow read: if isSignedIn() || isSuperAdmin();
-      allow create, update, delete: if isAdmin() || isSuperAdmin();
+      allow list: if isSignedIn();
+      allow get: if isSignedIn();
+      allow create, update, delete: if isAdmin();
     }
 
     /**
@@ -52,11 +49,11 @@ service cloud.firestore {
      * @path /residents/{residentId}
      */
     match /residents/{residentId} {
-      allow list: if isSignedIn() || isSuperAdmin();
-      allow get: if isOwner(residentId) || isAdmin() || isSuperAdmin();
-      allow create: if (isOwner(residentId) && request.resource.data.userId == request.auth.uid && request.resource.data.approved == false) || isAdmin() || isSuperAdmin();
-      allow update: if isAdmin() || isSuperAdmin();
-      allow delete: if isAdmin() || isOwner(residentId) || isSuperAdmin();
+      allow list: if isSignedIn();
+      allow get: if isOwner(residentId) || isAdmin();
+      allow create: if (isOwner(residentId) && request.resource.data.userId == request.auth.uid && request.resource.data.approved == false);
+      allow update: if isAdmin();
+      allow delete: if isAdmin() || isOwner(residentId);
     }
 
     /**
@@ -64,9 +61,9 @@ service cloud.firestore {
      * @path /newsletters/{newsletterId}
      */
     match /newsletters/{newsletterId} {
-      allow list: if isSignedIn() || isSuperAdmin();
-      allow get: if isApproved() || isAdmin() || isSuperAdmin();
-      allow create, update, delete: if isAdmin() || isSuperAdmin();
+      allow list: if isSignedIn();
+      allow get: if isApproved() || isAdmin();
+      allow create, update, delete: if isAdmin();
     }
 
     /**
@@ -74,9 +71,9 @@ service cloud.firestore {
      * @path /events/{eventId}
      */
     match /events/{eventId} {
-      allow list: if isSignedIn() || isSuperAdmin();
-      allow get: if isApproved() || isAdmin() || isSuperAdmin();
-      allow create, update, delete: if isAdmin() || isSuperAdmin();
+      allow list: if isSignedIn();
+      allow get: if isApproved() || isAdmin();
+      allow create, update, delete: if isAdmin();
     }
 
     /**
@@ -84,11 +81,11 @@ service cloud.firestore {
      * @path /alerts/{alertId}
      */
     match /alerts/{alertId} {
-      allow list: if isSignedIn() || isSuperAdmin();
-      allow get: if isApproved() || isAdmin() || isSuperAdmin();
-      allow create: if (isApproved() && request.resource.data.authorId == request.auth.uid && request.resource.data.approved == false) || isSuperAdmin();
-      allow update: if isAdmin() || isSuperAdmin();
-      allow delete: if (isAdmin() || (resource != null && request.auth.uid == resource.data.authorId)) || isSuperAdmin();
+      allow list: if isSignedIn();
+      allow get: if isApproved() || isAdmin();
+      allow create: if (isApproved() && request.resource.data.authorId == request.auth.uid && request.resource.data.approved == false);
+      allow update: if isAdmin();
+      allow delete: if isAdmin() || (resource != null && request.auth.uid == resource.data.authorId);
     }
 
     /**
@@ -96,9 +93,9 @@ service cloud.firestore {
      * @path /rules/{ruleId}
      */
     match /rules/{ruleId} {
-      allow list: if isSignedIn() || isSuperAdmin();
-      allow get: if isApproved() || isAdmin() || isSuperAdmin();
-      allow create, update, delete: if isAdmin() || isSuperAdmin();
+      allow list: if isSignedIn();
+      allow get: if isApproved() || isAdmin();
+      allow create, update, delete: if isAdmin();
     }
 
     /**
@@ -106,18 +103,9 @@ service cloud.firestore {
      * @path /boardMembers/{residentId}
      */
     match /boardMembers/{residentId} {
-        allow list: if isSignedIn() || isSuperAdmin();
-        allow get: if isApproved() || isAdmin() || isSuperAdmin();
-        allow create, update, delete: if isAdmin() || isSuperAdmin();
-    }
-
-    /**
-     * @description Manages admin roles. Existence of a doc here grants admin rights.
-     * @path /roles_admin/{userId}
-     */
-    match /roles_admin/{userId} {
-      allow get, list: if isAdmin() || isSuperAdmin();
-      allow create, update, delete: if isAdmin() || isSuperAdmin();
+        allow list: if isSignedIn();
+        allow get: if isApproved() || isAdmin();
+        allow create, update, delete: if isAdmin();
     }
   }
 }
