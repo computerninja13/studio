@@ -13,22 +13,24 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    // This function uses get() and is ONLY safe for get/create/update/delete rules.
-    function getUserData(userId) {
-      return get(/databases/$(database)/documents/users/$(userId)).data;
+    function getRequestingUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
 
-    // This function uses get() and is ONLY safe for get/create/update/delete rules.
-    function getResidentData(residentId) {
-      return get(/databases/$(database)/documents/residents/$(residentId)).data;
+    function getRequestingResidentData() {
+        return get(/databases/$(database)/documents/residents/$(request.auth.uid)).data;
     }
 
     function isAdmin() {
-      return isSignedIn() && getUserData(request.auth.uid).role == 'admin';
+      let userData = getRequestingUserData();
+      // Safely check for existence of role field and its value.
+      return isSignedIn() && ('role' in userData) && userData.role == 'admin';
     }
 
     function isApproved() {
-      return isSignedIn() && getResidentData(request.auth.uid).approved == true;
+      let residentData = getRequestingResidentData();
+      // Safely check for existence of approved field and its value.
+      return isSignedIn() && ('approved' in residentData) && residentData.approved == true;
     }
 
     match /users/{userId} {
@@ -46,8 +48,8 @@ service cloud.firestore {
 
     match /residents/{residentId} {
       allow list: if isSignedIn();
-      // For the directory to work, approved users need to be able to get other resident docs.
-      allow get: if isApproved() || isAdmin();
+      // A user can get their own doc, an approved resident can get any for the directory, and an admin can get any.
+      allow get: if isOwner(residentId) || isApproved() || isAdmin();
       allow create: if (isOwner(residentId) && request.resource.data.userId == request.auth.uid && request.resource.data.approved == false);
       allow update: if isAdmin();
       allow delete: if isAdmin() || isOwner(residentId);
@@ -66,8 +68,6 @@ service cloud.firestore {
     }
 
     match /alerts/{alertId} {
-      // CRITICAL FIX: Allow any signed-in user to query. 
-      // The server will filter results based on the 'get' rule.
       allow list: if isSignedIn();
       allow get: if isApproved() || isAdmin();
       allow create: if (isApproved() && request.resource.data.authorId == request.auth.uid && request.resource.data.approved == false);
