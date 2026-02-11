@@ -268,32 +268,28 @@ function PendingApprovalView() {
     );
 }
 
-export default function Dashboard() {
-    const { user, isLoading: isUserLoading } = useUser();
+function DashboardContents() {
     const { firestore } = useFirebase();
 
-    const isApproved = user?.approved ?? false;
-    const isSuperAdminUID = user?.id === 'gGG007LjZwMY7kf57FXi6m2jvTV2';
-
     const recentAlertsQuery = useMemoFirebase(() => 
-        (firestore && isApproved) ? query(collection(firestore, 'alerts'), where('approved', '==', true), orderBy('timestamp', 'desc'), limit(3)) : null
-    , [firestore, isApproved]);
+        firestore ? query(collection(firestore, 'alerts'), where('approved', '==', true), orderBy('timestamp', 'desc'), limit(3)) : null
+    , [firestore]);
 
     const allAlertsQuery = useMemoFirebase(() => 
-        (firestore && isApproved) ? query(collection(firestore, 'alerts'), where('approved', '==', true)) : null
-    , [firestore, isApproved]);
+        firestore ? query(collection(firestore, 'alerts'), where('approved', '==', true)) : null
+    , [firestore]);
   
     const newslettersQuery = useMemoFirebase(() => 
-        (firestore && isApproved) ? collection(firestore, 'newsletters') : null
-    , [firestore, isApproved]);
+        firestore ? collection(firestore, 'newsletters') : null
+    , [firestore]);
 
     const eventsQuery = useMemoFirebase(() => 
-        (firestore && isApproved) ? collection(firestore, 'events') : null
-    , [firestore, isApproved]);
+        firestore ? collection(firestore, 'events') : null
+    , [firestore]);
   
     const residentsQuery = useMemoFirebase(() => 
-        (firestore && isApproved) ? query(collection(firestore, 'residents'), where('approved', '==', true)) : null
-    , [firestore, isApproved]);
+        firestore ? query(collection(firestore, 'residents'), where('approved', '==', true)) : null
+    , [firestore]);
 
     const { data: recentAlerts, isLoading: recentAlertsLoading } = useCollection<Alert>(recentAlertsQuery);
     const { data: allAlertsData, isLoading: allAlertsLoading } = useCollection(allAlertsQuery);
@@ -301,10 +297,30 @@ export default function Dashboard() {
     const { data: eventsData, isLoading: eventsLoading } = useCollection(eventsQuery);
     const { data: residentsData, isLoading: residentsDataLoading } = useCollection(residentsQuery);
     
-    const isDashboardDataLoading = isApproved && (recentAlertsLoading || allAlertsLoading || newslettersLoading || eventsLoading || residentsDataLoading);
+    const isDashboardDataLoading = recentAlertsLoading || allAlertsLoading || newslettersLoading || eventsLoading || residentsDataLoading;
+
+    if (isDashboardDataLoading) {
+        return <DashboardSkeleton />;
+    }
+
+    const stats = {
+      residents: residentsData?.length ?? 0,
+      events: eventsData?.length ?? 0,
+      newsletters: newslettersData?.length ?? 0,
+      alerts: allAlertsData?.length ?? 0,
+    };
+    return <FullDashboardView stats={stats} recentAlerts={recentAlerts} />;
+}
+
+
+export default function Dashboard() {
+    const { user, isLoading: isUserLoading } = useUser();
+
+    const isApproved = user?.approved ?? false;
+    const isSuperAdminUID = user?.id === 'gGG007LjZwMY7kf57FXi6m2jvTV2';
 
     const renderContent = () => {
-        if (isUserLoading || (isApproved && isDashboardDataLoading)) {
+        if (isUserLoading) {
             return <DashboardSkeleton />;
         }
         
@@ -313,13 +329,7 @@ export default function Dashboard() {
         }
         
         if (isApproved) {
-            const stats = {
-              residents: residentsData?.length ?? 0,
-              events: eventsData?.length ?? 0,
-              newsletters: newslettersData?.length ?? 0,
-              alerts: allAlertsData?.length ?? 0,
-            };
-            return <FullDashboardView stats={stats} recentAlerts={recentAlerts} />;
+            return <DashboardContents />;
         }
         
         return <PendingApprovalView />;
@@ -341,3 +351,5 @@ export default function Dashboard() {
         </>
     );
 }
+
+    
