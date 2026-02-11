@@ -1,8 +1,7 @@
-
 "use client";
 
-import { useState, useMemo } from 'react';
-import { Check, ChevronsUpDown, Home, Shield, limit } from "lucide-react";
+import { useState, useMemo, useEffect } from 'react';
+import { Check, ChevronsUpDown, Home, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -27,9 +26,10 @@ import {
 import { cn } from "@/lib/utils";
 import { useToast } from '@/hooks/use-toast';
 import { useFirebase, useUser, useCollection, useMemoFirebase, FirestorePermissionError, errorEmitter } from '@/firebase';
-import { doc, setDoc, serverTimestamp, collection, query, where, getDocs, writeBatch } from 'firebase/firestore';
+import { doc, setDoc, serverTimestamp, collection, query, where, getDocs, writeBatch, limit } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { User } from '@/context/user-context';
+
 
 function PendingApprovalSkeleton() {
     return (
@@ -52,16 +52,15 @@ function PendingApprovalSkeleton() {
     )
 }
 
-// This view is shown when NO approved residents exist in the system.
-function SuperAdminSetupView({ user }: { user: User }) {
+function SuperAdminSetupView({ user, onComplete }: { user: User; onComplete: () => void }) {
     const { firestore } = useFirebase();
     const { toast } = useToast();
     const [isLoading, setIsLoading] = useState(false);
 
     const handlePrepareAccount = async () => {
       setIsLoading(true);
-      if (!firestore || !user || user.id === 'anonymous') {
-          toast({ title: "Error", description: "Could not prepare account. User not found or not logged in.", variant: "destructive" });
+      if (!firestore || !user?.id || user.id === 'anonymous') {
+          toast({ title: "Authentication Error", description: "You must be logged in to prepare the account.", variant: "destructive" });
           setIsLoading(false);
           return;
       }
@@ -119,7 +118,7 @@ function SuperAdminSetupView({ user }: { user: User }) {
               title: "Super Admin Account Created!",
               description: "Your account is now a fully approved administrator. The page will now reload.",
           });
-          setTimeout(() => window.location.reload(), 1000);
+          onComplete();
 
       } catch (error) {
           console.error("Error preparing admin account:", error);
@@ -156,13 +155,13 @@ function SuperAdminSetupView({ user }: { user: User }) {
     );
 }
 
-// This view is shown when other approved residents already exist.
 function StandardApprovalRequestView({ user }: { user: User }) {
     const { firestore } = useFirebase();
     const { toast } = useToast();
     const [open, setOpen] = useState(false);
     const [value, setValue] = useState("");
     const [requestSent, setRequestSent] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     const addressesQuery = useMemoFirebase(() => {
         if (!firestore) return null;
@@ -173,35 +172,46 @@ function StandardApprovalRequestView({ user }: { user: User }) {
     const availableAddresses = useMemo(() => addressDocs?.map(doc => doc.id).sort() || [], [addressDocs]);
 
     const handleSubmit = async () => {
+        setIsSubmitting(true);
         if (!value) {
             toast({ title: "No Address Selected", description: "Please select your address.", variant: "destructive" });
+            setIsSubmitting(false);
             return;
         }
-        if (!firestore || !user || user.id === 'anonymous') {
+        if (!firestore || !user?.id || user.id === 'anonymous') {
             toast({ title: "Authentication Error", description: "You must be logged in to submit a request.", variant: "destructive" });
+            setIsSubmitting(false);
             return;
         }
 
-        const q = query(collection(firestore, 'residents'), where("address", "==", value));
-        const querySnapshot = await getDocs(q);
-        if (!querySnapshot.empty) {
-            toast({ title: "Address Already Registered", description: "This address is already in use.", variant: "destructive" });
-            return;
-        }
+        try {
+            const q = query(collection(firestore, 'residents'), where("address", "==", value));
+            const querySnapshot = await getDocs(q);
+            if (!querySnapshot.empty) {
+                toast({ title: "Address Already Registered", description: "This address is already in use.", variant: "destructive" });
+                setIsSubmitting(false);
+                return;
+            }
 
-        const residentDocRef = doc(firestore, 'residents', user.id);
-        await setDoc(residentDocRef, {
-            id: user.id,
-            name: user.name,
-            email: user.email,
-            phone: user.phone || null,
-            address: value,
-            approved: false,
-            userId: user.id,
-            requestDate: serverTimestamp(),
-        });
-        setRequestSent(true);
-        toast({ title: "Request Sent!", description: "Your request has been sent for approval." });
+            const residentDocRef = doc(firestore, 'residents', user.id);
+            await setDoc(residentDocRef, {
+                id: user.id,
+                name: user.name,
+                email: user.email,
+                phone: user.phone || null,
+                address: value,
+                approved: false,
+                userId: user.id,
+                requestDate: serverTimestamp(),
+            });
+            setRequestSent(true);
+            toast({ title: "Request Sent!", description: "Your request has been sent for approval." });
+        } catch (error) {
+             console.error("Error sending approval request:", error);
+             toast({ title: "Error", description: "Could not send approval request. Please try again.", variant: "destructive" });
+        } finally {
+            setIsSubmitting(false);
+        }
     }
 
     return (
@@ -244,8 +254,8 @@ function StandardApprovalRequestView({ user }: { user: User }) {
                     </Command>
                   </PopoverContent>
                 </Popover>
-                <Button onClick={handleSubmit} className="w-full">
-                  Request to Join
+                <Button onClick={handleSubmit} disabled={isSubmitting} className="w-full">
+                  {isSubmitting ? "Sending Request..." : "Request to Join"}
                 </Button>
               </>
             )}
@@ -259,31 +269,44 @@ function StandardApprovalRequestView({ user }: { user: User }) {
       );
 }
 
-export function PendingApprovalForm() {
-  const { firestore } = useFirebase();
-  const { user, isLoading: isUserLoading } = useUser();
-  
-  const approvedResidentsQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    // We only need to know if the collection is empty or not
-    return query(collection(firestore, 'residents'), where('approved', '==', true), limit(1));
-  }, [firestore]);
-  
-  const { data: approvedResidents, isLoading: approvedResidentsLoading } = useCollection(approvedResidentsQuery);
-  
-  const isLoading = isUserLoading || approvedResidentsLoading;
+function ApprovalFormStateController({ user, onComplete }: { user: User; onComplete: () => void }) {
+    const { firestore } = useFirebase();
+    
+    const approvedResidentsQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return query(collection(firestore, 'residents'), where('approved', '==', true), limit(1));
+    }, [firestore]);
+    
+    const { data: approvedResidents, isLoading: approvedResidentsLoading } = useCollection(approvedResidentsQuery);
+    
+    if (approvedResidentsLoading) {
+        return <PendingApprovalSkeleton />;
+    }
 
-  if (isLoading || user.id === 'anonymous') {
+    const systemHasApprovedResidents = approvedResidents && approvedResidents.length > 0;
+
+    if (!systemHasApprovedResidents) {
+        return <SuperAdminSetupView user={user} onComplete={onComplete} />;
+    } else {
+        return <StandardApprovalRequestView user={user} />;
+    }
+}
+
+
+export function PendingApprovalForm() {
+  const { user, isLoading } = useUser();
+  const [isComplete, setIsComplete] = useState(false);
+  
+  useEffect(() => {
+      if (isComplete) {
+          const timer = setTimeout(() => window.location.reload(), 1000);
+          return () => clearTimeout(timer);
+      }
+  }, [isComplete]);
+
+  if (isLoading || !user) {
     return <PendingApprovalSkeleton />;
   }
 
-  const systemHasApprovedResidents = approvedResidents && approvedResidents.length > 0;
-
-  if (!systemHasApprovedResidents) {
-    // If no approved residents exist in the entire system, show the admin setup view.
-    return <SuperAdminSetupView user={user} />;
-  } else {
-    // Otherwise, show the standard form for a user to request access.
-    return <StandardApprovalRequestView user={user} />;
-  }
+  return <ApprovalFormStateController user={user} onComplete={() => setIsComplete(true)} />;
 }
