@@ -27,17 +27,9 @@ service cloud.firestore {
              get(/databases/$(database)/documents/residents/$(request.auth.uid)).data.approved == true;
     }
 
-    // --- Global Read Rule ---
-    // Allow any signed-in user to *attempt* to list documents from a collection.
-    // The server will then enforce the document-level 'get' rules on the results.
-    // This is the definitive fix for the "Missing or insufficient permissions" on 'list' operations.
-    match /{document=**} {
-      allow list: if isSignedIn();
-    }
-
     // --- Collection-Specific Rules ---
     match /users/{userId} {
-      allow get: if isSignedIn();
+      allow read: if isOwner(userId) || isAdmin() || isApprovedResident();
       allow create: if isOwner(userId);
       allow update: if isOwner(userId) || isAdmin();
       allow delete: if isAdmin();
@@ -46,6 +38,7 @@ service cloud.firestore {
     match /residents/{residentId} {
       // An owner can always read their own resident document. This breaks the circular dependency.
       allow get: if isOwner(residentId) || isAdmin() || isApprovedResident();
+      allow list: if isAdmin();
       allow create: if isOwner(residentId);
       allow update: if isOwner(residentId) || isAdmin();
       allow delete: if isAdmin();
@@ -53,6 +46,7 @@ service cloud.firestore {
     
     match /alerts/{alertId} {
       allow get: if isApprovedResident() || isAdmin();
+      allow list: if isApprovedResident() || isAdmin();
       allow create: if isSignedIn();
       // Only an admin or the original author can update/delete an alert.
       allow update, delete: if isAdmin() || (isApprovedResident() && request.auth.uid == resource.data.authorId);
@@ -64,23 +58,23 @@ service cloud.firestore {
     }
 
     match /boardMembers/{memberId} {
-      allow get: if isApprovedResident() || isAdmin();
-      allow create, update, delete: if isAdmin();
+      allow read: if isApprovedResident() || isAdmin();
+      allow write: if isAdmin();
     }
 
     match /events/{eventId} {
-      allow get: if isApprovedResident() || isAdmin();
-      allow create, update, delete: if isAdmin();
+      allow read: if isApprovedResident() || isAdmin();
+      allow write: if isAdmin();
     }
 
     match /newsletters/{newsletterId} {
-      allow get: if isApprovedResident() || isAdmin();
-      allow create, update, delete: if isAdmin();
+      allow read: if isApprovedResident() || isAdmin();
+      allow write: if isAdmin();
     }
 
     match /rules/{ruleId} {
-      allow get: if isApprovedResident() || isAdmin();
-      allow create, update, delete: if isAdmin();
+      allow read: if isApprovedResident() || isAdmin();
+      allow write: if isAdmin();
     }
   }
 }

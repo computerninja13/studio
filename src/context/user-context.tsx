@@ -2,9 +2,8 @@
 "use client";
 
 import React, { createContext, useContext, useMemo } from "react";
-import { doc } from 'firebase/firestore';
+import { doc, setDoc } from 'firebase/firestore';
 import { useUser as useFirebaseAuth, useDoc, useFirebase, useMemoFirebase } from '@/firebase';
-import { setDocumentNonBlocking } from "@/firebase/non-blocking-updates";
 import type { Resident } from "./residents-context";
 
 export type User = {
@@ -78,91 +77,53 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
       return null;
     }
     
+    // Base user from Auth, always available
     const safeUser: User = {
         id: authUser.uid,
         email: authUser.email || "",
         name: authUser.displayName || "New User",
-        avatar: authUser.photoURL || null,
-        role: 'user', // Always default to 'user' for safety.
+        avatar: authUser.photoURL || `https://picsum.photos/seed/${authUser.uid}/100/100`,
+        role: 'user', // Default to 'user'
         phone: authUser.phoneNumber || "",
-        approved: residentData?.approved ?? false,
-        notifications: {
+        approved: false, // Default to not approved
+        notifications: { // Default notifications
             emailNotifications: true,
             notificationFrequency: 'immediately',
         },
-        subscriptions: {
+        subscriptions: { // Default subscriptions
             newsletters: true,
             events: true,
             alerts: true,
         },
     };
 
-    if (profileLoading || !profileData) {
-      return safeUser;
+    // If profile data from Firestore is loaded, merge it
+    if (profileData) {
+        if (typeof profileData.name === 'string') safeUser.name = profileData.name;
+        if (typeof profileData.email === 'string') safeUser.email = profileData.email;
+        if (typeof profileData.avatar === 'string') safeUser.avatar = profileData.avatar;
+        if (profileData.role === 'admin') safeUser.role = 'admin';
+        if (typeof profileData.phone === 'string') safeUser.phone = profileData.phone;
+        if (profileData.notifications) safeUser.notifications = { ...safeUser.notifications, ...profileData.notifications };
+        if (profileData.subscriptions) safeUser.subscriptions = { ...safeUser.subscriptions, ...profileData.subscriptions };
+    }
+    
+    // If resident data from Firestore is loaded, merge it
+    if(residentData) {
+        if(typeof residentData.approved === 'boolean') safeUser.approved = residentData.approved;
     }
 
-    try {
-        const mergedUser = { ...safeUser };
-        
-        if (typeof profileData.name === 'string' && profileData.name) {
-            mergedUser.name = profileData.name;
-        }
-        if (typeof profileData.email === 'string' && profileData.email) {
-            mergedUser.email = profileData.email;
-        }
-        if (typeof profileData.avatar === 'string') {
-            mergedUser.avatar = profileData.avatar;
-        }
-        if (profileData.role === 'admin') {
-            mergedUser.role = 'admin';
-        }
-        if (typeof profileData.phone === 'string') {
-            mergedUser.phone = profileData.phone;
-        }
-
-        if (profileData.notifications && typeof profileData.notifications === 'object') {
-            const safeNotifications = { ...safeUser.notifications };
-            const notificationsFromDb = profileData.notifications as Partial<User['notifications']>;
-            if (typeof notificationsFromDb.emailNotifications === 'boolean') {
-                safeNotifications.emailNotifications = notificationsFromDb.emailNotifications;
-            }
-            if (typeof notificationsFromDb.notificationFrequency === 'string') {
-                safeNotifications.notificationFrequency = notificationsFromDb.notificationFrequency;
-            }
-            mergedUser.notifications = safeNotifications;
-        }
-
-        if (profileData.subscriptions && typeof profileData.subscriptions === 'object') {
-            const safeSubscriptions = { ...safeUser.subscriptions };
-            const subscriptionsFromDb = profileData.subscriptions as Partial<User['subscriptions']>;
-            if (typeof subscriptionsFromDb.newsletters === 'boolean') {
-                safeSubscriptions.newsletters = subscriptionsFromDb.newsletters;
-            }
-            if (typeof subscriptionsFromDb.events === 'boolean') {
-                safeSubscriptions.events = subscriptionsFromDb.events;
-            }
-            if (typeof subscriptionsFromDb.alerts === 'boolean') {
-                safeSubscriptions.alerts = subscriptionsFromDb.alerts;
-            }
-            mergedUser.subscriptions = safeSubscriptions;
-        }
-        
-        return mergedUser;
-
-    } catch (e) {
-        console.error("A critical error occurred while merging the user profile, indicating data corruption. Falling back to safe defaults.", e);
-        return safeUser;
-    }
-  }, [authUser, authLoading, profileData, profileLoading, residentData, residentLoading]);
+    return safeUser;
+  }, [authUser, authLoading, profileData, residentData]);
 
   const updateProfile = (payload: Partial<User>) => {
     if (!userDocRef) return;
-    setDocumentNonBlocking(userDocRef, payload, { merge: true });
+    setDoc(userDocRef, payload, { merge: true });
   };
   
   const updateSettings = (payload: Partial<User['notifications']>, key: 'notifications' | 'subscriptions') => {
       if (!userDocRef) return;
-      setDocumentNonBlocking(userDocRef, { [key]: payload }, { merge: true });
+      setDoc(userDocRef, { [key]: payload }, { merge: true });
   }
 
   const value = {

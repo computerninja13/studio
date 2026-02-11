@@ -31,7 +31,7 @@ import {
 import { type Alert } from '@/context/residents-context';
 import { useUser } from "@/context/user-context";
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
-import { collection, query, where, orderBy, limit, doc, setDoc, writeBatch } from 'firebase/firestore';
+import { collection, query, where, orderBy, limit, doc, writeBatch } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 
@@ -187,33 +187,26 @@ function SuperAdminApprovalView() {
         const batch = writeBatch(firestore);
         const userDocRef = doc(firestore, 'users', user.id);
         const residentRef = doc(firestore, 'residents', user.id);
-        const address = `1 Super Admin Way, UID ${user.id.substring(0, 5)}`;
+        const address = `1 Super Admin Way`;
         const addressRef = doc(firestore, 'addresses', address);
 
         try {
             // Create address, user, and resident docs in a single atomic batch.
             batch.set(addressRef, {}, { merge: true });
             
+            // Set user with role 'admin'
             batch.set(userDocRef, {
-                id: user.id,
-                name: user.name || "Super Admin",
-                email: user.email,
-                phone: user.phone || "",
-                avatar: user.avatar || `https://picsum.photos/seed/${user.id}/100/100`,
-                role: 'admin', // This is the key change.
-                notifications: { emailNotifications: true, notificationFrequency: "immediately" },
-                subscriptions: { newsletters: true, events: true, alerts: true },
-                createdAt: new Date().toISOString(),
+                role: 'admin',
             }, { merge: true });
 
+            // Set resident as 'approved'
             batch.set(residentRef, {
-                id: user.id,
-                userId: user.id,
-                name: user.name || "Super Admin",
-                email: user.email,
-                phone: user.phone || null,
                 address: address,
-                approved: true, // Approve immediately.
+                approved: true,
+                userId: user.id,
+                email: user.email,
+                name: user.name,
+                id: user.id,
                 requestDate: new Date().toISOString(),
             }, { merge: true });
             

@@ -80,6 +80,7 @@ export default function AlertsPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const alertsQuery = useMemoFirebase(() => {
+    // Important: Only construct the query if the user is approved.
     if (isUserLoading || !firestore || !user.approved) return null;
     return query(collection(firestore, "alerts"), where("approved", "==", true), orderBy("timestamp", "desc"));
   }, [firestore, user.approved, isUserLoading]);
@@ -128,7 +129,7 @@ export default function AlertsPage() {
             image: newAlert.image,
             imageHint: newAlert.imageHint,
             approved: false,
-            createdAt: serverTimestamp(),
+            timestamp: new Date().toISOString(), // Use client timestamp for unapproved alerts
         });
 
         toast({
@@ -173,6 +174,7 @@ export default function AlertsPage() {
     }
   };
   
+  // Display a loading state while user data is being fetched.
   if (isUserLoading) {
       return (
         <>
@@ -187,7 +189,8 @@ export default function AlertsPage() {
         </>
       )
   }
-
+  
+  // If user is not approved, show access denied message.
   if (!user.approved) {
       return (
         <>
@@ -204,7 +207,7 @@ export default function AlertsPage() {
                 <p className="text-sm text-muted-foreground">
                 You must be an approved resident to view neighborhood alerts.
                 </p>
-                <p className="text-xs text-muted-foreground mt-2">Your request to join is still pending approval.</p>
+                {user.id !== 'anonymous' && <p className="text-xs text-muted-foreground mt-2">Your request to join is still pending approval.</p>}
             </div>
             </div>
         </>
