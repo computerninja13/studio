@@ -14,9 +14,10 @@ import { Badge } from '@/components/ui/badge';
 import { useUser as useAuthUser } from '@/context/user-context';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
-import { collection, doc, deleteDoc, setDoc, writeBatch } from 'firebase/firestore';
+import { collection, doc, deleteDoc, setDoc, writeBatch, query, where } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { User } from '@/context/user-context';
+import type { Resident } from '@/context/residents-context';
 
 type DisplayResident = {
     residentId: string;
@@ -124,13 +125,23 @@ function ResidentCardSkeleton() {
 export default function DirectoryPage() {
     const [searchTerm, setSearchTerm] = useState("");
     const { firestore } = useFirebase();
-    const { user } = useAuthUser();
+    const { user, isLoading: isUserLoading } = useAuthUser();
     const { toast } = useToast();
 
-    const residentsQuery = useMemoFirebase(() => !firestore ? null : collection(firestore, 'residents'), [firestore]);
-    const { data: residentDocs, isLoading: residentsLoading } = useCollection(residentsQuery);
+    const canViewDirectory = !isUserLoading && (user.approved || user.role === 'admin');
+
+    const residentsQuery = useMemoFirebase(() => {
+        if (!firestore || !canViewDirectory) return null;
+        return query(collection(firestore, 'residents'), where('approved', '==', true));
+    }, [firestore, canViewDirectory]);
     
-    const usersQuery = useMemoFirebase(() => !firestore ? null : collection(firestore, 'users'), [firestore]);
+    const { data: residentDocs, isLoading: residentsLoading } = useCollection<Resident>(residentsQuery);
+    
+    const usersQuery = useMemoFirebase(() => {
+        if (!firestore || !canViewDirectory) return null;
+        return collection(firestore, 'users');
+    }, [firestore, canViewDirectory]);
+
     const { data: userDocs, isLoading: usersLoading } = useCollection<User>(usersQuery);
 
     const displayResidents: DisplayResident[] = useMemo(() => {
@@ -139,9 +150,9 @@ export default function DirectoryPage() {
         const usersMap = new Map(userDocs.map(u => [u.id, u]));
 
         return residentDocs
-            .filter((resident: any) => resident.approved)
             .map((resident: any) => {
                 const residentUser = usersMap.get(resident.userId);
+                if (!residentUser) return null;
                 return {
                     residentId: resident.id,
                     userId: resident.userId,
@@ -153,6 +164,7 @@ export default function DirectoryPage() {
                     role: residentUser?.role || 'user'
                 };
             })
+            .filter((r): r is DisplayResident => r !== null)
             .sort((a, b) => a.address.localeCompare(b.address));
     }, [residentDocs, userDocs]);
 
@@ -216,7 +228,28 @@ export default function DirectoryPage() {
         }
     };
     
-    const isLoading = residentsLoading || usersLoading;
+    const isLoading = residentsLoading || usersLoading || isUserLoading;
+
+    if (!canViewDirectory && !isLoading) {
+        return (
+             <>
+                <div className="flex items-center justify-between gap-4">
+                    <h1 className="text-lg font-semibold md:text-2xl font-headline">Resident Directory</h1>
+                </div>
+                 <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed shadow-sm">
+                    <div className="flex flex-col items-center gap-1 text-center p-4">
+                        <h3 className="text-2xl font-bold tracking-tight">
+                        Access Denied
+                        </h3>
+                        <p className="text-sm text-muted-foreground">
+                        You must be an approved resident to view the directory.
+                        </p>
+                        {user.id !== 'anonymous' && !user.approved && <p className="text-xs text-muted-foreground mt-2">Your request to join is still pending approval.</p>}
+                    </div>
+                </div>
+            </>
+        )
+    }
 
   return (
     <>
@@ -290,7 +323,7 @@ export default function DirectoryPage() {
                                             <AlertDialogTitle>Are you sure?</AlertDialogTitle>
                                             <AlertDialogDescription>
                                                 This action cannot be undone. This will permanently delete the household at {resident.address} and all associated member data.
-                                            </AlertDialogDescription>
+                                            </AlexrtDialogDescription>
                                         </AlertDialogHeader>
                                         <AlertDialogFooter>
                                             <AlertDialogCancel>Cancel</AlertDialogCancel>

@@ -12,8 +12,8 @@ service cloud.firestore {
     }
 
     // This function can only be used safely in 'get' rules, not 'list' rules.
+    // It is safe here because a user can always get their own resident doc via isOwner().
     function isApproved() {
-      // This is safe because a user can always get their own resident doc via the isOwner() check below.
       return exists(/databases/$(database)/documents/residents/$(request.auth.uid))
           && get(/databases/$(database)/documents/residents/$(request.auth.uid)).data.approved == true;
     }
@@ -27,7 +27,7 @@ service cloud.firestore {
     // --- Collection-Specific Rules ---
     match /users/{userId} {
       allow get: if isOwner(userId) || isAdmin();
-      allow list: if isSignedIn();
+      allow list: if isAdmin();
       allow create: if isOwner(userId);
       allow update: if isOwner(userId) || isAdmin();
       allow delete: if isAdmin();
@@ -35,10 +35,9 @@ service cloud.firestore {
 
     match /residents/{residentId} {
       // Owner can always read their own doc. Admins can read any. Approved users can read any (for directory).
-      // Crucially, isOwner() breaks the circular dependency that was causing crashes.
       allow get: if isOwner(residentId) || isAdmin() || isApproved();
-      // Any signed-in user can query the residents collection. This is a safe 'list' rule.
-      allow list: if isSignedIn();
+      // Only Admins and approved users can query the full residents list.
+      allow list: if isAdmin() || isApproved();
       // A user can create their own resident document for approval.
       allow create: if isOwner(residentId);
       // Owner or admin can update.
@@ -61,17 +60,15 @@ service cloud.firestore {
     match /addresses/{addressId} {
       // Any signed-in user can read the list of valid addresses for signup.
       allow read: if isSignedIn();
-      // Any signed-in user can create an address during the one-time admin setup.
+      // Any signed-in user can create an address during signup or initial admin setup.
       allow create: if isSignedIn();
       // Only admins can modify the address list after initial setup.
       allow update, delete: if isAdmin();
     }
 
     match /boardMembers/{memberId} {
-      // Any approved resident or admin can read board member info.
-      allow get: if isApproved() || isAdmin();
-      // Any signed-in user can query for members. List will be filtered by 'get' rules.
-      allow list: if isSignedIn();
+      // Any signed-in user can read board member info.
+      allow read: if isSignedIn();
       allow write: if isAdmin();
     }
 
