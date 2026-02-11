@@ -98,11 +98,6 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     };
 
     if (profileLoading || !profileData) {
-        // Special case for Super Admin to ensure they are always approved
-        if (authUser.uid === 'Hpo675d78OOQ2PZOhflxmT6OsFp2') {
-            safeUser.approved = true;
-            safeUser.role = 'admin';
-        }
       return safeUser;
     }
 
@@ -152,21 +147,10 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
             mergedUser.subscriptions = safeSubscriptions;
         }
         
-        // Special override for the Super Admin UID to ensure they are always approved and an admin.
-        if (authUser.uid === 'Hpo675d78OOQ2PZOhflxmT6OsFp2') {
-            mergedUser.approved = true;
-            mergedUser.role = 'admin';
-        }
-
         return mergedUser;
 
     } catch (e) {
         console.error("A critical error occurred while merging the user profile, indicating data corruption. Falling back to safe defaults.", e);
-         // Special case for Super Admin to ensure they are always approved even on error
-        if (authUser.uid === 'Hpo675d78OOQ2PZOhflxmT6OsFp2') {
-            safeUser.approved = true;
-            safeUser.role = 'admin';
-        }
         return safeUser;
     }
   }, [authUser, authLoading, profileData, profileLoading, residentData, residentLoading]);
