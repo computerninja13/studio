@@ -3,11 +3,6 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Global SUPER ADMIN access. This user has full read/write to all data.
-    match /{document=**} {
-      allow read, write: if request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
-    }
-
     // Helper functions for reusable logic
     function isSignedIn() {
       return request.auth != null;
@@ -33,8 +28,8 @@ service cloud.firestore {
      * @path /users/{userId}
      */
     match /users/{userId} {
-      allow get: if isOwner(userId) || isAdmin() || isApprovedResident();
-      allow list: if isAdmin() || isApprovedResident();
+      allow get: if isOwner(userId) || isAdmin() || isApprovedResident() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
+      allow list: if isAdmin() || isApprovedResident() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
       allow create: if isOwner(userId);
       allow update: if isOwner(userId) || isAdmin();
       allow delete: if isOwner(userId) || isAdmin();
@@ -45,7 +40,7 @@ service cloud.firestore {
      * @path /addresses/{addressId}
      */
     match /addresses/{addressId} {
-      allow get, list: if isSignedIn() || isAdmin();
+      allow get, list: if isSignedIn() || isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
       allow create, update, delete: if isAdmin();
     }
 
@@ -54,8 +49,8 @@ service cloud.firestore {
      * @path /residents/{residentId}
      */
     match /residents/{residentId} {
-      allow get: if isOwner(residentId) || isAdmin();
-      allow list: if isApprovedResident() || isAdmin();
+      allow get: if isOwner(residentId) || isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
+      allow list: if isApprovedResident() || isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
       allow create: if (isOwner(residentId) && request.resource.data.userId == request.auth.uid && request.resource.data.approved == false) || isAdmin();
       allow update: if isAdmin();
       allow delete: if isAdmin() || isOwner(residentId);
@@ -66,7 +61,7 @@ service cloud.firestore {
      * @path /newsletters/{newsletterId}
      */
     match /newsletters/{newsletterId} {
-      allow get, list: if isApprovedResident() || isAdmin();
+      allow get, list: if isApprovedResident() || isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
       allow create, update, delete: if isAdmin();
     }
 
@@ -75,7 +70,7 @@ service cloud.firestore {
      * @path /events/{eventId}
      */
     match /events/{eventId} {
-      allow get, list: if isApprovedResident() || isAdmin();
+      allow get, list: if isApprovedResident() || isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
       allow create, update, delete: if isAdmin();
     }
 
@@ -84,7 +79,7 @@ service cloud.firestore {
      * @path /alerts/{alertId}
      */
     match /alerts/{alertId} {
-      allow get, list: if isApprovedResident() || isAdmin();
+      allow get, list: if isApprovedResident() || isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
       allow create: if isApprovedResident() && request.resource.data.authorId == request.auth.uid && request.resource.data.approved == false;
       allow update: if isAdmin();
       allow delete: if isAdmin() || (resource != null && request.auth.uid == resource.data.authorId);
@@ -95,7 +90,7 @@ service cloud.firestore {
      * @path /rules/{ruleId}
      */
     match /rules/{ruleId} {
-      allow get, list: if isApprovedResident() || isAdmin();
+      allow get, list: if isApprovedResident() || isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
       allow create, update, delete: if isAdmin();
     }
 
@@ -104,7 +99,7 @@ service cloud.firestore {
      * @path /boardMembers/{residentId}
      */
     match /boardMembers/{residentId} {
-        allow get, list: if isApprovedResident() || isAdmin();
+        allow get, list: if isApprovedResident() || isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
         allow create, update, delete: if isAdmin();
     }
 
@@ -113,7 +108,7 @@ service cloud.firestore {
      * @path /roles_admin/{userId}
      */
     match /roles_admin/{userId} {
-      allow get, list: if isAdmin();
+      allow get, list: if isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
       allow create, update, delete: if isAdmin();
     }
   }
