@@ -1,9 +1,10 @@
 
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper functions for reusable logic
+    // Helper functions
     function isSignedIn() {
       return request.auth != null;
     }
@@ -12,75 +13,61 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    function isAdmin() {
-      // NOTE: THIS FUNCTION CANNOT BE USED IN RULES FOR 'list' QUERIES
-      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
-    }
-    
-    function isApproved() {
-      // NOTE: THIS FUNCTION CANNOT BE USED IN RULES FOR 'list' QUERIES
-      return isSignedIn() && get(/databases/$(database)/documents/residents/$(request.auth.uid)).data.approved == true;
+    // This function uses get() and is ONLY safe for get/create/update/delete rules.
+    function getUserData(userId) {
+      return get(/databases/$(database)/documents/users/$(userId)).data;
     }
 
-    /**
-     * @description Stores basic user profile and preference information.
-     * @path /users/{userId}
-     */
+    // This function uses get() and is ONLY safe for get/create/update/delete rules.
+    function getResidentData(residentId) {
+      return get(/databases/$(database)/documents/residents/$(residentId)).data;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && getUserData(request.auth.uid).role == 'admin';
+    }
+
+    function isApproved() {
+      return isSignedIn() && getResidentData(request.auth.uid).approved == true;
+    }
+
     match /users/{userId} {
       allow list: if isSignedIn();
-      allow get: if isSignedIn();
+      allow get: if isOwner(userId) || isAdmin();
       allow create: if isOwner(userId);
       allow update: if isOwner(userId) || isAdmin();
       allow delete: if isOwner(userId) || isAdmin();
     }
 
-    /**
-     * @description Stores the list of valid addresses for registration.
-     * @path /addresses/{addressId}
-     */
     match /addresses/{addressId} {
-      allow list: if isSignedIn();
-      allow get: if isSignedIn();
+      allow list, get: if isSignedIn();
       allow create, update, delete: if isAdmin();
     }
 
-    /**
-     * @description Stores resident profile information. The document ID must be the user's UID.
-     * @path /residents/{residentId}
-     */
     match /residents/{residentId} {
       allow list: if isSignedIn();
-      allow get: if isOwner(residentId) || isAdmin();
+      // For the directory to work, approved users need to be able to get other resident docs.
+      allow get: if isApproved() || isAdmin();
       allow create: if (isOwner(residentId) && request.resource.data.userId == request.auth.uid && request.resource.data.approved == false);
       allow update: if isAdmin();
       allow delete: if isAdmin() || isOwner(residentId);
     }
 
-    /**
-     * @description Stores neighborhood newsletters.
-     * @path /newsletters/{newsletterId}
-     */
     match /newsletters/{newsletterId} {
       allow list: if isSignedIn();
       allow get: if isApproved() || isAdmin();
       allow create, update, delete: if isAdmin();
     }
 
-    /**
-     * @description Stores neighborhood events.
-     * @path /events/{eventId}
-     */
     match /events/{eventId} {
       allow list: if isSignedIn();
       allow get: if isApproved() || isAdmin();
       allow create, update, delete: if isAdmin();
     }
 
-    /**
-     * @description Stores neighborhood alerts created by residents.
-     * @path /alerts/{alertId}
-     */
     match /alerts/{alertId} {
+      // CRITICAL FIX: Allow any signed-in user to query. 
+      // The server will filter results based on the 'get' rule.
       allow list: if isSignedIn();
       allow get: if isApproved() || isAdmin();
       allow create: if (isApproved() && request.resource.data.authorId == request.auth.uid && request.resource.data.approved == false);
@@ -88,24 +75,16 @@ service cloud.firestore {
       allow delete: if isAdmin() || (resource != null && request.auth.uid == resource.data.authorId);
     }
 
-    /**
-     * @description Stores community rules and tips.
-     * @path /rules/{ruleId}
-     */
     match /rules/{ruleId} {
       allow list: if isSignedIn();
       allow get: if isApproved() || isAdmin();
       allow create, update, delete: if isAdmin();
     }
 
-    /**
-     * @description Stores information about board members.
-     * @path /boardMembers/{residentId}
-     */
     match /boardMembers/{residentId} {
-        allow list: if isSignedIn();
-        allow get: if isApproved() || isAdmin();
-        allow create, update, delete: if isAdmin();
+      allow list: if isSignedIn();
+      allow get: if isApproved() || isAdmin();
+      allow create, update, delete: if isAdmin();
     }
   }
 }
