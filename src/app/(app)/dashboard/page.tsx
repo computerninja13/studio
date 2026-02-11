@@ -31,9 +31,10 @@ import {
 import { type Alert } from '@/context/residents-context';
 import { useUser } from "@/context/user-context";
 import { useCollection, useFirebase, useMemoFirebase, FirestorePermissionError, errorEmitter } from '@/firebase';
-import { collection, query, where, orderBy, limit, doc, writeBatch } from 'firebase/firestore';
+import { collection, query, where, orderBy, limit, doc, writeBatch, getDocs } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
+import { useEffect, useState } from 'react';
 
 function DashboardSkeleton() {
     return (
@@ -315,16 +316,33 @@ function DashboardContents() {
 
 export default function Dashboard() {
     const { user, isLoading: isUserLoading } = useUser();
+    const { firestore } = useFirebase();
+    const [showAdminSetup, setShowAdminSetup] = useState<boolean | null>(null);
+
+    useEffect(() => {
+        if (user && user.id !== 'anonymous' && firestore) {
+            const usersRef = collection(firestore, 'users');
+            const q = query(usersRef, where('role', '==', 'admin'), limit(1));
+            
+            getDocs(q).then(adminSnapshot => {
+                setShowAdminSetup(adminSnapshot.empty);
+            }).catch(err => {
+                console.error("Failed to check for admin users:", err);
+                setShowAdminSetup(false);
+            });
+        } else if (!isUserLoading) {
+            setShowAdminSetup(false);
+        }
+    }, [user, isUserLoading, firestore]);
 
     const isApproved = user?.approved ?? false;
-    const isSuperAdminUID = user?.id === 'gGG007LjZwMY7kf57FXi6m2jvTV2';
 
     const renderContent = () => {
-        if (isUserLoading) {
+        if (isUserLoading || showAdminSetup === null) {
             return <DashboardSkeleton />;
         }
         
-        if (isSuperAdminUID && !isApproved) {
+        if (showAdminSetup) {
             return <SuperAdminApprovalView />;
         }
         
@@ -336,8 +354,8 @@ export default function Dashboard() {
     };
 
     const getHeader = () => {
-        if (isUserLoading) return "Loading...";
-        if (isSuperAdminUID && !isApproved) return "Admin Setup";
+        if (isUserLoading || showAdminSetup === null) return "Loading...";
+        if (showAdminSetup) return "Admin Setup";
         if (isApproved) return "Dashboard";
         return "Pending Approval";
     };
@@ -351,6 +369,3 @@ export default function Dashboard() {
         </>
     );
 }
-
-
-    

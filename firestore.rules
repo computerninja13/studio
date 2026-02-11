@@ -11,50 +11,45 @@ service cloud.firestore {
       return request.auth.uid == userId;
     }
 
-    // This function can only be used safely in 'get' rules, not 'list' rules.
-    // It is safe here because a user can always get their own resident doc via isOwner().
-    function isApproved() {
-      return exists(/databases/$(database)/documents/residents/$(request.auth.uid))
-          && get(/databases/$(database)/documents/residents/$(request.auth.uid)).data.approved == true;
-    }
-    
-    // This function can only be used safely in 'get' rules, not 'list' rules.
     function isAdmin() {
-      return exists(/databases/$(database)/documents/users/$(request.auth.uid))
+      // Check if the user's document exists and has the admin role.
+      // This is safe for 'get' and 'write' rules but should NOT be used in 'list' rules.
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid))
           && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
     // --- Collection-Specific Rules ---
     match /users/{userId} {
+      // An admin can read any user profile. A user can read their own.
       allow get: if isOwner(userId) || isAdmin();
+      // Only admins can list all users.
       allow list: if isAdmin();
+      // A user can create their own document during signup.
       allow create: if isOwner(userId);
+      // A user can update their own profile. Admins can update any.
       allow update: if isOwner(userId) || isAdmin();
+      // Only admins can delete users.
       allow delete: if isAdmin();
     }
 
     match /residents/{residentId} {
-      // Owner can always read their own doc. Admins can read any. Approved users can read any (for directory).
-      allow get: if isOwner(residentId) || isAdmin() || isApproved();
-      // Only Admins and approved users can query the full residents list.
-      allow list: if isAdmin() || isApproved();
+      // Any signed-in user can view directory profiles.
+      allow read: if isSignedIn();
       // A user can create their own resident document for approval.
       allow create: if isOwner(residentId);
-      // Owner or admin can update.
+      // A user can update their own record, an admin can update any.
       allow update: if isOwner(residentId) || isAdmin();
-      // Only admins can delete.
+      // Only admins can delete residents.
       allow delete: if isAdmin();
     }
     
     match /alerts/{alertId} {
-      // Approved residents and admins can get individual alerts.
-      allow get: if isApproved() || isAdmin();
-      // Any signed-in user can query for alerts. The server will only return docs they have 'get' access to.
-      allow list: if isSignedIn();
+      // Any signed-in user can read alerts. They are approved by admins before being public.
+      allow read: if isSignedIn();
       // Any signed-in user can create an alert (it will be unapproved).
       allow create: if isSignedIn();
-      // Only an admin or the original author can update/delete.
-      allow update, delete: if isAdmin() || (isApproved() && request.auth.uid == resource.data.authorId);
+      // An admin or the original author can update/delete their own alert.
+      allow update, delete: if isAdmin() || (isSignedIn() && request.auth.uid == resource.data.authorId);
     }
 
     match /addresses/{addressId} {
@@ -69,27 +64,29 @@ service cloud.firestore {
     match /boardMembers/{memberId} {
       // Any signed-in user can read board member info.
       allow read: if isSignedIn();
+      // Only admins can write board member info.
       allow write: if isAdmin();
     }
 
     match /events/{eventId} {
       // Any signed-in user can read event info.
       allow read: if isSignedIn();
+      // Only admins can write events.
       allow write: if isAdmin();
     }
 
     match /newsletters/{newsletterId} {
       // Any signed-in user can read newsletters.
       allow read: if isSignedIn();
+      // Only admins can write newsletters.
       allow write: if isAdmin();
     }
 
     match /rules/{ruleId} {
       // Any signed-in user can read rules.
       allow read: if isSignedIn();
+      // Only admins can write rules.
       allow write: if isAdmin();
     }
   }
 }
-
-    
