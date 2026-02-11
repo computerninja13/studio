@@ -64,7 +64,7 @@ function AlertSkeleton() {
 
 export default function AlertsPage() {
   const { firestore } = useFirebase();
-  const { user } = useUser();
+  const { user, isLoading: isUserLoading } = useUser();
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   
@@ -80,9 +80,9 @@ export default function AlertsPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const alertsQuery = useMemoFirebase(() => {
-    if (!firestore || !user.approved) return null;
+    if (isUserLoading || !firestore || !user.approved) return null;
     return query(collection(firestore, "alerts"), where("approved", "==", true), orderBy("timestamp", "desc"));
-  }, [firestore, user.approved]);
+  }, [firestore, user.approved, isUserLoading]);
 
   const { data: alerts, isLoading: alertsLoading } = useCollection<Alert>(alertsQuery);
 
@@ -173,7 +173,7 @@ export default function AlertsPage() {
     }
   };
   
-  if (user.id === 'anonymous') {
+  if (isUserLoading) {
       return (
         <>
             <div className="flex items-center justify-between">
@@ -181,10 +181,8 @@ export default function AlertsPage() {
                 Neighborhood Alerts
                 </h1>
             </div>
-            <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed shadow-sm">
-                <div className="flex flex-col items-center gap-1 text-center p-4">
-                    <p className="text-sm text-muted-foreground">Loading...</p>
-                </div>
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {Array.from({ length: 3 }).map((_, i) => <AlertSkeleton key={i} />)}
             </div>
         </>
       )
@@ -394,3 +392,5 @@ export default function AlertsPage() {
     </>
   );
 }
+
+    
