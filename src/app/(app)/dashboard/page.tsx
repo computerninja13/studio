@@ -29,8 +29,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { type Alert, type Resident } from '@/context/residents-context';
-import { useUser } from '@/firebase';
-import { useCollection, useDoc, useFirebase, useMemoFirebase } from '@/firebase';
+import { useUser, useCollection, useDoc, useFirebase, useMemoFirebase } from '@/firebase';
 import { collection, query, where, orderBy, limit, doc } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -81,7 +80,7 @@ function PendingApprovalView() {
         <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed shadow-sm">
             <div className="flex flex-col items-center gap-2 text-center p-4 max-w-lg mx-auto">
                 <h3 className="text-2xl font-bold tracking-tight font-headline">
-                    Welcome, {user?.displayName}!
+                    Welcome, {user?.name}!
                 </h3>
                 <p className="text-muted-foreground">
                     Your account is pending approval. Once an administrator approves your request, you will have full access to the portal.
@@ -91,17 +90,48 @@ function PendingApprovalView() {
     );
 }
 
-type FullDashboardProps = {
-    recentAlerts: Alert[] | null;
-    stats: {
-        residents: number;
-        events: number;
-        newsletters: number;
-        alerts: number;
-    }
-}
+function FullDashboard() {
+  const { firestore } = useFirebase();
+  
+  const recentAlertsQuery = useMemoFirebase(() => 
+      firestore ? query(collection(firestore, 'alerts'), where('approved', '==', true), orderBy('timestamp', 'desc'), limit(3)) : null
+  , [firestore]);
 
-function FullDashboard({ recentAlerts, stats }: FullDashboardProps) {
+  const allAlertsQuery = useMemoFirebase(() => 
+      firestore ? query(collection(firestore, 'alerts'), where('approved', '==', true)) : null
+  , [firestore]);
+  
+  const newslettersQuery = useMemoFirebase(() => 
+      firestore ? collection(firestore, 'newsletters') : null
+  , [firestore]);
+
+  const eventsQuery = useMemoFirebase(() => 
+      firestore ? collection(firestore, 'events') : null
+  , [firestore]);
+  
+  const residentsQuery = useMemoFirebase(() => 
+      firestore ? query(collection(firestore, 'residents'), where('approved', '==', true)) : null
+  , [firestore]);
+
+  const { data: recentAlerts, isLoading: recentAlertsLoading } = useCollection<Alert>(recentAlertsQuery);
+  const { data: allAlertsData, isLoading: allAlertsLoading } = useCollection(allAlertsQuery);
+  const { data: newslettersData, isLoading: newslettersLoading } = useCollection(newslettersQuery);
+  const { data: eventsData, isLoading: eventsLoading } = useCollection(eventsQuery);
+  const { data: residentsData, isLoading: residentsDataLoading } = useCollection(residentsQuery);
+
+  const isDashboardLoading = recentAlertsLoading || allAlertsLoading || newslettersLoading || eventsLoading || residentsDataLoading;
+
+  if (isDashboardLoading) {
+    return <DashboardSkeleton />;
+  }
+
+  const stats = {
+      residents: residentsData?.length ?? 0,
+      events: eventsData?.length ?? 0,
+      newsletters: newslettersData?.length ?? 0,
+      alerts: allAlertsData?.length ?? 0,
+  };
+  
   return (
       <div
         className="flex flex-1 rounded-lg border border-dashed shadow-sm"
@@ -227,101 +257,38 @@ export default function Dashboard() {
     const { firestore } = useFirebase();
 
     const residentDocRef = useMemoFirebase(() => {
-        if (!firestore || !user?.uid) return null;
-        return doc(firestore, 'residents', user.uid);
-    }, [firestore, user?.uid]);
+        if (!firestore || !user?.id) return null;
+        return doc(firestore, 'residents', user.id);
+    }, [firestore, user?.id]);
+    
     const { data: resident, isLoading: residentLoading } = useDoc<Resident>(residentDocRef);
     
-    const isApproved = resident?.approved ?? false;
     const isAuthLoading = isUserLoading || residentLoading;
-    const isSuperAdmin = user?.uid === 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
+    const isApproved = resident?.approved ?? false;
+    const isSuperAdmin = user?.id === 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
 
-    // Conditionally define hooks, but ensure they are not called conditionally.
-    // We pass `null` if the user is not approved, so the hooks will just return initial state.
-    const recentAlertsQuery = useMemoFirebase(() => 
-        (isApproved && firestore) ? query(collection(firestore, 'alerts'), where('approved', '==', true), orderBy('timestamp', 'desc'), limit(3)) : null
-    , [firestore, isApproved]);
-
-    const allAlertsQuery = useMemoFirebase(() => 
-        (isApproved && firestore) ? query(collection(firestore, 'alerts'), where('approved', '==', true)) : null
-    , [firestore, isApproved]);
-    
-    const newslettersQuery = useMemoFirebase(() => 
-        (isApproved && firestore) ? collection(firestore, 'newsletters') : null
-    , [firestore, isApproved]);
-
-    const eventsQuery = useMemoFirebase(() => 
-        (isApproved && firestore) ? collection(firestore, 'events') : null
-    , [firestore, isApproved]);
-    
-    const residentsQuery = useMemoFirebase(() => 
-        (isApproved && firestore) ? query(collection(firestore, 'residents'), where('approved', '==', true)) : null
-    , [firestore, isApproved]);
-
-    const { data: recentAlerts, isLoading: recentAlertsLoading } = useCollection<Alert>(recentAlertsQuery);
-    const { data: allAlertsData, isLoading: allAlertsLoading } = useCollection(allAlertsQuery);
-    const { data: newslettersData, isLoading: newslettersLoading } = useCollection(newslettersQuery);
-    const { data: eventsData, isLoading: eventsLoading } = useCollection(eventsQuery);
-    const { data: residentsData, isLoading: residentsDataLoading } = useCollection(residentsQuery);
-
-    const isDashboardLoading = isApproved && (recentAlertsLoading || allAlertsLoading || newslettersLoading || eventsLoading || residentsDataLoading);
-
-    if (isAuthLoading) {
-        return (
-            <>
-                <div className="flex items-center">
-                    <h1 className="text-lg font-semibold md:text-2xl font-headline">Dashboard</h1>
-                </div>
-                <DashboardSkeleton />
-            </>
-        )
-    }
-
-    if (!isApproved) {
-        if (isSuperAdmin) {
-             return (
-                <>
-                    <div className="flex items-center">
-                        <h1 className="text-lg font-semibold md:text-2xl font-headline">Admin Setup</h1>
-                    </div>
-                    <SuperAdminApprovalView />
-                </>
-            );
-        }
-        return (
-             <>
-                <div className="flex items-center">
-                    <h1 className="text-lg font-semibold md:text-2xl font-headline">Pending Approval</h1>
-                </div>
-                <PendingApprovalView />
-            </>
-        );
-    }
-    
-    if (isDashboardLoading) {
-        return (
-            <>
-                <div className="flex items-center">
-                    <h1 className="text-lg font-semibold md:text-2xl font-headline">Dashboard</h1>
-                </div>
-                <DashboardSkeleton />
-            </>
-        )
-    }
-
-    const stats = {
-        residents: residentsData?.length ?? 0,
-        events: eventsData?.length ?? 0,
-        newsletters: newslettersData?.length ?? 0,
-        alerts: allAlertsData?.length ?? 0,
+    const getHeaderTitle = () => {
+        if (isAuthLoading) return "Loading...";
+        if (isApproved) return "Dashboard";
+        if (isSuperAdmin) return "Admin Setup";
+        return "Pending Approval";
     };
 
     return (
         <>
             <div className="flex items-center">
-                <h1 className="text-lg font-semibold md:text-2xl font-headline">Dashboard</h1>
+                <h1 className="text-lg font-semibold md:text-2xl font-headline">{getHeaderTitle()}</h1>
             </div>
-            <FullDashboard recentAlerts={recentAlerts} stats={stats} />
+            
+            {isAuthLoading ? (
+                <DashboardSkeleton />
+            ) : isApproved ? (
+                <FullDashboard />
+            ) : isSuperAdmin ? (
+                <SuperAdminApprovalView />
+            ) : (
+                <PendingApprovalView />
+            )}
         </>
     );
 }
