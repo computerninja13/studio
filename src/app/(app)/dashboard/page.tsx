@@ -31,7 +31,7 @@ import {
 import { type Alert } from '@/context/residents-context';
 import { useUser } from "@/context/user-context";
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
-import { collection, query, where, orderBy, limit, doc, setDoc } from 'firebase/firestore';
+import { collection, query, where, orderBy, limit, doc, setDoc, writeBatch } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 
@@ -184,41 +184,49 @@ function SuperAdminApprovalView() {
             return;
         }
         
+        const batch = writeBatch(firestore);
         const userDocRef = doc(firestore, 'users', user.id);
         const residentRef = doc(firestore, 'residents', user.id);
         const address = `1 Super Admin Way, UID ${user.id.substring(0, 5)}`;
         const addressRef = doc(firestore, 'addresses', address);
 
         try {
-            await setDoc(addressRef, {}, { merge: true });
+            // Create address, user, and resident docs in a single atomic batch.
+            batch.set(addressRef, {}, { merge: true });
             
-            await setDoc(userDocRef, {
+            batch.set(userDocRef, {
                 id: user.id,
                 name: user.name || "Super Admin",
                 email: user.email,
                 phone: user.phone || "",
                 avatar: user.avatar || `https://picsum.photos/seed/${user.id}/100/100`,
-                role: 'admin',
+                role: 'admin', // This is the key change.
                 notifications: { emailNotifications: true, notificationFrequency: "immediately" },
                 subscriptions: { newsletters: true, events: true, alerts: true },
                 createdAt: new Date().toISOString(),
             }, { merge: true });
 
-            await setDoc(residentRef, {
+            batch.set(residentRef, {
                 id: user.id,
                 userId: user.id,
                 name: user.name || "Super Admin",
                 email: user.email,
                 phone: user.phone || null,
                 address: address,
-                approved: false,
+                approved: true, // Approve immediately.
                 requestDate: new Date().toISOString(),
             }, { merge: true });
+            
+            await batch.commit();
 
             toast({
-                title: "Account Ready for Approval",
-                description: "Your user and resident entries have been created. You can now go to the Admin Panel to approve your account.",
+                title: "Super Admin Account Created!",
+                description: "Your account is now a fully approved administrator. The page will now reload.",
             });
+
+            // Reload the page to have the UserProvider pick up the new state.
+            window.location.reload();
+
         } catch (error: any) {
             console.error("Error preparing account:", error);
             toast({ title: "Error", description: `Could not prepare account: ${error.message}`, variant: "destructive" });
@@ -230,20 +238,16 @@ function SuperAdminApprovalView() {
             <div className="flex flex-col items-center gap-2 text-center p-4 max-w-lg mx-auto">
                 <Shield className="h-12 w-12 text-primary" />
                 <h3 className="text-2xl font-bold tracking-tight font-headline">
-                    Admin Account Setup
+                    Final Admin Setup
                 </h3>
                 <p className="text-muted-foreground">
-                    Your account needs to be approved within the application. Prepare your account, then approve it in the Admin Panel.
+                   To complete the setup, click the button below to provision your account as the Super Admin. This is a one-time action.
                 </p>
                 <div className="flex flex-wrap justify-center gap-4 mt-4">
-                    <Button onClick={handlePrepareAccount}>Prepare My Account</Button>
-                    <Button asChild variant="secondary">
-                        <Link href="/admin">Go to Admin Panel</Link>
-                    </Button>
+                    <Button onClick={handlePrepareAccount}>Prepare My Admin Account</Button>
                 </div>
                  <p className="text-xs text-muted-foreground mt-4 max-w-sm">
-                   <span className="font-semibold">Step 1:</span> Click "Prepare My Account" to create the necessary pending entry for your user.<br/><br/>
-                   <span className="font-semibold">Step 2:</span> Click "Go to Admin Panel", find your name in the list, and click "Approve".
+                   Clicking this button will create the necessary user and resident records with full administrative privileges and an 'approved' status, bypassing the standard approval queue.
                 </p>
             </div>
         </div>
@@ -272,7 +276,7 @@ export default function Dashboard() {
     const { firestore } = useFirebase();
 
     const isApproved = user?.approved ?? false;
-    const isSuperAdmin = user?.id === 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
+    const isSuperAdminUID = user?.id === 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
 
     const recentAlertsQuery = useMemoFirebase(() => 
         (firestore && isApproved) ? query(collection(firestore, 'alerts'), where('approved', '==', true), orderBy('timestamp', 'desc'), limit(3)) : null
@@ -307,7 +311,9 @@ export default function Dashboard() {
             return <DashboardSkeleton />;
         }
         
-        if (isSuperAdmin && !isApproved) {
+        // **NEW LOGIC**: If the user is the hardcoded Super Admin AND they are not yet approved,
+        // show them the special setup view.
+        if (isSuperAdminUID && !isApproved) {
             return <SuperAdminApprovalView />;
         }
         
@@ -326,7 +332,7 @@ export default function Dashboard() {
 
     const getHeader = () => {
         if (isUserLoading) return "Loading...";
-        if (isSuperAdmin && !isApproved) return "Admin Setup";
+        if (isSuperAdminUID && !isApproved) return "Admin Setup";
         if (isApproved) return "Dashboard";
         return "Pending Approval";
     };

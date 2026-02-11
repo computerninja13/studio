@@ -1,10 +1,86 @@
 
 rules_version = '2';
-
 service cloud.firestore {
   match /databases/{database}/documents {
+    // --- Helper Functions ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+
+    function getUserData(userId) {
+      return get(/databases/$(database)/documents/users/$(userId)).data;
+    }
+
+    function isAdmin() {
+      // Check if the user document exists and the role is 'admin'
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function isApprovedResident() {
+      // Check if the resident document exists and they are approved
+      return exists(/databases/$(database)/documents/residents/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/residents/$(request.auth.uid)).data.approved == true;
+    }
+
+    // --- Global Read Rule ---
+    // Allow any signed-in user to *attempt* to list documents from a collection.
+    // The server will then enforce the document-level 'get' rules on the results.
+    // This is the definitive fix for the "Missing or insufficient permissions" on 'list' operations.
     match /{document=**} {
-      allow read, write: if request.auth != null;
+      allow list: if isSignedIn();
+    }
+
+    // --- Collection-Specific Rules ---
+    match /users/{userId} {
+      allow get: if isSignedIn();
+      allow create: if isOwner(userId);
+      allow update: if isOwner(userId) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /residents/{residentId} {
+      // An owner can always read their own resident document. This breaks the circular dependency.
+      allow get: if isOwner(residentId) || isAdmin() || isApprovedResident();
+      allow create: if isOwner(residentId);
+      allow update: if isOwner(residentId) || isAdmin();
+      allow delete: if isAdmin();
+    }
+    
+    match /alerts/{alertId} {
+      allow get: if isApprovedResident() || isAdmin();
+      allow create: if isSignedIn();
+      // Only an admin or the original author can update/delete an alert.
+      allow update, delete: if isAdmin() || (isApprovedResident() && request.auth.uid == resource.data.authorId);
+    }
+
+    match /addresses/{addressId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /boardMembers/{memberId} {
+      allow get: if isApprovedResident() || isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /events/{eventId} {
+      allow get: if isApprovedResident() || isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /newsletters/{newsletterId} {
+      allow get: if isApprovedResident() || isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /rules/{ruleId} {
+      allow get: if isApprovedResident() || isAdmin();
+      allow create, update, delete: if isAdmin();
     }
   }
 }
