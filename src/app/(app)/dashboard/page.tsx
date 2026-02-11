@@ -10,7 +10,6 @@ import {
   Newspaper,
   Shield,
 } from "lucide-react";
-import { type User as AuthUser, type Auth } from 'firebase/auth';
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -55,142 +54,7 @@ function DashboardSkeleton() {
     );
 }
 
-function SuperAdminApprovalView({ user, firestore }: { user: AuthUser; firestore: Firestore | null }) {
-    const { toast } = useToast();
-
-    const handleEnsureResidentEntry = async () => {
-        if (!firestore || !user) {
-            toast({
-                title: "Error",
-                description: "Firebase is not available. Please try again later.",
-                variant: "destructive",
-            });
-            return;
-        }
-
-        const residentRef = doc(firestore, 'residents', user.uid);
-        
-        try {
-            // Use setDoc with merge to be safe. It will create or update.
-            const residentDoc = await getDoc(residentRef);
-            const address = residentDoc.exists() && residentDoc.data().address 
-                ? residentDoc.data().address 
-                : `1 Super Admin Way, UID ${user.uid.substring(0, 5)}`;
-
-            // Ensure the associated address exists in the /addresses collection
-            const addressRef = doc(firestore, 'addresses', address);
-            await setDoc(addressRef, {}, { merge: true });
-            
-            // Now, ensure the resident document is in the correct pending state.
-            await setDoc(residentRef, {
-                id: user.uid,
-                userId: user.uid,
-                name: user.displayName || "Super Admin",
-                email: user.email,
-                phone: user.phoneNumber || null,
-                address: address,
-                approved: false, // Explicitly set to false
-                requestDate: new Date().toISOString(),
-            }, { merge: true });
-
-            toast({
-                title: "Account Ready for Approval",
-                description: "You can now go to the Admin Panel to approve your account.",
-            });
-        } catch (error: any) {
-            console.error("Error ensuring resident entry:", error);
-            toast({
-                title: "Error",
-                description: `Could not prepare account for approval: ${error.message}`,
-                variant: "destructive",
-            });
-        }
-    };
-
-    return (
-        <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed shadow-sm">
-            <div className="flex flex-col items-center gap-2 text-center p-4 max-w-lg mx-auto">
-                <Shield className="h-12 w-12 text-primary" />
-                <h3 className="text-2xl font-bold tracking-tight font-headline">
-                    Admin Account Setup
-                </h3>
-                <p className="text-muted-foreground">
-                    You are the Super Admin, but your account isn't approved in the application yet. Prepare your account, then approve it in the Admin Panel.
-                </p>
-                <div className="flex flex-wrap justify-center gap-4 mt-4">
-                     <Button onClick={handleEnsureResidentEntry}>Prepare My Account</Button>
-                    <Button asChild variant="secondary">
-                        <Link href="/admin">Go to Admin Panel</Link>
-                    </Button>
-                </div>
-                 <p className="text-xs text-muted-foreground mt-4 max-w-sm">
-                   <span className="font-semibold">Step 1:</span> Click "Prepare My Account". This will create or reset the necessary pending entry for your user.<br/><br/>
-                   <span className="font-semibold">Step 2:</span> Click "Go to Admin Panel", find your name in the list of pending residents, and click "Approve".
-                </p>
-            </div>
-        </div>
-    );
-}
-
-function PendingApprovalView() {
-    const { user } = useUser();
-
-    return (
-        <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed shadow-sm">
-            <div className="flex flex-col items-center gap-2 text-center p-4 max-w-lg mx-auto">
-                <h3 className="text-2xl font-bold tracking-tight font-headline">
-                    Welcome, {user?.displayName || 'User'}!
-                </h3>
-                <p className="text-muted-foreground">
-                    Your account is pending approval. Once an administrator approves your request, you will have full access to the portal.
-                </p>
-            </div>
-        </div>
-    );
-}
-
-function FullDashboard() {
-  const { firestore } = useFirebase();
-  
-  const recentAlertsQuery = useMemoFirebase(() => 
-      firestore ? query(collection(firestore, 'alerts'), where('approved', '==', true), orderBy('timestamp', 'desc'), limit(3)) : null
-  , [firestore]);
-
-  const allAlertsQuery = useMemoFirebase(() => 
-      firestore ? query(collection(firestore, 'alerts'), where('approved', '==', true)) : null
-  , [firestore]);
-  
-  const newslettersQuery = useMemoFirebase(() => 
-      firestore ? collection(firestore, 'newsletters') : null
-  , [firestore]);
-
-  const eventsQuery = useMemoFirebase(() => 
-      firestore ? collection(firestore, 'events') : null
-  , [firestore]);
-  
-  const residentsQuery = useMemoFirebase(() => 
-      firestore ? query(collection(firestore, 'residents'), where('approved', '==', true)) : null
-  , [firestore]);
-
-  const { data: recentAlerts, isLoading: recentAlertsLoading } = useCollection<Alert>(recentAlertsQuery);
-  const { data: allAlertsData, isLoading: allAlertsLoading } = useCollection(allAlertsQuery);
-  const { data: newslettersData, isLoading: newslettersLoading } = useCollection(newslettersQuery);
-  const { data: eventsData, isLoading: eventsLoading } = useCollection(eventsQuery);
-  const { data: residentsData, isLoading: residentsDataLoading } = useCollection(residentsQuery);
-
-  const isDashboardLoading = recentAlertsLoading || allAlertsLoading || newslettersLoading || eventsLoading || residentsDataLoading;
-
-  if (isDashboardLoading) {
-    return <DashboardSkeleton />;
-  }
-
-  const stats = {
-      residents: residentsData?.length ?? 0,
-      events: eventsData?.length ?? 0,
-      newsletters: newslettersData?.length ?? 0,
-      alerts: allAlertsData?.length ?? 0,
-  };
-  
+function FullDashboardView({ stats, recentAlerts }: { stats: { residents: number; events: number; newsletters: number; alerts: number; }; recentAlerts: Alert[] | null; }) {
   return (
       <div
         className="flex flex-1 rounded-lg border border-dashed shadow-sm"
@@ -310,21 +174,141 @@ function FullDashboard() {
   );
 }
 
+function SuperAdminApprovalView({ user, firestore }: { user: User; firestore: Firestore | null }) {
+    const { toast } = useToast();
+
+    const handleEnsureResidentEntry = async () => {
+        if (!firestore || !user) {
+            toast({
+                title: "Error",
+                description: "Firebase is not available. Please try again later.",
+                variant: "destructive",
+            });
+            return;
+        }
+
+        const residentRef = doc(firestore, 'residents', user.id);
+        
+        try {
+            const address = `1 Super Admin Way, UID ${user.id.substring(0, 5)}`;
+
+            // Ensure the associated address exists in the /addresses collection
+            const addressRef = doc(firestore, 'addresses', address);
+            await setDoc(addressRef, {}, { merge: true });
+            
+            // Now, ensure the resident document is in the correct pending state.
+            await setDoc(residentRef, {
+                id: user.id,
+                userId: user.id,
+                name: user.name || "Super Admin",
+                email: user.email,
+                phone: user.phone || null,
+                address: address,
+                approved: false, // Explicitly set to false
+                requestDate: new Date().toISOString(),
+            }, { merge: true });
+
+            toast({
+                title: "Account Ready for Approval",
+                description: "You can now go to the Admin Panel to approve your account.",
+            });
+        } catch (error: any) {
+            console.error("Error ensuring resident entry:", error);
+            toast({
+                title: "Error",
+                description: `Could not prepare account for approval: ${error.message}`,
+                variant: "destructive",
+            });
+        }
+    };
+
+    return (
+        <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed shadow-sm">
+            <div className="flex flex-col items-center gap-2 text-center p-4 max-w-lg mx-auto">
+                <Shield className="h-12 w-12 text-primary" />
+                <h3 className="text-2xl font-bold tracking-tight font-headline">
+                    Admin Account Setup
+                </h3>
+                <p className="text-muted-foreground">
+                    You are the Super Admin, but your account isn't approved in the application yet. Prepare your account, then approve it in the Admin Panel.
+                </p>
+                <div className="flex flex-wrap justify-center gap-4 mt-4">
+                     <Button onClick={handleEnsureResidentEntry}>Prepare My Account</Button>
+                    <Button asChild variant="secondary">
+                        <Link href="/admin">Go to Admin Panel</Link>
+                    </Button>
+                </div>
+                 <p className="text-xs text-muted-foreground mt-4 max-w-sm">
+                   <span className="font-semibold">Step 1:</span> Click "Prepare My Account". This will create or reset the necessary pending entry for your user.<br/><br/>
+                   <span className="font-semibold">Step 2:</span> Click "Go to Admin Panel", find your name in the list of pending residents, and click "Approve".
+                </p>
+            </div>
+        </div>
+    );
+}
+
+function PendingApprovalView() {
+    const user = useUser();
+
+    return (
+        <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed shadow-sm">
+            <div className="flex flex-col items-center gap-2 text-center p-4 max-w-lg mx-auto">
+                <h3 className="text-2xl font-bold tracking-tight font-headline">
+                    Welcome, {user.name || 'User'}!
+                </h3>
+                <p className="text-muted-foreground">
+                    Your account is pending approval. Once an administrator approves your request, you will have full access to the portal.
+                </p>
+            </div>
+        </div>
+    );
+}
 
 export default function Dashboard() {
-    const { user, isUserLoading } = useUser();
+    const { user, isLoading: isUserLoading } = useUser();
     const { firestore } = useFirebase();
 
     const residentDocRef = useMemoFirebase(() => {
-        if (!firestore || !user?.uid) return null;
-        return doc(firestore, 'residents', user.uid);
-    }, [firestore, user?.uid]);
+        if (!firestore || !user?.id || user.id === 'anonymous') return null;
+        return doc(firestore, 'residents', user.id);
+    }, [firestore, user?.id]);
     
     const { data: resident, isLoading: residentLoading } = useDoc<Resident>(residentDocRef);
     
-    const isAuthLoading = isUserLoading || residentLoading;
     const isApproved = resident?.approved ?? false;
-    const isSuperAdmin = user?.uid === 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
+    const isSuperAdmin = user?.id === 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
+
+    // Queries will be null if user isn't approved, preventing permission errors.
+    // The useCollection hook handles null queries gracefully.
+    const recentAlertsQuery = useMemoFirebase(() => 
+        (firestore && isApproved) ? query(collection(firestore, 'alerts'), where('approved', '==', true), orderBy('timestamp', 'desc'), limit(3)) : null
+    , [firestore, isApproved]);
+
+    const allAlertsQuery = useMemoFirebase(() => 
+        (firestore && isApproved) ? query(collection(firestore, 'alerts'), where('approved', '==', true)) : null
+    , [firestore, isApproved]);
+  
+    const newslettersQuery = useMemoFirebase(() => 
+        (firestore && isApproved) ? collection(firestore, 'newsletters') : null
+    , [firestore, isApproved]);
+
+    const eventsQuery = useMemoFirebase(() => 
+        (firestore && isApproved) ? collection(firestore, 'events') : null
+    , [firestore, isApproved]);
+  
+    const residentsQuery = useMemoFirebase(() => 
+        (firestore && isApproved) ? query(collection(firestore, 'residents'), where('approved', '==', true)) : null
+    , [firestore, isApproved]);
+
+    // Fetch all data required for the full dashboard view
+    const { data: recentAlerts, isLoading: recentAlertsLoading } = useCollection<Alert>(recentAlertsQuery);
+    const { data: allAlertsData, isLoading: allAlertsLoading } = useCollection(allAlertsQuery);
+    const { data: newslettersData, isLoading: newslettersLoading } = useCollection(newslettersQuery);
+    const { data: eventsData, isLoading: eventsLoading } = useCollection(eventsQuery);
+    const { data: residentsData, isLoading: residentsDataLoading } = useCollection(residentsQuery);
+    
+    const isAuthLoading = isUserLoading || (user?.id !== 'anonymous' && residentLoading);
+    const isDashboardDataLoading = isApproved && (recentAlertsLoading || allAlertsLoading || newslettersLoading || eventsLoading || residentsDataLoading);
 
     const getHeaderTitle = () => {
         if (isAuthLoading) return "Loading...";
@@ -333,21 +317,34 @@ export default function Dashboard() {
         return "Pending Approval";
     };
 
+    const renderContent = () => {
+        if (isAuthLoading || (isApproved && isDashboardDataLoading)) {
+            return <DashboardSkeleton />;
+        }
+        
+        if (isApproved) {
+            const stats = {
+              residents: residentsData?.length ?? 0,
+              events: eventsData?.length ?? 0,
+              newsletters: newslettersData?.length ?? 0,
+              alerts: allAlertsData?.length ?? 0,
+            };
+            return <FullDashboardView stats={stats} recentAlerts={recentAlerts} />;
+        }
+        
+        if (isSuperAdmin) {
+            return <SuperAdminApprovalView user={user} firestore={firestore} />;
+        }
+        
+        return <PendingApprovalView />;
+    };
+
     return (
         <>
             <div className="flex items-center">
                 <h1 className="text-lg font-semibold md:text-2xl font-headline">{getHeaderTitle()}</h1>
             </div>
-            
-            {isAuthLoading ? (
-                <DashboardSkeleton />
-            ) : isApproved ? (
-                <FullDashboard />
-            ) : isSuperAdmin ? (
-                <SuperAdminApprovalView user={user as AuthUser} firestore={firestore} />
-            ) : (
-                <PendingApprovalView />
-            )}
+            {renderContent()}
         </>
     );
 }
