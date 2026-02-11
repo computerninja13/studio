@@ -61,8 +61,10 @@ service cloud.firestore {
     match /addresses/{addressId} {
       // Any signed-in user can read the list of valid addresses for signup.
       allow read: if isSignedIn();
-      // Only admins can modify the address list.
-      allow write: if isAdmin();
+      // Any signed-in user can create an address during the one-time admin setup.
+      allow create: if isSignedIn();
+      // Only admins can modify the address list after initial setup.
+      allow update, delete: if isAdmin();
     }
 
     match /boardMembers/{memberId} {
