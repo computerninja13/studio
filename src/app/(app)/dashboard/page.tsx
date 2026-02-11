@@ -30,8 +30,11 @@ import {
 } from "@/components/ui/table";
 import { type Alert, type Resident } from '@/context/residents-context';
 import { useUser, useCollection, useDoc, useFirebase, useMemoFirebase } from '@/firebase';
-import { collection, query, where, orderBy, limit, doc } from 'firebase/firestore';
+import { collection, query, where, orderBy, limit, doc, setDoc, getDoc, type Firestore } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useToast } from '@/hooks/use-toast';
+import type { User } from '@/context/user-context';
+
 
 function DashboardSkeleton() {
     return (
@@ -51,7 +54,62 @@ function DashboardSkeleton() {
     );
 }
 
-function SuperAdminApprovalView() {
+function SuperAdminApprovalView({ user, firestore }: { user: User; firestore: Firestore | null }) {
+    const { toast } = useToast();
+
+    const handleCreateResidentEntry = async () => {
+        if (!firestore || !user) {
+            toast({
+                title: "Error",
+                description: "Firebase is not available. Please try again later.",
+                variant: "destructive",
+            });
+            return;
+        }
+
+        const residentRef = doc(firestore, 'residents', user.id);
+        
+        try {
+            const residentDoc = await getDoc(residentRef);
+
+            if (residentDoc.exists()) {
+                toast({
+                    title: "Entry Already Exists",
+                    description: "Your resident entry already exists. Go to the Admin Panel to approve it.",
+                });
+                return;
+            }
+
+            // To avoid conflicts, let's create a unique placeholder address.
+            const placeholderAddress = `1 Super Admin Way, UID ${user.id.substring(0, 5)}`;
+            const addressRef = doc(firestore, 'addresses', placeholderAddress);
+            await setDoc(addressRef, {});
+
+            await setDoc(residentRef, {
+                id: user.id,
+                userId: user.id,
+                name: user.name,
+                email: user.email,
+                phone: user.phone || null,
+                address: placeholderAddress,
+                approved: false,
+                requestDate: new Date().toISOString(),
+            });
+
+            toast({
+                title: "Resident Entry Created",
+                description: "You can now go to the Admin Panel to approve your account.",
+            });
+        } catch (error: any) {
+            console.error("Error creating resident entry:", error);
+            toast({
+                title: "Error",
+                description: `Could not create resident entry: ${error.message}`,
+                variant: "destructive",
+            });
+        }
+    };
+
     return (
         <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed shadow-sm">
             <div className="flex flex-col items-center gap-2 text-center p-4 max-w-lg mx-auto">
@@ -60,17 +118,21 @@ function SuperAdminApprovalView() {
                     Admin Account Setup
                 </h3>
                 <p className="text-muted-foreground">
-                    Your account has Super Admin privileges. To complete your setup, you need to approve your own resident account.
+                    You are the Super Admin, but your account isn't linked to a resident entry yet. Create one, then approve it in the Admin Panel.
                 </p>
-                <Button asChild className="mt-4">
-                    <Link href="/admin">Go to Admin Panel</Link>
-                </Button>
-                <p className="text-sm text-muted-foreground mt-2">
-                    In the Admin Panel, find your name in the "Approve New Residents" list and click "Approve".
+                <div className="flex flex-wrap justify-center gap-4 mt-4">
+                     <Button onClick={handleCreateResidentEntry}>Create My Resident Entry</Button>
+                    <Button asChild variant="secondary">
+                        <Link href="/admin">Go to Admin Panel</Link>
+                    </Button>
+                </div>
+                 <p className="text-xs text-muted-foreground mt-4 max-w-sm">
+                   <span className="font-semibold">Step 1:</span> Click "Create My Resident Entry". This will create a pending resident request for your account.<br/><br/>
+                   <span className="font-semibold">Step 2:</span> Click "Go to Admin Panel", find your name in the list, and click "Approve".
                 </p>
             </div>
         </div>
-    )
+    );
 }
 
 function PendingApprovalView() {
@@ -284,8 +346,8 @@ export default function Dashboard() {
                 <DashboardSkeleton />
             ) : isApproved ? (
                 <FullDashboard />
-            ) : isSuperAdmin ? (
-                <SuperAdminApprovalView />
+            ) : isSuperAdmin && user ? (
+                <SuperAdminApprovalView user={user} firestore={firestore} />
             ) : (
                 <PendingApprovalView />
             )}
