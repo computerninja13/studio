@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useMemo } from 'react';
-import { Check, ChevronsUpDown, Home, Shield } from "lucide-react";
+import { Check, ChevronsUpDown, Home, Shield, limit } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -27,7 +27,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useToast } from '@/hooks/use-toast';
 import { useFirebase, useUser, useCollection, useMemoFirebase, FirestorePermissionError, errorEmitter } from '@/firebase';
-import { doc, setDoc, serverTimestamp, collection, query, where, getDocs, writeBatch, limit } from 'firebase/firestore';
+import { doc, setDoc, serverTimestamp, collection, query, where, getDocs, writeBatch } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { User } from '@/context/user-context';
 
@@ -60,7 +60,7 @@ function SuperAdminSetupView({ user }: { user: User }) {
 
     const handlePrepareAccount = async () => {
       setIsLoading(true);
-      if (!firestore || !user || !user.id || user.id === 'anonymous') {
+      if (!firestore || !user || user.id === 'anonymous') {
           toast({ title: "Error", description: "Could not prepare account. User not found or not logged in.", variant: "destructive" });
           setIsLoading(false);
           return;
@@ -177,7 +177,7 @@ function StandardApprovalRequestView({ user }: { user: User }) {
             toast({ title: "No Address Selected", description: "Please select your address.", variant: "destructive" });
             return;
         }
-        if (!firestore || !user || !user.id || user.id === 'anonymous') {
+        if (!firestore || !user || user.id === 'anonymous') {
             toast({ title: "Authentication Error", description: "You must be logged in to submit a request.", variant: "destructive" });
             return;
         }
@@ -273,7 +273,7 @@ export function PendingApprovalForm() {
   
   const isLoading = isUserLoading || approvedResidentsLoading;
 
-  if (isLoading || !user) {
+  if (isLoading || user.id === 'anonymous') {
     return <PendingApprovalSkeleton />;
   }
 
@@ -287,5 +287,3 @@ export function PendingApprovalForm() {
     return <StandardApprovalRequestView user={user} />;
   }
 }
-
-    
