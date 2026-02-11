@@ -2,7 +2,6 @@
 "use client";
 
 import { useState, useMemo } from 'react';
-import { useRouter } from 'next/navigation';
 import { Check, ChevronsUpDown, Home, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,6 +29,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useFirebase, useUser, useCollection, useMemoFirebase, FirestorePermissionError, errorEmitter } from '@/firebase';
 import { doc, setDoc, serverTimestamp, collection, query, where, getDocs, writeBatch, limit } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
+import type { User } from '@/context/user-context';
 
 function PendingApprovalSkeleton() {
     return (
@@ -53,8 +53,7 @@ function PendingApprovalSkeleton() {
 }
 
 // This view is shown when NO approved residents exist in the system.
-function SuperAdminSetupView() {
-    const { user } = useUser();
+function SuperAdminSetupView({ user }: { user: User }) {
     const { firestore } = useFirebase();
     const { toast } = useToast();
     const [isLoading, setIsLoading] = useState(false);
@@ -71,7 +70,6 @@ function SuperAdminSetupView() {
           const usersRef = collection(firestore, 'users');
           const residentsRef = collection(firestore, 'residents');
           
-          // Find any stale admin/approved docs to clean up, just in case.
           const adminUsersQuery = query(usersRef, where('role', '==', 'admin'));
           const approvedResidentsQuery = query(residentsRef, where('approved', '==', true));
   
@@ -85,7 +83,6 @@ function SuperAdminSetupView() {
           adminUsersSnapshot.forEach(doc => batch.delete(doc.ref));
           approvedResidentsSnapshot.forEach(doc => batch.delete(doc.ref));
 
-          // Create the new, correct records for the current user
           const userDocRef = doc(firestore, 'users', user.id);
           const residentRef = doc(firestore, 'residents', user.id);
           const address = `1 Super Admin Way`;
@@ -160,8 +157,7 @@ function SuperAdminSetupView() {
 }
 
 // This view is shown when other approved residents already exist.
-function StandardApprovalRequestView() {
-    const { user } = useUser();
+function StandardApprovalRequestView({ user }: { user: User }) {
     const { firestore } = useFirebase();
     const { toast } = useToast();
     const [open, setOpen] = useState(false);
@@ -181,7 +177,7 @@ function StandardApprovalRequestView() {
             toast({ title: "No Address Selected", description: "Please select your address.", variant: "destructive" });
             return;
         }
-        if (!user || !user.id || user.id === 'anonymous' || !firestore) {
+        if (!firestore || !user || !user.id || user.id === 'anonymous') {
             toast({ title: "Authentication Error", description: "You must be logged in to submit a request.", variant: "destructive" });
             return;
         }
@@ -285,9 +281,11 @@ export function PendingApprovalForm() {
 
   if (!systemHasApprovedResidents) {
     // If no approved residents exist in the entire system, show the admin setup view.
-    return <SuperAdminSetupView />;
+    return <SuperAdminSetupView user={user} />;
   } else {
     // Otherwise, show the standard form for a user to request access.
-    return <StandardApprovalRequestView />;
+    return <StandardApprovalRequestView user={user} />;
   }
 }
+
+    
