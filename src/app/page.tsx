@@ -24,11 +24,10 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { AppLogo } from "@/components/icons";
-import { useAuth, useFirestore } from "@/firebase";
+import { useAuth } from "@/firebase";
 import { signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
-import { doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
 
 const formSchema = z.object({
   email: z.string().email({ message: "Please enter a valid email." }),
@@ -49,7 +48,6 @@ function GoogleIcon(props: React.SVGProps<SVGSVGElement>) {
 export default function LoginPage() {
   const router = useRouter();
   const auth = useAuth();
-  const firestore = useFirestore();
   const { toast } = useToast();
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
@@ -93,43 +91,13 @@ export default function LoginPage() {
 
   async function handleGoogleSignIn() {
     setIsGoogleLoading(true);
-    if (!firestore) {
-        toast({ title: "Error", description: "Database service not available.", variant: "destructive" });
-        setIsGoogleLoading(false);
-        return;
-    }
-
     try {
         const provider = new GoogleAuthProvider();
-        const userCredential = await signInWithPopup(auth, provider);
-        const user = userCredential.user;
-
-        const userDocRef = doc(firestore, 'users', user.uid);
-        const userDoc = await getDoc(userDocRef);
-
-        if (!userDoc.exists()) {
-            await setDoc(userDocRef, {
-                id: user.uid,
-                name: user.displayName,
-                email: user.email,
-                avatar: user.photoURL,
-                role: 'user',
-                phone: user.phoneNumber || "",
-                notifications: {
-                    emailNotifications: true,
-                    notificationFrequency: "immediately",
-                },
-                subscriptions: {
-                    newsletters: true,
-                    events: true,
-                    alerts: true,
-                },
-                createdAt: serverTimestamp(),
-            });
-            router.push('/pending-approval');
-        } else {
-            router.push('/dashboard');
-        }
+        await signInWithPopup(auth, provider);
+        // On successful sign-in, the onAuthStateChanged listener in our UserProvider
+        // will automatically update the user's state. The AppLayout component
+        // will then handle redirecting the user to the dashboard.
+        router.push('/dashboard');
 
     } catch (error: any) {
         console.error("Google Sign-In Error:", error);
@@ -145,7 +113,7 @@ export default function LoginPage() {
     } finally {
         setIsGoogleLoading(false);
     }
-}
+  }
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center p-4 bg-muted/40">
