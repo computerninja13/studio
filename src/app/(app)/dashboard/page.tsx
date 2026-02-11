@@ -57,7 +57,7 @@ function DashboardSkeleton() {
 function SuperAdminApprovalView({ user, firestore }: { user: User; firestore: Firestore | null }) {
     const { toast } = useToast();
 
-    const handleCreateResidentEntry = async () => {
+    const handleEnsureResidentEntry = async () => {
         if (!firestore || !user) {
             toast({
                 title: "Error",
@@ -70,41 +70,37 @@ function SuperAdminApprovalView({ user, firestore }: { user: User; firestore: Fi
         const residentRef = doc(firestore, 'residents', user.id);
         
         try {
+            // Use setDoc with merge to be safe. It will create or update.
             const residentDoc = await getDoc(residentRef);
+            const address = residentDoc.exists() && residentDoc.data().address 
+                ? residentDoc.data().address 
+                : `1 Super Admin Way, UID ${user.id.substring(0, 5)}`;
 
-            if (residentDoc.exists()) {
-                toast({
-                    title: "Entry Already Exists",
-                    description: "Your resident entry already exists. Go to the Admin Panel to approve it.",
-                });
-                return;
-            }
-
-            // To avoid conflicts, let's create a unique placeholder address.
-            const placeholderAddress = `1 Super Admin Way, UID ${user.id.substring(0, 5)}`;
-            const addressRef = doc(firestore, 'addresses', placeholderAddress);
-            await setDoc(addressRef, {});
-
+            // Ensure the associated address exists in the /addresses collection
+            const addressRef = doc(firestore, 'addresses', address);
+            await setDoc(addressRef, {}, { merge: true });
+            
+            // Now, ensure the resident document is in the correct pending state.
             await setDoc(residentRef, {
                 id: user.id,
                 userId: user.id,
                 name: user.name || "Super Admin",
                 email: user.email,
                 phone: user.phone || null,
-                address: placeholderAddress,
-                approved: false,
+                address: address,
+                approved: false, // Explicitly set to false
                 requestDate: new Date().toISOString(),
-            });
+            }, { merge: true });
 
             toast({
-                title: "Resident Entry Created",
+                title: "Account Ready for Approval",
                 description: "You can now go to the Admin Panel to approve your account.",
             });
         } catch (error: any) {
-            console.error("Error creating resident entry:", error);
+            console.error("Error ensuring resident entry:", error);
             toast({
                 title: "Error",
-                description: `Could not create resident entry: ${error.message}`,
+                description: `Could not prepare account for approval: ${error.message}`,
                 variant: "destructive",
             });
         }
@@ -118,17 +114,17 @@ function SuperAdminApprovalView({ user, firestore }: { user: User; firestore: Fi
                     Admin Account Setup
                 </h3>
                 <p className="text-muted-foreground">
-                    You are the Super Admin, but your account isn't linked to a resident entry yet. Create one, then approve it in the Admin Panel.
+                    You are the Super Admin, but your account isn't approved in the application yet. Prepare your account, then approve it in the Admin Panel.
                 </p>
                 <div className="flex flex-wrap justify-center gap-4 mt-4">
-                     <Button onClick={handleCreateResidentEntry}>Create My Resident Entry</Button>
+                     <Button onClick={handleEnsureResidentEntry}>Prepare My Account</Button>
                     <Button asChild variant="secondary">
                         <Link href="/admin">Go to Admin Panel</Link>
                     </Button>
                 </div>
                  <p className="text-xs text-muted-foreground mt-4 max-w-sm">
-                   <span className="font-semibold">Step 1:</span> Click "Create My Resident Entry". This will create a pending resident request for your account.<br/><br/>
-                   <span className="font-semibold">Step 2:</span> Click "Go to Admin Panel", find your name in the list, and click "Approve".
+                   <span className="font-semibold">Step 1:</span> Click "Prepare My Account". This will create or reset the necessary pending entry for your user.<br/><br/>
+                   <span className="font-semibold">Step 2:</span> Click "Go to Admin Panel", find your name in the list of pending residents, and click "Approve".
                 </p>
             </div>
         </div>
@@ -346,7 +342,7 @@ export default function Dashboard() {
                 <DashboardSkeleton />
             ) : isApproved ? (
                 <FullDashboard />
-            ) : isSuperAdmin && user ? (
+            ) : isSuperAdmin ? (
                 <SuperAdminApprovalView user={user} firestore={firestore} />
             ) : (
                 <PendingApprovalView />
@@ -354,3 +350,5 @@ export default function Dashboard() {
         </>
     );
 }
+
+    
