@@ -87,12 +87,13 @@ export default function AlertsPage() {
   }, [firestore, authUser?.uid]);
 
   const { data: resident, isLoading: residentLoading } = useDoc<Resident>(residentDocRef);
-  const isApproved = resident?.approved === true;
 
+  // This is the critical change: the query now depends directly on the loaded resident data.
+  // It will be null until the resident document is loaded and confirmed to be approved.
   const alertsQuery = useMemoFirebase(() => {
-    if (!firestore || !isApproved) return null; // This prevents the query from running if not approved
+    if (!firestore || !resident?.approved) return null;
     return query(collection(firestore, "alerts"), where("approved", "==", true), orderBy("timestamp", "desc"));
-  }, [firestore, isApproved]);
+  }, [firestore, resident]);
 
   const { data: alerts, isLoading: alertsLoading } = useCollection<Alert>(alertsQuery);
 
@@ -183,9 +184,26 @@ export default function AlertsPage() {
     }
   };
   
-  const pageLoading = authLoading || residentLoading;
+  // While we wait for auth and the resident doc, show a loading state.
+  if (authLoading || residentLoading) {
+      return (
+        <>
+            <div className="flex items-center justify-between">
+                <h1 className="text-lg font-semibold md:text-2xl font-headline">
+                Neighborhood Alerts
+                </h1>
+            </div>
+            <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed shadow-sm">
+                <div className="flex flex-col items-center gap-1 text-center p-4">
+                    <p className="text-sm text-muted-foreground">Loading...</p>
+                </div>
+            </div>
+        </>
+      )
+  }
 
-  if (!isApproved && !pageLoading) {
+  // If loading is finished and the user is still not approved, show access denied.
+  if (!resident?.approved) {
       return (
         <>
             <div className="flex items-center justify-between">
@@ -208,6 +226,7 @@ export default function AlertsPage() {
       )
   }
 
+  // If we get here, the user is approved, so render the full page.
   return (
     <>
       <div className="flex items-center justify-between">
@@ -388,4 +407,3 @@ export default function AlertsPage() {
     </>
   );
 }
-
