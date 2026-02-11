@@ -24,8 +24,9 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { AppLogo } from "@/components/icons";
-import { useAuth } from "@/firebase";
-import { signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup } from "firebase/auth";
+import { useAuth, useFirestore } from "@/firebase";
+import { signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, getAdditionalUserInfo } from "firebase/auth";
+import { doc, setDoc, getDoc, serverTimestamp } from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
 
@@ -48,6 +49,7 @@ function GoogleIcon(props: React.SVGProps<SVGSVGElement>) {
 export default function LoginPage() {
   const router = useRouter();
   const auth = useAuth();
+  const firestore = useFirestore();
   const { toast } = useToast();
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
@@ -91,12 +93,41 @@ export default function LoginPage() {
 
   async function handleGoogleSignIn() {
     setIsGoogleLoading(true);
+    if (!firestore) {
+        toast({ title: "Error", description: "Database service not available.", variant: "destructive" });
+        setIsGoogleLoading(false);
+        return;
+    }
     try {
         const provider = new GoogleAuthProvider();
-        await signInWithPopup(auth, provider);
-        // On successful sign-in, the onAuthStateChanged listener in our UserProvider
-        // will automatically update the user's state. The AppLayout component
-        // will then handle redirecting the user to the dashboard.
+        const result = await signInWithPopup(auth, provider);
+        const user = result.user;
+        const additionalUserInfo = getAdditionalUserInfo(result);
+
+        // If it's a new user, create their document in Firestore, just like in email signup.
+        if (additionalUserInfo?.isNewUser) {
+            const userDocRef = doc(firestore, 'users', user.uid);
+            await setDoc(userDocRef, {
+                id: user.uid,
+                name: user.displayName || "New User",
+                email: user.email,
+                phone: user.phoneNumber || "",
+                avatar: user.photoURL || `https://picsum.photos/seed/${user.uid}/100/100`,
+                role: 'user',
+                notifications: {
+                    emailNotifications: true,
+                    notificationFrequency: "immediately",
+                },
+                subscriptions: {
+                    newsletters: true,
+                    events: true,
+                    alerts: true,
+                },
+                createdAt: serverTimestamp(),
+            });
+        }
+        
+        // The layout will now handle redirecting to /pending-approval or /dashboard
         router.push('/dashboard');
 
     } catch (error: any) {

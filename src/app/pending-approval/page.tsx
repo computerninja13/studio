@@ -1,4 +1,6 @@
 
+"use client";
+
 import { Suspense } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
@@ -28,11 +30,11 @@ function PendingApprovalSkeleton() {
 
 
 export default function PendingApprovalPage() {
+  // This page is now wrapped by the AppLayout, which provides the suspense boundary
+  // and handles routing. We can simplify this page component.
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
-        <Suspense fallback={<PendingApprovalSkeleton />}>
-            <PendingApprovalForm />
-        </Suspense>
-    </div>
+      <Suspense fallback={<PendingApprovalSkeleton />}>
+          <PendingApprovalForm />
+      </Suspense>
   );
 }

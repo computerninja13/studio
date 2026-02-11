@@ -9,9 +9,9 @@ import { UserNav } from "@/components/layout/user-nav";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Menu } from "lucide-react";
-import { UserProvider } from "@/context/user-context";
+import { UserProvider, useUser } from "@/context/user-context";
 import { useUser as useAuthHook } from "@/firebase";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -49,17 +49,47 @@ function FullPageLoader() {
 }
 
 function AppLayoutClient({ children }: { children: React.ReactNode }) {
-  const { user, isUserLoading } = useAuthHook();
+  const { user: authUser, isUserLoading: isAuthLoading } = useAuthHook();
+  const { user: appUser, isLoading: isAppUserLoading } = useUser();
   const router = useRouter();
+  const pathname = usePathname();
+
+  const isLoading = isAuthLoading || isAppUserLoading;
 
   useEffect(() => {
-    if (!isUserLoading && !user) {
+    if (!isLoading && !authUser) {
       router.replace("/");
     }
-  }, [isUserLoading, user, router]);
+    
+    // If the user is loaded and not approved, redirect them to the pending approval page.
+    // This creates a single gateway for all new/unapproved users.
+    if (!isLoading && authUser && !appUser.approved && pathname !== '/pending-approval') {
+        router.replace('/pending-approval');
+    }
+    
+    // If the user IS approved but they are on the pending page, move them to the dashboard.
+    if (!isLoading && appUser.approved && pathname === '/pending-approval') {
+        router.replace('/dashboard');
+    }
 
-  if (isUserLoading || !user) {
+  }, [isLoading, authUser, appUser, router, pathname]);
+
+  if (isLoading || (authUser && !appUser.approved && pathname !== '/pending-approval')) {
     return <FullPageLoader />;
+  }
+
+  // If a user is not logged in, we show a loader while the effect redirects them.
+  if (!authUser) {
+    return <FullPageLoader />;
+  }
+  
+  // Special case for the pending-approval page, which doesn't need the full layout
+  if (pathname === '/pending-approval') {
+    return (
+        <div className="flex min-h-screen items-center justify-center p-4 bg-muted/40">
+            {children}
+        </div>
+    );
   }
 
   return (

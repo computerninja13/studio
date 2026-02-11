@@ -30,11 +30,9 @@ import {
 } from "@/components/ui/table";
 import { type Alert } from '@/context/residents-context';
 import { useUser } from "@/context/user-context";
-import { useCollection, useFirebase, useMemoFirebase, FirestorePermissionError, errorEmitter } from '@/firebase';
-import { collection, query, where, orderBy, limit, doc, writeBatch, getDocs } from 'firebase/firestore';
+import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
+import { collection, query, where, orderBy, limit } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useToast } from '@/hooks/use-toast';
-import { useEffect, useState } from 'react';
 
 function DashboardSkeleton() {
     return (
@@ -174,101 +172,6 @@ function FullDashboardView({ stats, recentAlerts }: { stats: { residents: number
   );
 }
 
-function SuperAdminApprovalView() {
-    const { user } = useUser();
-    const { firestore } = useFirebase();
-    const { toast } = useToast();
-
-    const handlePrepareAccount = () => {
-        if (!firestore || !user || user.id === 'anonymous') {
-            toast({ title: "Error", description: "Could not prepare account. User not found.", variant: "destructive" });
-            return;
-        }
-    
-        const batch = writeBatch(firestore);
-        const userDocRef = doc(firestore, 'users', user.id);
-        const residentRef = doc(firestore, 'residents', user.id);
-        const address = `1 Super Admin Way`;
-        const addressRef = doc(firestore, 'addresses', address);
-
-        const userData = { role: 'admin' };
-        const residentData = {
-            id: user.id,
-            address: address,
-            approved: true,
-            userId: user.id,
-            email: user.email,
-            name: user.name || 'Admin',
-            requestDate: new Date().toISOString(),
-        };
-
-        batch.set(addressRef, {}, { merge: true });
-        batch.set(userDocRef, userData, { merge: true });
-        batch.set(residentRef, residentData, { merge: true });
-        
-        batch.commit()
-          .then(() => {
-            toast({
-                title: "Super Admin Account Created!",
-                description: "Your account is now a fully approved administrator. The page will now reload.",
-            });
-            setTimeout(() => window.location.reload(), 1000);
-          })
-          .catch((serverError) => {
-            const permissionError = new FirestorePermissionError({
-              path: 'BATCH_WRITE',
-              operation: 'write',
-              requestResourceData: { 
-                  note: "A batch write failed. One of the following operations was denied.",
-                  operations: [
-                    { path: addressRef.path, data: {} },
-                    { path: userDocRef.path, data: userData },
-                    { path: residentRef.path, data: residentData },
-                  ]
-              },
-            });
-            errorEmitter.emit('permission-error', permissionError);
-          });
-    };
-
-    return (
-        <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed shadow-sm">
-            <div className="flex flex-col items-center gap-2 text-center p-4 max-w-lg mx-auto">
-                <Shield className="h-12 w-12 text-primary" />
-                <h3 className="text-2xl font-bold tracking-tight font-headline">
-                    Final Admin Setup
-                </h3>
-                <p className="text-muted-foreground">
-                   To complete the setup, click the button below to provision your account as the Super Admin. This is a one-time action.
-                </p>
-                <div className="flex flex-wrap justify-center gap-4 mt-4">
-                    <Button onClick={handlePrepareAccount}>Prepare My Admin Account</Button>
-                </div>
-                 <p className="text-xs text-muted-foreground mt-4 max-w-sm">
-                   Clicking this button will create the necessary user and resident records with full administrative privileges and an 'approved' status, bypassing the standard approval queue.
-                </p>
-            </div>
-        </div>
-    );
-}
-
-function PendingApprovalView() {
-    const { user } = useUser();
-
-    return (
-        <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed shadow-sm">
-            <div className="flex flex-col items-center gap-2 text-center p-4 max-w-lg mx-auto">
-                <h3 className="text-2xl font-bold tracking-tight font-headline">
-                    Welcome, {user.name || 'User'}!
-                </h3>
-                <p className="text-muted-foreground">
-                    Your account is pending approval. Once an administrator approves your request, you will have full access to the portal.
-                </p>
-            </div>
-        </div>
-    );
-}
-
 function DashboardContents() {
     const { firestore } = useFirebase();
 
@@ -315,57 +218,27 @@ function DashboardContents() {
 
 
 export default function Dashboard() {
-    const { user, isLoading: isUserLoading } = useUser();
-    const { firestore } = useFirebase();
-    const [showAdminSetup, setShowAdminSetup] = useState<boolean | null>(null);
+    const { user, isLoading } = useUser();
 
-    useEffect(() => {
-        if (user && user.id !== 'anonymous' && firestore) {
-            const usersRef = collection(firestore, 'users');
-            const q = query(usersRef, where('role', '==', 'admin'), limit(1));
-            
-            getDocs(q).then(adminSnapshot => {
-                setShowAdminSetup(adminSnapshot.empty);
-            }).catch(err => {
-                console.error("Failed to check for admin users:", err);
-                setShowAdminSetup(false);
-            });
-        } else if (!isUserLoading) {
-            setShowAdminSetup(false);
-        }
-    }, [user, isUserLoading, firestore]);
-
-    const isApproved = user?.approved ?? false;
-
-    const renderContent = () => {
-        if (isUserLoading || showAdminSetup === null) {
-            return <DashboardSkeleton />;
-        }
-        
-        if (showAdminSetup) {
-            return <SuperAdminApprovalView />;
-        }
-        
-        if (isApproved) {
-            return <DashboardContents />;
-        }
-        
-        return <PendingApprovalView />;
-    };
-
-    const getHeader = () => {
-        if (isUserLoading || showAdminSetup === null) return "Loading...";
-        if (showAdminSetup) return "Admin Setup";
-        if (isApproved) return "Dashboard";
-        return "Pending Approval";
-    };
-
+    // The layout component now handles redirection for unapproved users.
+    // This component only needs to render the dashboard for an approved user.
+    if (isLoading) {
+        return (
+            <>
+                <div className="flex items-center">
+                    <h1 className="text-lg font-semibold md:text-2xl font-headline">Dashboard</h1>
+                </div>
+                <DashboardSkeleton />
+            </>
+        );
+    }
+    
     return (
         <>
             <div className="flex items-center">
-                <h1 className="text-lg font-semibold md:text-2xl font-headline">{getHeader()}</h1>
+                <h1 className="text-lg font-semibold md:text-2xl font-headline">Dashboard</h1>
             </div>
-            {renderContent()}
+            <DashboardContents />
         </>
     );
 }
