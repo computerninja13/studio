@@ -268,7 +268,7 @@ export default function Dashboard() {
     const { firestore } = useFirebase();
 
     const isApproved = user?.approved ?? false;
-    const isSuperAdminUID = user?.id === 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
+    const isSuperAdminUID = user?.id === 'gGG007LjZwMY7kf57FXi6m2jvTV2';
 
     const recentAlertsQuery = useMemoFirebase(() => 
         (firestore && isApproved) ? query(collection(firestore, 'alerts'), where('approved', '==', true), orderBy('timestamp', 'desc'), limit(3)) : null
