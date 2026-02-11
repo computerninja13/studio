@@ -88,7 +88,7 @@ function SuperAdminApprovalView({ user, firestore }: { user: User; firestore: Fi
             await setDoc(residentRef, {
                 id: user.id,
                 userId: user.id,
-                name: user.name,
+                name: user.name || "Super Admin",
                 email: user.email,
                 phone: user.phone || null,
                 address: placeholderAddress,
@@ -319,7 +319,7 @@ export default function Dashboard() {
     const { firestore } = useFirebase();
 
     const residentDocRef = useMemoFirebase(() => {
-        if (!firestore || !user?.id) return null;
+        if (!firestore || !user?.id || user.id === 'anonymous') return null;
         return doc(firestore, 'residents', user.id);
     }, [firestore, user?.id]);
     
