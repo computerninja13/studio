@@ -19,6 +19,7 @@ service cloud.firestore {
 
     function isApprovedResident() {
       // An approved resident has an `approved: true` field in their resident document.
+      // This function can only be used in `get` or `write` rules, NOT in `list` rules.
       let residentDoc = get(/databases/$(database)/documents/residents/$(request.auth.uid));
       return isSignedIn() && residentDoc != null && residentDoc.data.approved == true;
     }
@@ -29,7 +30,7 @@ service cloud.firestore {
      */
     match /users/{userId} {
       allow get: if isOwner(userId) || isAdmin() || isApprovedResident() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
-      allow list: if isAdmin() || isApprovedResident() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
+      allow list: if isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
       allow create: if isOwner(userId);
       allow update: if isOwner(userId) || isAdmin();
       allow delete: if isOwner(userId) || isAdmin();
@@ -50,7 +51,7 @@ service cloud.firestore {
      */
     match /residents/{residentId} {
       allow get: if isOwner(residentId) || isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
-      allow list: if isApprovedResident() || isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
+      allow list: if isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
       allow create: if (isOwner(residentId) && request.resource.data.userId == request.auth.uid && request.resource.data.approved == false) || isAdmin();
       allow update: if isAdmin();
       allow delete: if isAdmin() || isOwner(residentId);
@@ -61,7 +62,8 @@ service cloud.firestore {
      * @path /newsletters/{newsletterId}
      */
     match /newsletters/{newsletterId} {
-      allow get, list: if isApprovedResident() || isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
+      allow get: if isApprovedResident() || isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
+      allow list: if isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
       allow create, update, delete: if isAdmin();
     }
 
@@ -70,7 +72,8 @@ service cloud.firestore {
      * @path /events/{eventId}
      */
     match /events/{eventId} {
-      allow get, list: if isApprovedResident() || isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
+      allow get: if isApprovedResident() || isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
+      allow list: if isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
       allow create, update, delete: if isAdmin();
     }
 
@@ -79,7 +82,8 @@ service cloud.firestore {
      * @path /alerts/{alertId}
      */
     match /alerts/{alertId} {
-      allow get, list: if isApprovedResident() || isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
+      allow get: if isApprovedResident() || isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
+      allow list: if isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
       allow create: if isApprovedResident() && request.resource.data.authorId == request.auth.uid && request.resource.data.approved == false;
       allow update: if isAdmin();
       allow delete: if isAdmin() || (resource != null && request.auth.uid == resource.data.authorId);
@@ -90,7 +94,8 @@ service cloud.firestore {
      * @path /rules/{ruleId}
      */
     match /rules/{ruleId} {
-      allow get, list: if isApprovedResident() || isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
+      allow get: if isApprovedResident() || isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
+      allow list: if isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
       allow create, update, delete: if isAdmin();
     }
 
@@ -99,7 +104,8 @@ service cloud.firestore {
      * @path /boardMembers/{residentId}
      */
     match /boardMembers/{residentId} {
-        allow get, list: if isApprovedResident() || isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
+        allow get: if isApprovedResident() || isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
+        allow list: if isAdmin() || request.auth.uid == 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
         allow create, update, delete: if isAdmin();
     }
 
