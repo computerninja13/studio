@@ -10,6 +10,7 @@ import {
   Newspaper,
   Shield,
 } from "lucide-react";
+import { type User as AuthUser, type Auth } from 'firebase/auth';
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -54,7 +55,7 @@ function DashboardSkeleton() {
     );
 }
 
-function SuperAdminApprovalView({ user, firestore }: { user: User; firestore: Firestore | null }) {
+function SuperAdminApprovalView({ user, firestore }: { user: AuthUser; firestore: Firestore | null }) {
     const { toast } = useToast();
 
     const handleEnsureResidentEntry = async () => {
@@ -67,14 +68,14 @@ function SuperAdminApprovalView({ user, firestore }: { user: User; firestore: Fi
             return;
         }
 
-        const residentRef = doc(firestore, 'residents', user.id);
+        const residentRef = doc(firestore, 'residents', user.uid);
         
         try {
             // Use setDoc with merge to be safe. It will create or update.
             const residentDoc = await getDoc(residentRef);
             const address = residentDoc.exists() && residentDoc.data().address 
                 ? residentDoc.data().address 
-                : `1 Super Admin Way, UID ${user.id.substring(0, 5)}`;
+                : `1 Super Admin Way, UID ${user.uid.substring(0, 5)}`;
 
             // Ensure the associated address exists in the /addresses collection
             const addressRef = doc(firestore, 'addresses', address);
@@ -82,11 +83,11 @@ function SuperAdminApprovalView({ user, firestore }: { user: User; firestore: Fi
             
             // Now, ensure the resident document is in the correct pending state.
             await setDoc(residentRef, {
-                id: user.id,
-                userId: user.id,
-                name: user.name || "Super Admin",
+                id: user.uid,
+                userId: user.uid,
+                name: user.displayName || "Super Admin",
                 email: user.email,
-                phone: user.phone || null,
+                phone: user.phoneNumber || null,
                 address: address,
                 approved: false, // Explicitly set to false
                 requestDate: new Date().toISOString(),
@@ -138,7 +139,7 @@ function PendingApprovalView() {
         <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed shadow-sm">
             <div className="flex flex-col items-center gap-2 text-center p-4 max-w-lg mx-auto">
                 <h3 className="text-2xl font-bold tracking-tight font-headline">
-                    Welcome, {user?.name}!
+                    Welcome, {user?.displayName || 'User'}!
                 </h3>
                 <p className="text-muted-foreground">
                     Your account is pending approval. Once an administrator approves your request, you will have full access to the portal.
@@ -315,20 +316,20 @@ export default function Dashboard() {
     const { firestore } = useFirebase();
 
     const residentDocRef = useMemoFirebase(() => {
-        if (!firestore || !user?.id || user.id === 'anonymous') return null;
-        return doc(firestore, 'residents', user.id);
-    }, [firestore, user?.id]);
+        if (!firestore || !user?.uid) return null;
+        return doc(firestore, 'residents', user.uid);
+    }, [firestore, user?.uid]);
     
     const { data: resident, isLoading: residentLoading } = useDoc<Resident>(residentDocRef);
     
     const isAuthLoading = isUserLoading || residentLoading;
     const isApproved = resident?.approved ?? false;
-    const isSuperAdmin = user?.id === 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
+    const isSuperAdmin = user?.uid === 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
 
     const getHeaderTitle = () => {
         if (isAuthLoading) return "Loading...";
         if (isApproved) return "Dashboard";
-        if (isSuperAdmin) return "Admin Setup";
+        if (isSuperAdmin && !isApproved) return "Admin Setup";
         return "Pending Approval";
     };
 
@@ -343,7 +344,7 @@ export default function Dashboard() {
             ) : isApproved ? (
                 <FullDashboard />
             ) : isSuperAdmin ? (
-                <SuperAdminApprovalView user={user} firestore={firestore} />
+                <SuperAdminApprovalView user={user as AuthUser} firestore={firestore} />
             ) : (
                 <PendingApprovalView />
             )}
@@ -351,4 +352,3 @@ export default function Dashboard() {
     );
 }
 
-    
