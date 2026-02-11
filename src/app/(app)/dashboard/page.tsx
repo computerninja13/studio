@@ -28,14 +28,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { type Alert, type Resident } from '@/context/residents-context';
-import { useUser as useUserFromContext } from '@/context/user-context';
-import { useCollection, useDoc, useFirebase, useMemoFirebase, useUser as useUserFromAuth } from '@/firebase';
+import { type Alert } from '@/context/residents-context';
+import { useUser } from "@/context/user-context";
+import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
 import { collection, query, where, orderBy, limit, doc, setDoc } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
-import type { User } from '@/context/user-context';
-
 
 function DashboardSkeleton() {
     return (
@@ -176,30 +174,30 @@ function FullDashboardView({ stats, recentAlerts }: { stats: { residents: number
 }
 
 function SuperAdminApprovalView() {
-    const { user: authUser } = useUserFromAuth();
+    const user = useUser();
     const { firestore } = useFirebase();
     const { toast } = useToast();
 
     const handlePrepareAccount = async () => {
-        if (!firestore || !authUser || authUser.uid === 'anonymous') {
+        if (!firestore || user.id === 'anonymous') {
             toast({ title: "Error", description: "Could not prepare account. User not found.", variant: "destructive" });
             return;
         }
         
-        const userDocRef = doc(firestore, 'users', authUser.uid);
-        const residentRef = doc(firestore, 'residents', authUser.uid);
-        const address = `1 Super Admin Way, UID ${authUser.uid.substring(0, 5)}`;
+        const userDocRef = doc(firestore, 'users', user.id);
+        const residentRef = doc(firestore, 'residents', user.id);
+        const address = `1 Super Admin Way, UID ${user.id.substring(0, 5)}`;
         const addressRef = doc(firestore, 'addresses', address);
 
         try {
             await setDoc(addressRef, {}, { merge: true });
             
             await setDoc(userDocRef, {
-                id: authUser.uid,
-                name: authUser.displayName || "Super Admin",
-                email: authUser.email,
-                phone: authUser.phoneNumber || "",
-                avatar: authUser.photoURL || `https://picsum.photos/seed/${authUser.uid}/100/100`,
+                id: user.id,
+                name: user.name || "Super Admin",
+                email: user.email,
+                phone: user.phone || "",
+                avatar: user.avatar || `https://picsum.photos/seed/${user.id}/100/100`,
                 role: 'user',
                 notifications: { emailNotifications: true, notificationFrequency: "immediately" },
                 subscriptions: { newsletters: true, events: true, alerts: true },
@@ -207,11 +205,11 @@ function SuperAdminApprovalView() {
             }, { merge: true });
 
             await setDoc(residentRef, {
-                id: authUser.uid,
-                userId: authUser.uid,
-                name: authUser.displayName || "Super Admin",
-                email: authUser.email,
-                phone: authUser.phoneNumber || null,
+                id: user.id,
+                userId: user.id,
+                name: user.name || "Super Admin",
+                email: user.email,
+                phone: user.phone || null,
                 address: address,
                 approved: false,
                 requestDate: new Date().toISOString(),
@@ -253,7 +251,7 @@ function SuperAdminApprovalView() {
 }
 
 function PendingApprovalView() {
-    const user = useUserFromContext();
+    const user = useUser();
 
     return (
         <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed shadow-sm">
@@ -270,19 +268,11 @@ function PendingApprovalView() {
 }
 
 export default function Dashboard() {
-    const { user: authUser, isUserLoading: authLoading } = useUserFromAuth();
+    const { user, isLoading: isUserLoading } = useUser();
     const { firestore } = useFirebase();
 
-    const residentDocRef = useMemoFirebase(() => {
-        if (!firestore || !authUser?.uid) return null;
-        return doc(firestore, 'residents', authUser.uid);
-    }, [firestore, authUser?.uid]);
-
-    const { data: resident, isLoading: residentLoading } = useDoc<Resident>(residentDocRef);
-    
-    const isApproved = resident?.approved ?? false;
-    const isSuperAdmin = authUser?.uid === 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
-    const isLoading = authLoading || (authUser && residentLoading);
+    const isApproved = user?.approved ?? false;
+    const isSuperAdmin = user?.id === 'Hpo675d78OOQ2PZOhflxmT6OsFp2';
 
     const recentAlertsQuery = useMemoFirebase(() => 
         (firestore && isApproved) ? query(collection(firestore, 'alerts'), where('approved', '==', true), orderBy('timestamp', 'desc'), limit(3)) : null
@@ -313,7 +303,7 @@ export default function Dashboard() {
     const isDashboardDataLoading = isApproved && (recentAlertsLoading || allAlertsLoading || newslettersLoading || eventsLoading || residentsDataLoading);
 
     const renderContent = () => {
-        if (isLoading || isDashboardDataLoading) {
+        if (isUserLoading || (isApproved && isDashboardDataLoading)) {
             return <DashboardSkeleton />;
         }
         
@@ -335,7 +325,7 @@ export default function Dashboard() {
     };
 
     const getHeader = () => {
-        if (isLoading) return "Loading...";
+        if (isUserLoading) return "Loading...";
         if (isSuperAdmin && !isApproved) return "Admin Setup";
         if (isApproved) return "Dashboard";
         return "Pending Approval";
@@ -350,6 +340,3 @@ export default function Dashboard() {
         </>
     );
 }
-
-
-    

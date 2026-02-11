@@ -10,7 +10,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { type Alert, type Resident } from "@/context/residents-context";
+import { type Alert } from "@/context/residents-context";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,7 +35,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { PlusCircle, Image as ImageIcon, Mail, Phone, User, Trash2 } from "lucide-react";
 import { useState, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { useUser as useAuthUser, useCollection, useFirebase, useMemoFirebase, useDoc } from "@/firebase";
+import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
 import { useUser } from "@/context/user-context";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { collection, addDoc, serverTimestamp, query, where, orderBy, doc, deleteDoc } from "firebase/firestore";
@@ -64,8 +64,7 @@ function AlertSkeleton() {
 
 export default function AlertsPage() {
   const { firestore } = useFirebase();
-  const { user: authUser, isUserLoading: authLoading } = useAuthUser();
-  const user = useUser(); // The user from context with role info
+  const user = useUser();
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   
@@ -80,20 +79,10 @@ export default function AlertsPage() {
   const [newAlert, setNewAlert] = useState(initialNewAlertState);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Get resident doc to check for approval
-  const residentDocRef = useMemoFirebase(() => {
-    if (!firestore || !authUser?.uid) return null;
-    return doc(firestore, 'residents', authUser.uid);
-  }, [firestore, authUser?.uid]);
-
-  const { data: resident, isLoading: residentLoading } = useDoc<Resident>(residentDocRef);
-
-  // This is the critical change: the query now depends directly on the loaded resident data.
-  // It will be null until the resident document is loaded and confirmed to be approved.
   const alertsQuery = useMemoFirebase(() => {
-    if (!firestore || !resident?.approved) return null;
+    if (!firestore || !user.approved) return null;
     return query(collection(firestore, "alerts"), where("approved", "==", true), orderBy("timestamp", "desc"));
-  }, [firestore, resident]);
+  }, [firestore, user.approved]);
 
   const { data: alerts, isLoading: alertsLoading } = useCollection<Alert>(alertsQuery);
 
@@ -118,7 +107,7 @@ export default function AlertsPage() {
       });
       return;
     }
-     if (!firestore || !authUser || authUser.uid === 'anonymous') {
+     if (!firestore || user.id === 'anonymous') {
       toast({
         title: "Authentication Error",
         description: "You must be logged in to create an alert.",
@@ -129,7 +118,7 @@ export default function AlertsPage() {
 
     try {
         await addDoc(collection(firestore, 'alerts'), {
-            authorId: authUser.uid,
+            authorId: user.id,
             author: user.name,
             authorEmail: user.email,
             authorPhone: user.phone,
@@ -184,8 +173,7 @@ export default function AlertsPage() {
     }
   };
   
-  // While we wait for auth and the resident doc, show a loading state.
-  if (authLoading || residentLoading) {
+  if (user.id === 'anonymous') {
       return (
         <>
             <div className="flex items-center justify-between">
@@ -202,8 +190,7 @@ export default function AlertsPage() {
       )
   }
 
-  // If loading is finished and the user is still not approved, show access denied.
-  if (!resident?.approved) {
+  if (!user.approved) {
       return (
         <>
             <div className="flex items-center justify-between">

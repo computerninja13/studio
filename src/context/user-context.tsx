@@ -5,6 +5,7 @@ import React, { createContext, useContext, useMemo } from "react";
 import { doc } from 'firebase/firestore';
 import { useUser as useFirebaseAuth, useDoc, useFirebase, useMemoFirebase } from '@/firebase';
 import { setDocumentNonBlocking } from "@/firebase/non-blocking-updates";
+import type { Resident } from "./residents-context";
 
 export type User = {
   id: string;
@@ -13,6 +14,7 @@ export type User = {
   avatar: string | null;
   role: 'admin' | 'user';
   phone?: string;
+  approved: boolean;
   notifications: {
     emailNotifications: boolean;
     notificationFrequency: 'immediately' | 'daily' | 'weekly' | 'never';
@@ -41,6 +43,7 @@ const initialState: User = {
   avatar: null,
   role: 'user',
   phone: '',
+  approved: false,
   notifications: {
     emailNotifications: false,
     notificationFrequency: "never",
@@ -61,7 +64,14 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     return doc(firestore, 'users', authUser.uid);
   }, [authUser?.uid, firestore]);
   
+  const residentDocRef = useMemoFirebase(() => {
+    if (!authUser?.uid || !firestore) return null;
+    return doc(firestore, 'residents', authUser.uid);
+  }, [authUser?.uid, firestore]);
+
   const { data: profileData, isLoading: profileLoading } = useDoc<any>(userDocRef);
+  const { data: residentData, isLoading: residentLoading } = useDoc<Resident>(residentDocRef);
+
 
   const user = useMemo<User | null>(() => {
     if (authLoading || !authUser) {
@@ -75,6 +85,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         avatar: authUser.photoURL || null,
         role: 'user', // Always default to 'user' for safety.
         phone: authUser.phoneNumber || "",
+        approved: residentData?.approved ?? false,
         notifications: {
             emailNotifications: true,
             notificationFrequency: 'immediately',
@@ -142,7 +153,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         console.error("A critical error occurred while merging the user profile, indicating data corruption. Falling back to safe defaults.", e);
         return safeUser;
     }
-  }, [authUser, authLoading, profileData, profileLoading]);
+  }, [authUser, authLoading, profileData, profileLoading, residentData, residentLoading]);
 
   const updateProfile = (payload: Partial<User>) => {
     if (!userDocRef) return;
@@ -156,7 +167,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
 
   const value = {
     user,
-    isLoading: authLoading || profileLoading,
+    isLoading: authLoading || profileLoading || residentLoading,
     updateProfile,
     updateNotificationSettings: (payload: Partial<User['notifications']>) => updateSettings(payload, 'notifications'),
     updateSubscriptionSettings: (payload: Partial<User['subscriptions']>) => updateSettings(payload, 'subscriptions')
