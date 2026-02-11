@@ -185,8 +185,10 @@ export function useUser() {
   if (context === undefined) {
     throw new Error("useUser must be used within a UserProvider");
   }
-  // Return initial state while loading or if logged out to prevent crashes
-  return context.user || initialState;
+  return {
+    user: context.user || initialState,
+    isLoading: context.isLoading,
+  };
 }
 
 // This hook now returns the update functions directly

@@ -174,7 +174,7 @@ function FullDashboardView({ stats, recentAlerts }: { stats: { residents: number
 }
 
 function SuperAdminApprovalView() {
-    const user = useUser();
+    const { user } = useUser();
     const { firestore } = useFirebase();
     const { toast } = useToast();
 
@@ -198,7 +198,7 @@ function SuperAdminApprovalView() {
                 email: user.email,
                 phone: user.phone || "",
                 avatar: user.avatar || `https://picsum.photos/seed/${user.id}/100/100`,
-                role: 'user',
+                role: 'admin',
                 notifications: { emailNotifications: true, notificationFrequency: "immediately" },
                 subscriptions: { newsletters: true, events: true, alerts: true },
                 createdAt: new Date().toISOString(),
@@ -251,7 +251,7 @@ function SuperAdminApprovalView() {
 }
 
 function PendingApprovalView() {
-    const user = useUser();
+    const { user } = useUser();
 
     return (
         <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed shadow-sm">

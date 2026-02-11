@@ -64,7 +64,7 @@ function AlertSkeleton() {
 
 export default function AlertsPage() {
   const { firestore } = useFirebase();
-  const user = useUser();
+  const { user } = useUser();
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   

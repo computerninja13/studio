@@ -35,7 +35,7 @@ const navItems = [
 
 export function MainNav({ className, ...props }: React.HTMLAttributes<HTMLElement>) {
   const pathname = usePathname();
-  const user = useUser();
+  const { user } = useUser();
 
   return (
     <nav

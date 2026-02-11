@@ -27,7 +27,7 @@ import { useUser, useUserDispatch } from "@/context/user-context";
 
 export default function SettingsPage() {
   const { toast } = useToast();
-  const user = useUser();
+  const { user } = useUser();
   const dispatch = useUserDispatch();
 
   const [currentPassword, setCurrentPassword] = useState("");
@@ -56,10 +56,7 @@ export default function SettingsPage() {
 
   const handleNotificationChange = (key: string, value: boolean | string) => {
     if (dispatch) {
-      dispatch({
-        type: 'update_notification_settings',
-        payload: { [key]: value }
-      })
+      dispatch.update_notification_settings({ [key]: value });
       toast({
         title: "Settings Updated",
         description: "Your notification preferences have been saved."
@@ -69,10 +66,7 @@ export default function SettingsPage() {
 
   const handleSubscriptionChange = (key: keyof User['subscriptions'], value: boolean) => {
      if (dispatch) {
-      dispatch({
-        type: 'update_subscription_settings',
-        payload: { [key]: value }
-      })
+      dispatch.update_subscription_settings({ [key]: value });
       toast({
         title: "Subscriptions Updated",
         description: "Your email subscription preferences have been saved."

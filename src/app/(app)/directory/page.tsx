@@ -130,7 +130,7 @@ function ResidentCardSkeleton() {
 export default function DirectoryPage() {
     const [searchTerm, setSearchTerm] = useState("");
     const { firestore } = useFirebase();
-    const user = useAuthUser();
+    const { user } = useAuthUser();
     const { toast } = useToast();
 
     const residentsQuery = useMemoFirebase(() => !firestore ? null : collection(firestore, 'residents'), [firestore]);
@@ -321,5 +321,3 @@ export default function DirectoryPage() {
     </>
   );
 }
-
-    

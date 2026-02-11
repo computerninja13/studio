@@ -21,7 +21,7 @@ import { signOut } from "firebase/auth";
 
 
 export function UserNav() {
-    const user = useUser();
+    const { user } = useUser();
     const auth = useAuth();
     const router = useRouter();
 

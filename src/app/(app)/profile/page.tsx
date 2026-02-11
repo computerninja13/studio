@@ -54,7 +54,7 @@ function ProfileSkeleton() {
 
 
 export default function ProfilePage() {
-  const user = useUser();
+  const { user } = useUser();
   const dispatch = useUserDispatch();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
