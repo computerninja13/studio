@@ -61,8 +61,8 @@ function SuperAdminSetupView() {
 
     const handlePrepareAccount = async () => {
       setIsLoading(true);
-      if (!firestore || !user || user.id === 'anonymous') {
-          toast({ title: "Error", description: "Could not prepare account. User not found.", variant: "destructive" });
+      if (!firestore || !user || !user.id || user.id === 'anonymous') {
+          toast({ title: "Error", description: "Could not prepare account. User not found or not logged in.", variant: "destructive" });
           setIsLoading(false);
           return;
       }
@@ -177,13 +177,12 @@ function StandardApprovalRequestView() {
     const availableAddresses = useMemo(() => addressDocs?.map(doc => doc.id).sort() || [], [addressDocs]);
 
     const handleSubmit = async () => {
-        // ... (same as original form)
         if (!value) {
             toast({ title: "No Address Selected", description: "Please select your address.", variant: "destructive" });
             return;
         }
-        if (!user || user.id === 'anonymous' || !firestore) {
-            toast({ title: "Authentication Error", description: "You must be logged in.", variant: "destructive" });
+        if (!user || !user.id || user.id === 'anonymous' || !firestore) {
+            toast({ title: "Authentication Error", description: "You must be logged in to submit a request.", variant: "destructive" });
             return;
         }
 
