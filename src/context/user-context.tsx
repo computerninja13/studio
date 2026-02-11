@@ -77,6 +77,29 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     if (authLoading || !authUser) {
       return null;
     }
+    
+    // Static Super Admin: If the logged-in user is the hardcoded super admin,
+    // bypass all DB checks and grant immediate admin access. This is the fix.
+    if (authUser.uid === 'Hpo675d78OOQ2PZOhflxmT6OsFp2') {
+        return {
+            id: authUser.uid,
+            name: authUser.displayName || "Super Admin",
+            email: authUser.email || "admin@example.com",
+            avatar: authUser.photoURL || null,
+            role: 'admin',
+            approved: true, // The most important part
+            phone: authUser.phoneNumber || "",
+            notifications: {
+                emailNotifications: true,
+                notificationFrequency: 'immediately',
+            },
+            subscriptions: {
+                newsletters: true,
+                events: true,
+                alerts: true,
+            },
+        };
+    }
 
     const safeUser: User = {
         id: authUser.uid,
