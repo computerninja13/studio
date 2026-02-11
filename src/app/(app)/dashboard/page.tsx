@@ -31,7 +31,7 @@ import {
 import { type Alert } from '@/context/residents-context';
 import { useUser } from "@/context/user-context";
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
-import { collection, query, where, orderBy, limit, doc, writeBatch } from 'firebase/firestore';
+import { collection, query, where, orderBy, limit, doc, writeBatch, serverTimestamp } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 
@@ -191,23 +191,36 @@ function SuperAdminApprovalView() {
         const addressRef = doc(firestore, 'addresses', address);
 
         try {
-            // Create address, user, and resident docs in a single atomic batch.
             batch.set(addressRef, {}, { merge: true });
             
             // Set user with role 'admin'
             batch.set(userDocRef, {
+                id: user.id,
+                name: user.name || 'Admin',
+                email: user.email,
+                avatar: user.avatar || `https://picsum.photos/seed/${user.id}/100/100`,
                 role: 'admin',
+                createdAt: serverTimestamp(),
+                 notifications: {
+                    emailNotifications: true,
+                    notificationFrequency: "immediately",
+                },
+                subscriptions: {
+                    newsletters: true,
+                    events: true,
+                    alerts: true,
+                },
             }, { merge: true });
 
             // Set resident as 'approved'
             batch.set(residentRef, {
+                id: user.id,
                 address: address,
                 approved: true,
                 userId: user.id,
                 email: user.email,
-                name: user.name,
-                id: user.id,
-                requestDate: new Date().toISOString(),
+                name: user.name || 'Admin',
+                requestDate: serverTimestamp(),
             }, { merge: true });
             
             await batch.commit();
@@ -217,7 +230,6 @@ function SuperAdminApprovalView() {
                 description: "Your account is now a fully approved administrator. The page will now reload.",
             });
 
-            // Reload the page to have the UserProvider pick up the new state.
             window.location.reload();
 
         } catch (error: any) {
@@ -304,8 +316,6 @@ export default function Dashboard() {
             return <DashboardSkeleton />;
         }
         
-        // **NEW LOGIC**: If the user is the hardcoded Super Admin AND they are not yet approved,
-        // show them the special setup view.
         if (isSuperAdminUID && !isApproved) {
             return <SuperAdminApprovalView />;
         }

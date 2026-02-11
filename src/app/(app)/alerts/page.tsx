@@ -80,10 +80,9 @@ export default function AlertsPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const alertsQuery = useMemoFirebase(() => {
-    // Important: Only construct the query if the user is approved.
-    if (isUserLoading || !firestore || !user.approved) return null;
+    if (isUserLoading || !firestore) return null; // Wait for user and firestore
     return query(collection(firestore, "alerts"), where("approved", "==", true), orderBy("timestamp", "desc"));
-  }, [firestore, user.approved, isUserLoading]);
+  }, [firestore, isUserLoading]);
 
   const { data: alerts, isLoading: alertsLoading } = useCollection<Alert>(alertsQuery);
 
@@ -129,7 +128,7 @@ export default function AlertsPage() {
             image: newAlert.image,
             imageHint: newAlert.imageHint,
             approved: false,
-            timestamp: new Date().toISOString(), // Use client timestamp for unapproved alerts
+            timestamp: new Date().toISOString(),
         });
 
         toast({
@@ -174,7 +173,8 @@ export default function AlertsPage() {
     }
   };
   
-  // Display a loading state while user data is being fetched.
+  const canViewPage = !isUserLoading && user.approved;
+
   if (isUserLoading) {
       return (
         <>
@@ -190,8 +190,7 @@ export default function AlertsPage() {
       )
   }
   
-  // If user is not approved, show access denied message.
-  if (!user.approved) {
+  if (!canViewPage) {
       return (
         <>
             <div className="flex items-center justify-between">
@@ -214,7 +213,6 @@ export default function AlertsPage() {
       )
   }
 
-  // If we get here, the user is approved, so render the full page.
   return (
     <>
       <div className="flex items-center justify-between">

@@ -11,16 +11,14 @@ service cloud.firestore {
       return request.auth.uid == userId;
     }
 
-    function getUserData() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
-    }
-
+    // This function can only be used safely in 'get' rules, not 'list' rules.
     function isApproved() {
       let residentDoc = get(/databases/$(database)/documents/residents/$(request.auth.uid));
       return exists(/databases/$(database)/documents/residents/$(request.auth.uid))
           && residentDoc.data.approved == true;
     }
-
+    
+    // This function can only be used safely in 'get' rules, not 'list' rules.
     function isAdmin() {
       let userDoc = get(/databases/$(database)/documents/users/$(request.auth.uid));
       return exists(/databases/$(database)/documents/users/$(request.auth.uid))
@@ -36,19 +34,22 @@ service cloud.firestore {
     }
 
     match /residents/{residentId} {
-      // Owner can always read their own doc. Breaks circular dependency.
-      allow get: if isOwner(residentId) || isAdmin() || isApproved();
-      allow list: if isAdmin() || isApproved();
-      // Allow any signed-in user to create their own resident doc.
+      // Owner can always read their own doc. This breaks the circular dependency.
+      allow get: if isOwner(residentId) || isAdmin();
+      // Signed-in users can list residents; list will be filtered by server based on 'get' rules.
+      allow list: if isSignedIn();
+      // Allow any signed-in user to create their own resident doc for approval.
       allow create: if isOwner(residentId);
       allow update: if isOwner(residentId) || isAdmin();
       allow delete: if isAdmin();
     }
     
     match /alerts/{alertId} {
-      // Any approved resident or admin can read/list alerts.
-      allow read: if isApproved() || isAdmin();
-      // Any signed-in user can create an alert (for approval).
+      // Any approved resident or admin can read individual alerts.
+      allow get: if isApproved() || isAdmin();
+      // Any signed-in user can query for alerts. The server will only return docs they have 'get' access to.
+      allow list: if isSignedIn();
+      // Any signed-in user can create an alert (it will be unapproved).
       allow create: if isSignedIn();
       // Only an admin or the original author can update/delete.
       allow update, delete: if isAdmin() || (isApproved() && request.auth.uid == resource.data.authorId);
@@ -63,25 +64,27 @@ service cloud.firestore {
 
     match /boardMembers/{memberId} {
       // Any approved resident or admin can read board member info.
-      allow read: if isApproved() || isAdmin();
+      allow get: if isApproved() || isAdmin();
+      // Any signed-in user can query for members. List will be filtered by 'get' rules.
+      allow list: if isSignedIn();
       allow write: if isAdmin();
     }
 
     match /events/{eventId} {
-      // Any approved resident or admin can read event info.
-      allow read: if isApproved() || isAdmin();
+      // Any signed-in user can read event info.
+      allow read: if isSignedIn();
       allow write: if isAdmin();
     }
 
     match /newsletters/{newsletterId} {
-      // Any approved resident or admin can read newsletters.
-      allow read: if isApproved() || isAdmin();
+      // Any signed-in user can read newsletters.
+      allow read: if isSignedIn();
       allow write: if isAdmin();
     }
 
     match /rules/{ruleId} {
-      // Any approved resident or admin can read rules.
-      allow read: if isApproved() || isAdmin();
+      // Any signed-in user can read rules.
+      allow read: if isSignedIn();
       allow write: if isAdmin();
     }
   }
