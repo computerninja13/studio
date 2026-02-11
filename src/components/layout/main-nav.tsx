@@ -16,7 +16,6 @@ import {
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { Badge } from "@/components/ui/badge";
 import { useUser } from "@/context/user-context";
 
 const navItems = [
@@ -59,13 +58,6 @@ export function MainNav({ className, ...props }: React.HTMLAttributes<HTMLElemen
         >
           <item.icon className="h-4 w-4" />
           {item.label}
-          {/* @ts-ignore */}
-          {item.badge && (
-            <Badge className="ml-auto flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-sidebar-primary text-sidebar-primary-foreground">
-              {/* @ts-ignore */}
-              {item.badge}
-            </Badge>
-          )}
         </Link>
       ))}
        {user.role === 'admin' && (
