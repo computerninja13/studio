@@ -57,10 +57,11 @@ function SuperAdminSetupView({ user, onComplete }: { user: User; onComplete: () 
     const { firestore } = useFirebase();
     const { toast } = useToast();
     const [isLoading, setIsLoading] = useState(false);
+    const isReady = user && user.id !== 'anonymous';
 
     const handlePrepareAccount = async () => {
       setIsLoading(true);
-      if (!firestore || !user?.id || user.id === 'anonymous') {
+      if (!firestore || !isReady) {
           toast({ title: "Authentication Error", description: "You must be logged in to prepare the account.", variant: "destructive" });
           setIsLoading(false);
           return;
@@ -148,7 +149,7 @@ function SuperAdminSetupView({ user, onComplete }: { user: User; onComplete: () 
         </CardHeader>
         <CardContent>
             <p className="text-center text-sm text-muted-foreground mb-4">Click the button below to provision your account with full administrative privileges. This is a one-time action.</p>
-            <Button onClick={handlePrepareAccount} disabled={isLoading} className="w-full">
+            <Button onClick={handlePrepareAccount} disabled={isLoading || !isReady} className="w-full">
               {isLoading ? "Preparing Account..." : "Prepare My Admin Account"}
             </Button>
         </CardContent>
@@ -163,6 +164,7 @@ function StandardApprovalRequestView({ user }: { user: User }) {
     const [value, setValue] = useState("");
     const [requestSent, setRequestSent] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const isReady = user && user.id !== 'anonymous';
 
     const addressesQuery = useMemoFirebase(() => {
         if (!firestore) return null;
@@ -179,7 +181,7 @@ function StandardApprovalRequestView({ user }: { user: User }) {
             setIsSubmitting(false);
             return;
         }
-        if (!firestore || !user?.id || user.id === 'anonymous') {
+        if (!firestore || !isReady) {
             toast({ title: "Authentication Error", description: "You must be logged in to submit a request.", variant: "destructive" });
             setIsSubmitting(false);
             return;
@@ -255,7 +257,7 @@ function StandardApprovalRequestView({ user }: { user: User }) {
                     </Command>
                   </PopoverContent>
                 </Popover>
-                <Button onClick={handleSubmit} disabled={isSubmitting} className="w-full">
+                <Button onClick={handleSubmit} disabled={isSubmitting || !isReady} className="w-full">
                   {isSubmitting ? "Sending Request..." : "Request to Join"}
                 </Button>
               </>
