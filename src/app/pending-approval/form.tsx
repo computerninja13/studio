@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useMemo, useEffect } from 'react';
@@ -304,7 +305,7 @@ export function PendingApprovalForm() {
       }
   }, [isComplete]);
 
-  if (isLoading || !user) {
+  if (isLoading || !user || user.id === 'anonymous') {
     return <PendingApprovalSkeleton />;
   }
 
