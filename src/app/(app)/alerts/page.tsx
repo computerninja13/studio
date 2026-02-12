@@ -62,9 +62,9 @@ function AlertSkeleton() {
     );
 }
 
-export default function AlertsPage() {
+function AlertsPageContents() {
   const { firestore } = useFirebase();
-  const { user, isLoading: isUserLoading } = useUser();
+  const { user } = useUser(); // We know user is valid here
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   
@@ -79,11 +79,10 @@ export default function AlertsPage() {
   const [newAlert, setNewAlert] = useState(initialNewAlertState);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // The query will only be created if the user is approved.
   const alertsQuery = useMemoFirebase(() => {
-    if (isUserLoading || !firestore || !user.approved) return null; 
+    if (!firestore) return null;
     return query(collection(firestore, "alerts"), where("approved", "==", true), orderBy("timestamp", "desc"));
-  }, [firestore, isUserLoading, user.approved]);
+  }, [firestore]);
 
   const { data: alerts, isLoading: alertsLoading } = useCollection<Alert>(alertsQuery);
 
@@ -108,7 +107,7 @@ export default function AlertsPage() {
       });
       return;
     }
-     if (!firestore || user.id === 'anonymous') {
+     if (!firestore || !user || user.id === 'anonymous') {
       toast({
         title: "Authentication Error",
         description: "You must be logged in to create an alert.",
@@ -173,46 +172,6 @@ export default function AlertsPage() {
         return "outline";
     }
   };
-  
-  const canViewPage = !isUserLoading && user.approved;
-
-  if (isUserLoading) {
-      return (
-        <>
-            <div className="flex items-center justify-between">
-                <h1 className="text-lg font-semibold md:text-2xl font-headline">
-                Neighborhood Alerts
-                </h1>
-            </div>
-            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-              {Array.from({ length: 3 }).map((_, i) => <AlertSkeleton key={i} />)}
-            </div>
-        </>
-      )
-  }
-  
-  if (!canViewPage) {
-      return (
-        <>
-            <div className="flex items-center justify-between">
-                <h1 className="text-lg font-semibold md:text-2xl font-headline">
-                Neighborhood Alerts
-                </h1>
-            </div>
-            <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed shadow-sm">
-            <div className="flex flex-col items-center gap-1 text-center p-4">
-                <h3 className="text-2xl font-bold tracking-tight">
-                Access Denied
-                </h3>
-                <p className="text-sm text-muted-foreground">
-                You must be an approved resident to view neighborhood alerts.
-                </p>
-                {user.id !== 'anonymous' && !user.approved && <p className="text-xs text-muted-foreground mt-2">Your request to join is still pending approval.</p>}
-            </div>
-            </div>
-        </>
-      )
-  }
 
   return (
     <>
@@ -393,4 +352,49 @@ export default function AlertsPage() {
       </div>
     </>
   );
+}
+
+
+export default function AlertsPage() {
+  const { user, isLoading: isUserLoading } = useUser();
+  
+  if (isUserLoading) {
+      return (
+        <>
+            <div className="flex items-center justify-between">
+                <h1 className="text-lg font-semibold md:text-2xl font-headline">
+                Neighborhood Alerts
+                </h1>
+            </div>
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {Array.from({ length: 3 }).map((_, i) => <AlertSkeleton key={i} />)}
+            </div>
+        </>
+      )
+  }
+  
+  if (!user || !user.approved) {
+      return (
+        <>
+            <div className="flex items-center justify-between">
+                <h1 className="text-lg font-semibold md:text-2xl font-headline">
+                Neighborhood Alerts
+                </h1>
+            </div>
+            <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed shadow-sm">
+            <div className="flex flex-col items-center gap-1 text-center p-4">
+                <h3 className="text-2xl font-bold tracking-tight">
+                Access Denied
+                </h3>
+                <p className="text-sm text-muted-foreground">
+                You must be an approved resident to view neighborhood alerts.
+                </p>
+                {user && user.id !== 'anonymous' && !user.approved && <p className="text-xs text-muted-foreground mt-2">Your request to join is still pending approval.</p>}
+            </div>
+            </div>
+        </>
+      )
+  }
+
+  return <AlertsPageContents />;
 }

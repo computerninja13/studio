@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
-import { useUser as useAuthUser } from '@/context/user-context';
+import { useUser } from '@/context/user-context';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
 import { collection, doc, deleteDoc, setDoc, writeBatch, query, where } from 'firebase/firestore';
@@ -122,25 +122,23 @@ function ResidentCardSkeleton() {
     )
 }
 
-export default function DirectoryPage() {
+function DirectoryPageContents() {
     const [searchTerm, setSearchTerm] = useState("");
     const { firestore } = useFirebase();
-    const { user, isLoading: isUserLoading } = useAuthUser();
+    const { user } = useUser();
     const { toast } = useToast();
 
-    const canViewDirectory = !isUserLoading && (user.approved || user.role === 'admin');
-
     const residentsQuery = useMemoFirebase(() => {
-        if (!firestore || !canViewDirectory) return null;
+        if (!firestore) return null;
         return query(collection(firestore, 'residents'), where('approved', '==', true));
-    }, [firestore, canViewDirectory]);
+    }, [firestore]);
     
     const { data: residentDocs, isLoading: residentsLoading } = useCollection<Resident>(residentsQuery);
     
     const usersQuery = useMemoFirebase(() => {
-        if (!firestore || !canViewDirectory) return null;
+        if (!firestore) return null;
         return collection(firestore, 'users');
-    }, [firestore, canViewDirectory]);
+    }, [firestore]);
 
     const { data: userDocs, isLoading: usersLoading } = useCollection<User>(usersQuery);
 
@@ -228,9 +226,124 @@ export default function DirectoryPage() {
         }
     };
     
-    const isLoading = residentsLoading || usersLoading || isUserLoading;
+    const isLoading = residentsLoading || usersLoading;
 
-    if (!canViewDirectory && !isLoading) {
+    return (
+        <>
+          <div className="flex items-center justify-between gap-4">
+            <h1 className="text-lg font-semibold md:text-2xl font-headline">Resident Directory</h1>
+            <div className="flex items-center gap-2 ml-auto">
+                <div className="relative flex-1 md:grow-0">
+                  <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    type="search"
+                    placeholder="Search..."
+                    className="w-full rounded-lg bg-card pl-8 md:w-[200px] lg:w-[320px]"
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    value={searchTerm}
+                  />
+                </div>
+                 {user && user.role === 'admin' && (
+                    <Button variant="outline" onClick={handleDownloadCsv}>
+                        <Download className="mr-2 h-4 w-4"/>
+                        Download CSV
+                    </Button>
+                )}
+            </div>
+          </div>
+          <div
+            className="flex-1 rounded-lg"
+          >
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {isLoading && Array.from({ length: 8 }).map((_, i) => <ResidentCardSkeleton key={i} />)}
+                {!isLoading && filteredResidents.map(resident => (
+                    <Dialog key={resident.residentId}>
+                        <Card className="transform transition-all duration-300 hover:scale-105 hover:shadow-xl flex flex-col">
+                            <CardHeader>
+                                <div className="flex justify-between items-start">
+                                    <CardTitle>{resident.address}</CardTitle>
+                                </div>
+                            </CardHeader>
+                            <CardContent className="flex-1 space-y-4">
+                                <div className="flex items-center gap-3">
+                                    <Avatar className="h-12 w-12 border-2 border-card">
+                                        <AvatarImage src={resident.avatar || undefined} data-ai-hint="person portrait" />
+                                        <AvatarFallback>{resident.name.charAt(0)}</AvatarFallback>
+                                    </Avatar>
+                                    <div className="space-y-0.5">
+                                        <p className="font-medium flex items-center gap-1.5">
+                                          {resident.name}
+                                          {resident.role === 'admin' && <Badge variant="secondary" className="gap-1"><Shield className="h-3 w-3"/>Admin</Badge>}
+                                        </p>
+                                        <a href={`mailto:${resident.email}`} className="text-sm text-primary hover:underline">{resident.email}</a>
+                                        {resident.phone && <a href={`tel:${resident.phone}`} className="block text-sm text-primary hover:underline">{resident.phone}</a>}
+                                    </div>
+                                </div>
+                            </CardContent>
+                            {user && user.role === 'admin' && (
+                                 <CardFooter className="flex-col items-stretch gap-2">
+                                    <DialogTrigger asChild>
+                                        <Button variant="ghost" className="w-full">
+                                            <SettingsIcon className="mr-2 h-4 w-4"/>
+                                            Manage Resident
+                                        </Button>
+                                    </DialogTrigger>
+                                    <AlertDialog>
+                                        <AlertDialogTrigger asChild>
+                                            <Button variant="destructive" className="w-full">
+                                                <Trash2 className="mr-2 h-4 w-4" />
+                                                Delete Household
+                                            </Button>
+                                        </AlertDialogTrigger>
+                                        <AlertDialogContent>
+                                            <AlertDialogHeader>
+                                                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                <AlertDialogDescription>
+                                                    This action cannot be undone. This will permanently delete the household at {resident.address} and all associated member data.
+                                                </AlertDialogDescription>
+                                            </AlertDialogHeader>
+                                            <AlertDialogFooter>
+                                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                <AlertDialogAction onClick={() => handleDeleteResident(resident)}>
+                                                    Continue
+                                                </AlertDialogAction>
+                                            </AlertDialogFooter>
+                                        </AlertDialogContent>
+                                    </AlertDialog>
+                                </CardFooter>
+                            )}
+                        </Card>
+                        {user && user.role === 'admin' && <ManageResidentDialog resident={resident} />}
+                    </Dialog>
+                ))}
+                {!isLoading && filteredResidents.length === 0 && (
+                    <div className="md:col-span-2 lg:col-span-3 xl:col-span-4 text-center py-16">
+                        <p className="text-muted-foreground">{searchTerm ? "No residents found matching your search." : "There are no approved residents in the directory yet."}</p>
+                    </div>
+                )}
+            </div>
+          </div>
+        </>
+    );
+}
+
+export default function DirectoryPage() {
+    const { user, isLoading: isUserLoading } = useUser();
+
+    if (isUserLoading) {
+        return (
+            <>
+                <div className="flex items-center justify-between gap-4">
+                    <h1 className="text-lg font-semibold md:text-2xl font-headline">Resident Directory</h1>
+                </div>
+                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                     {Array.from({ length: 8 }).map((_, i) => <ResidentCardSkeleton key={i} />)}
+                 </div>
+            </>
+        )
+    }
+
+    if (!user || !user.approved) {
         return (
              <>
                 <div className="flex items-center justify-between gap-4">
@@ -244,108 +357,12 @@ export default function DirectoryPage() {
                         <p className="text-sm text-muted-foreground">
                         You must be an approved resident to view the directory.
                         </p>
-                        {user.id !== 'anonymous' && !user.approved && <p className="text-xs text-muted-foreground mt-2">Your request to join is still pending approval.</p>}
+                        {user && user.id !== 'anonymous' && !user.approved && <p className="text-xs text-muted-foreground mt-2">Your request to join is still pending approval.</p>}
                     </div>
                 </div>
             </>
         )
     }
 
-  return (
-    <>
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-lg font-semibold md:text-2xl font-headline">Resident Directory</h1>
-        <div className="flex items-center gap-2 ml-auto">
-            <div className="relative flex-1 md:grow-0">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                type="search"
-                placeholder="Search..."
-                className="w-full rounded-lg bg-card pl-8 md:w-[200px] lg:w-[320px]"
-                onChange={(e) => setSearchTerm(e.target.value)}
-                value={searchTerm}
-              />
-            </div>
-             {user.role === 'admin' && (
-                <Button variant="outline" onClick={handleDownloadCsv}>
-                    <Download className="mr-2 h-4 w-4"/>
-                    Download CSV
-                </Button>
-            )}
-        </div>
-      </div>
-      <div
-        className="flex-1 rounded-lg"
-      >
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {isLoading && Array.from({ length: 8 }).map((_, i) => <ResidentCardSkeleton key={i} />)}
-            {!isLoading && filteredResidents.map(resident => (
-                <Dialog key={resident.residentId}>
-                    <Card className="transform transition-all duration-300 hover:scale-105 hover:shadow-xl flex flex-col">
-                        <CardHeader>
-                            <div className="flex justify-between items-start">
-                                <CardTitle>{resident.address}</CardTitle>
-                            </div>
-                        </CardHeader>
-                        <CardContent className="flex-1 space-y-4">
-                            <div className="flex items-center gap-3">
-                                <Avatar className="h-12 w-12 border-2 border-card">
-                                    <AvatarImage src={resident.avatar || undefined} data-ai-hint="person portrait" />
-                                    <AvatarFallback>{resident.name.charAt(0)}</AvatarFallback>
-                                </Avatar>
-                                <div className="space-y-0.5">
-                                    <p className="font-medium flex items-center gap-1.5">
-                                      {resident.name}
-                                      {resident.role === 'admin' && <Badge variant="secondary" className="gap-1"><Shield className="h-3 w-3"/>Admin</Badge>}
-                                    </p>
-                                    <a href={`mailto:${resident.email}`} className="text-sm text-primary hover:underline">{resident.email}</a>
-                                    {resident.phone && <a href={`tel:${resident.phone}`} className="block text-sm text-primary hover:underline">{resident.phone}</a>}
-                                </div>
-                            </div>
-                        </CardContent>
-                        {user.role === 'admin' && (
-                             <CardFooter className="flex-col items-stretch gap-2">
-                                <DialogTrigger asChild>
-                                    <Button variant="ghost" className="w-full">
-                                        <SettingsIcon className="mr-2 h-4 w-4"/>
-                                        Manage Resident
-                                    </Button>
-                                </DialogTrigger>
-                                <AlertDialog>
-                                    <AlertDialogTrigger asChild>
-                                        <Button variant="destructive" className="w-full">
-                                            <Trash2 className="mr-2 h-4 w-4" />
-                                            Delete Household
-                                        </Button>
-                                    </AlertDialogTrigger>
-                                    <AlertDialogContent>
-                                        <AlertDialogHeader>
-                                            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                                            <AlertDialogDescription>
-                                                This action cannot be undone. This will permanently delete the household at {resident.address} and all associated member data.
-                                            </AlertDialogDescription>
-                                        </AlertDialogHeader>
-                                        <AlertDialogFooter>
-                                            <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                            <AlertDialogAction onClick={() => handleDeleteResident(resident)}>
-                                                Continue
-                                            </AlertDialogAction>
-                                        </AlertDialogFooter>
-                                    </AlertDialogContent>
-                                </AlertDialog>
-                            </CardFooter>
-                        )}
-                    </Card>
-                    {user.role === 'admin' && <ManageResidentDialog resident={resident} />}
-                </Dialog>
-            ))}
-            {!isLoading && filteredResidents.length === 0 && (
-                <div className="md:col-span-2 lg:col-span-3 xl:col-span-4 text-center py-16">
-                    <p className="text-muted-foreground">{searchTerm ? "No residents found matching your search." : "There are no approved residents in the directory yet."}</p>
-                </div>
-            )}
-        </div>
-      </div>
-    </>
-  );
+    return <DirectoryPageContents />;
 }

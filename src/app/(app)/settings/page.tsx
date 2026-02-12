@@ -21,13 +21,42 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Bell, Trash2, Newspaper, Calendar, Megaphone } from "lucide-react";
+import { Bell, Trash2, Newspaper, Calendar, Megaphone, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useUser, useUserDispatch } from "@/context/user-context";
 
+function SettingsSkeleton() {
+  return (
+    <div className="max-w-2xl mx-auto space-y-8">
+        <Card>
+          <CardHeader>
+            <CardTitle>Notifications</CardTitle>
+            <CardDescription>
+              Manage how you receive notifications from the Silver Lake Portal.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+             <div className="flex items-center justify-between p-4 rounded-lg border">
+                <div className="flex items-center gap-3">
+                    <Bell className="w-5 h-5 text-muted-foreground" />
+                    <div>
+                    <p className="font-medium">Email Notifications</p>
+                    <p className="text-sm text-muted-foreground">
+                        Receive updates via email.
+                    </p>
+                    </div>
+                </div>
+                <Switch disabled />
+            </div>
+          </CardContent>
+        </Card>
+    </div>
+  )
+}
+
 export default function SettingsPage() {
   const { toast } = useToast();
-  const { user } = useUser();
+  const { user, isLoading } = useUser();
   const dispatch = useUserDispatch();
 
   const [currentPassword, setCurrentPassword] = useState("");
@@ -72,6 +101,19 @@ export default function SettingsPage() {
         description: "Your email subscription preferences have been saved."
       })
     }
+  }
+
+  if (isLoading || !user) {
+    return (
+       <>
+        <div className="flex items-center">
+          <h1 className="text-lg font-semibold md:text-2xl font-headline">
+            Settings
+          </h1>
+        </div>
+        <SettingsSkeleton />
+      </>
+    )
   }
 
 

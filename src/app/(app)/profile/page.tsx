@@ -54,7 +54,7 @@ function ProfileSkeleton() {
 
 
 export default function ProfilePage() {
-  const { user } = useUser();
+  const { user, isLoading } = useUser();
   const dispatch = useUserDispatch();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
@@ -104,8 +104,17 @@ export default function ProfilePage() {
     }
   };
 
-  if (user.id === 'anonymous') {
-    return <ProfileSkeleton />;
+  if (isLoading || !user) {
+    return (
+        <>
+         <div className="flex items-center">
+            <h1 className="text-lg font-semibold md:text-2xl font-headline">
+              My Profile
+            </h1>
+          </div>
+          <ProfileSkeleton />
+        </>
+    );
   }
 
   return (
