@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, ChevronsUpDown, Home, Loader2, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -26,11 +26,12 @@ import {
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { useToast } from '@/hooks/use-toast';
-import { useFirebase, useUser } from '@/firebase';
-import { doc, setDoc, writeBatch, collection, query, getDocs, serverTimestamp, limit, getDoc, type Firestore } from 'firebase/firestore';
+import { useFirebase, useUser, useDoc, useCollection, useMemoFirebase } from '@/firebase';
+import { doc, setDoc, writeBatch, collection, query, getDocs, serverTimestamp, getDoc, type Firestore, limit } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import seedData from '@/lib/seed-data.json';
 import type { User } from '@/context/user-context';
+import type { Resident } from '@/context/residents-context';
 
 
 // --- Sub-components for different states ---
@@ -82,6 +83,13 @@ function SeedDatabaseView({ firestore, user }: { firestore: Firestore, user: Use
 
     useEffect(() => {
         const seedDatabase = async () => {
+            // This component is only rendered when firestore and user are valid, but an extra check doesn't hurt.
+            if (!firestore || !user) {
+                setStatus('error');
+                toast({title: "Setup Failed", description: "Missing user or database information.", variant: "destructive"});
+                return;
+            }
+
             const batch = writeBatch(firestore);
 
             // --- Seed Users ---
@@ -93,8 +101,12 @@ function SeedDatabaseView({ firestore, user }: { firestore: Firestore, user: Use
                 if (userData.email === 'REPLACE_WITH_ADMIN_EMAIL') {
                     userData.email = user.email;
                 }
+                 if (userData.name === 'Admin User') {
+                    userData.name = user.name;
+                }
                 const userRef = doc(firestore, 'users', userData.id);
-                batch.set(userRef, { ...userData, createdAt: serverTimestamp() }, { merge: true });
+                // Use set with merge to ensure the role is updated even if the user doc was created on signup
+                batch.set(userRef, userData, { merge: true });
             });
 
             // --- Seed Residents ---
@@ -111,24 +123,28 @@ function SeedDatabaseView({ firestore, user }: { firestore: Firestore, user: Use
                     residentData.name = user.name;
                 }
                 const residentRef = doc(firestore, 'residents', residentData.id);
-                batch.set(residentRef, { ...residentData, requestDate: serverTimestamp() });
+                batch.set(residentRef, { ...residentData, requestDate: serverTimestamp() }, { merge: true });
             });
 
             // --- Seed Other Collections ---
             seedData.addresses.forEach(address => {
-                batch.set(doc(firestore, 'addresses', address), {});
+                const docRef = doc(firestore, 'addresses', address);
+                batch.set(docRef, {});
             });
 
             seedData.rules.forEach(rule => {
-                batch.set(doc(firestore, 'rules', rule.id), rule);
+                const docRef = doc(firestore, 'rules', rule.id);
+                batch.set(docRef, rule);
             });
 
             seedData.events.forEach(event => {
-                batch.set(doc(firestore, 'events', event.id), event);
+                const docRef = doc(firestore, 'events', event.id);
+                batch.set(docRef, event);
             });
             
             seedData.newsletters.forEach(newsletter => {
-                batch.set(doc(firestore, 'newsletters', newsletter.id), newsletter);
+                const docRef = doc(firestore, 'newsletters', newsletter.id);
+                batch.set(docRef, newsletter);
             });
 
             try {
@@ -148,7 +164,7 @@ function SeedDatabaseView({ firestore, user }: { firestore: Firestore, user: Use
 
     useEffect(() => {
         if (status === 'done') {
-            router.refresh();
+            router.replace('/dashboard');
         }
     }, [status, router]);
 
@@ -180,6 +196,10 @@ function RequestAddressView({ firestore, user }: { firestore: Firestore, user: U
 
      useEffect(() => {
         const fetchAddresses = async () => {
+             if (!firestore) {
+                setAddressesLoading(false);
+                return;
+            }
             try {
                 const addressesCollection = collection(firestore, 'addresses');
                 const addressDocs = await getDocs(addressesCollection);
@@ -197,6 +217,11 @@ function RequestAddressView({ firestore, user }: { firestore: Firestore, user: U
     const handleSubmitAddress = async () => {
         if (!selectedAddress) {
             toast({ title: "No Address Selected", description: "Please select your address.", variant: "destructive" });
+            return;
+        }
+
+        if (!firestore || !user) {
+            toast({ title: "Error", description: "User or database service not available.", variant: "destructive" });
             return;
         }
 
@@ -276,75 +301,64 @@ function RequestAddressView({ firestore, user }: { firestore: Firestore, user: U
     );
 }
 
-// --- Main Controller Component ---
-
-export function PendingApprovalForm() {
-    const { firestore } = useFirebase();
-    const { user } = useUser();
+/**
+ * This component acts as a state controller after the main user and firestore objects are loaded.
+ * It queries the necessary documents to decide which view to render.
+ */
+function ApprovalFormStateController({ firestore, user }: { firestore: Firestore, user: User }) {
     const router = useRouter();
 
-    const [view, setView] = useState<'loading' | 'seed_database' | 'request_address' | 'pending_message'>('loading');
+    // Query for the current user's resident document to see if they are already approved or pending
+    const userResidentQuery = useMemoFirebase(() => {
+        return doc(firestore, 'residents', user.id);
+    }, [firestore, user.id]);
+    const { data: userResidentDoc, isLoading: userResidentLoading } = useDoc<Resident>(userResidentQuery);
+    
+    // Query to check if any residents exist at all
+    const anyResidentQuery = useMemoFirebase(() => {
+        return query(collection(firestore, 'residents'), limit(1));
+    }, [firestore]);
+    const { data: anyResidents, isLoading: anyResidentsLoading } = useCollection(anyResidentQuery);
 
-    useEffect(() => {
-        // This effect will re-run whenever firestore or user objects change.
-        // We will only proceed when both are available and valid.
-        if (!firestore || !user || user.id === 'anonymous') {
-            setView('loading'); // Keep showing loading until everything is ready
-            return;
-        }
+    const isLoading = userResidentLoading || anyResidentsLoading;
 
-        const checkSystemState = async () => {
-            try {
-                // Check if the user already has a resident document
-                const residentDocRef = doc(firestore, 'residents', user.id);
-                const residentDocSnap = await getDoc(residentDocRef);
-
-                if (residentDocSnap.exists()) {
-                    // User has a resident document, check if it's approved
-                    if (residentDocSnap.data().approved) {
-                        router.replace('/dashboard');
-                    } else {
-                        setView('pending_message');
-                    }
-                    return; // Stop further checks
-                }
-
-                // If no resident document for this user, check if any residents exist at all
-                // This determines if this is the very first run for an admin.
-                const residentsQuery = query(collection(firestore, 'residents'), limit(1));
-                const residentsSnap = await getDocs(residentsQuery);
-
-                if (residentsSnap.empty) {
-                    // No residents in the database, this is the first admin setup
-                    setView('seed_database');
-                } else {
-                    // The system is already set up, new user needs to request access
-                    setView('request_address');
-                }
-            } catch (error) {
-                // In case of any Firestore errors during the check
-                console.error("Error checking system state:", error);
-                // Revert to loading or an error state
-                setView('loading'); 
-            }
-        };
-
-        checkSystemState();
-
-    }, [firestore, user, router]); // Dependencies are the data itself
-
-    if (view === 'loading') {
+    if (isLoading) {
         return <LoadingView />;
     }
-    if (view === 'seed_database' && firestore && user) {
-        return <SeedDatabaseView firestore={firestore} user={user} />;
-    }
-    if (view === 'request_address' && firestore && user) {
-        return <RequestAddressView firestore={firestore} user={user} />;
-    }
-    if (view === 'pending_message') {
-        return <PendingMessageView />;
+
+    // SCENARIO 1: User already has a resident document
+    if (userResidentDoc) {
+        if (userResidentDoc.approved) {
+            // User is approved, redirect to dashboard
+            router.replace('/dashboard');
+            return <LoadingView />; // Show loader while redirecting
+        } else {
+            // User has a document but it's not approved yet
+            return <PendingMessageView />;
+        }
     }
 
-    return <LoadingView />;
+    // SCENARIO 2: No resident document for user, check if system is fresh
+    if (!anyResidents || anyResidents.length === 0) {
+        // No residents exist at all, this must be the first admin setup
+        return <SeedDatabaseView firestore={firestore} user={user} />;
+    }
+
+    // SCENARIO 3: System is set up, user has no resident doc, so show address request form
+    return <RequestAddressView firestore={firestore} user={user} />;
+}
+
+// --- Main Controller Component ---
+export function PendingApprovalForm() {
+    const { firestore } = useFirebase();
+    const { user, isLoading: isUserContextLoading } = useUser();
+
+    // This is the top-level guard. It waits until both the user context and firestore are fully loaded.
+    // Once they are loaded, it passes them down to the state controller component.
+    // This prevents any child components from trying to access undefined objects.
+    if (isUserContextLoading || !firestore || !user || user.id === 'anonymous') {
+        return <LoadingView />;
+    }
+
+    return <ApprovalFormStateController firestore={firestore} user={user} />;
 }
