@@ -83,7 +83,7 @@ function AppLayoutClient({ children }: { children: React.ReactNode }) {
       router.replace('/pending-approval');
     } else if (isApproved && isPendingPage) {
       // If an approved user somehow lands on the pending page, send them to the dashboard.
-      router.replace('/profile');
+      router.replace('/dashboard');
     }
   }, [isLoading, user, residentData, pathname, router]);
 

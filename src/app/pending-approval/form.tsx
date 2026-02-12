@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -146,11 +147,10 @@ export function PendingApprovalForm() {
                 });
 
                 if (residentDocSnap.exists()) {
-                    if (residentDocSnap.data().approved) {
-                        router.replace('/dashboard');
-                    } else {
-                        setView('pending_message');
-                    }
+                    // If a resident document exists, it means the user has submitted their request.
+                    // The main app layout is responsible for redirecting them if they are approved.
+                    // This component's only job is to show the "pending" message.
+                    setView('pending_message');
                     return;
                 }
 

@@ -13,14 +13,12 @@ import {
   Shield,
   Gavel,
   Users,
-  User,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { useUser } from "@/context/user-context";
 
 const navItems = [
-  { href: "/profile", icon: User, label: "Profile" },
   { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
   { href: "/directory", icon: BookUser, label: "Directory" },
   { href: "/board", icon: Users, label: "Board" },
@@ -62,7 +60,7 @@ export function MainNav({ className, ...props }: React.HTMLAttributes<HTMLElemen
           {item.label}
         </Link>
       ))}
-       {user.role === 'admin' && (
+       {user && user.role === 'admin' && (
         <Link
           href="/admin"
           className={cn(
