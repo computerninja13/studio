@@ -14,57 +14,62 @@ service cloud.firestore {
     }
 
     function isAdmin() {
+      // This get() is now permitted by the global read rule below.
       return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
-    
-    function isOwnerOfAlert(alertDoc) {
-        return isSignedIn() && alertDoc.authorId == request.auth.uid;
+
+    // --- Global Read Rule ---
+    // Any authenticated user can read from any collection.
+    // Write rules are handled by more specific rules below.
+    match /{document=**} {
+      allow read: if isSignedIn();
     }
 
-    // --- Collection Rules ---
+    // --- Collection Write Rules ---
 
     match /users/{userId} {
-      allow read: if isSignedIn();
-      allow create: if isOwner(userId);
-      allow update: if isOwner(userId) || isAdmin();
-      allow delete: if isAdmin();
+      // Users can create/update their own profile. Admins can update any profile.
+      allow write: if isOwner(userId) || isAdmin();
     }
 
     match /residents/{residentId} {
-      allow read: if isSignedIn();
+      // A user can create their own resident document when they sign up.
       allow create: if isOwner(residentId);
+      // Only an admin can approve (update) or delete a resident record.
       allow update, delete: if isAdmin();
     }
 
     match /addresses/{addressId} {
-      allow read: if isSignedIn();
+      // Only admins can manage the list of valid addresses.
       allow write: if isAdmin();
     }
 
     match /alerts/{alertId} {
-      allow read: if isSignedIn();
+      // Any signed-in user can create an alert.
       allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
+      // Only an admin can approve an alert (by updating it).
       allow update: if isAdmin();
-      allow delete: if isAdmin() || isOwnerOfAlert(resource.data);
+      // The user who created the alert, or an admin, can delete it.
+      allow delete: if isAdmin() || isOwner(resource.data.authorId);
     }
 
     match /newsletters/{newsletterId} {
-      allow read: if isSignedIn();
+      // Only admins can add, update, or delete newsletters.
       allow write: if isAdmin();
     }
     
     match /events/{eventId} {
-      allow read: if isSignedIn();
+      // Only admins can manage events.
       allow write: if isAdmin();
     }
 
     match /rules/{ruleId} {
-      allow read: if isSignedIn();
+      // Only admins can manage rules and tips.
       allow write: if isAdmin();
     }
 
     match /boardMembers/{memberId} {
-      allow read: if isSignedIn();
+      // Only admins can manage board members.
       allow write: if isAdmin();
     }
   }
