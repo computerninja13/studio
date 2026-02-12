@@ -27,7 +27,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useToast } from '@/hooks/use-toast';
 import { useFirebase, useUser } from '@/firebase';
-import { doc, setDoc, writeBatch, collection, query, where, getDocs, serverTimestamp, limit, getDoc, type Firestore } from 'firebase/firestore';
+import { doc, setDoc, writeBatch, collection, query, getDocs, serverTimestamp, limit, getDoc, type Firestore } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import seedData from '@/lib/seed-data.json';
 import type { User } from '@/context/user-context';
@@ -91,7 +91,7 @@ function SeedDatabaseView({ firestore, user }: { firestore: Firestore, user: Use
                     userData.id = user.id;
                 }
                 if (userData.email === 'REPLACE_WITH_ADMIN_EMAIL') {
-                    userData.email = user.email!;
+                    userData.email = user.email;
                 }
                 const userRef = doc(firestore, 'users', userData.id);
                 batch.set(userRef, { ...userData, createdAt: serverTimestamp() }, { merge: true });
@@ -105,10 +105,10 @@ function SeedDatabaseView({ firestore, user }: { firestore: Firestore, user: Use
                     residentData.userId = user.id;
                 }
                  if (residentData.email === 'REPLACE_WITH_ADMIN_EMAIL') {
-                    residentData.email = user.email!;
+                    residentData.email = user.email;
                 }
                  if (residentData.name === 'Admin User') {
-                    residentData.name = user.name!;
+                    residentData.name = user.name;
                 }
                 const residentRef = doc(firestore, 'residents', residentData.id);
                 batch.set(residentRef, { ...residentData, requestDate: serverTimestamp() });
@@ -279,46 +279,59 @@ function RequestAddressView({ firestore, user }: { firestore: Firestore, user: U
 // --- Main Controller Component ---
 
 export function PendingApprovalForm() {
-    const { firestore, isUserLoading: isFirebaseLoading } = useFirebase();
-    const { user, isLoading: isAppUserLoading } = useUser();
+    const { firestore } = useFirebase();
+    const { user } = useUser();
     const router = useRouter();
+
     const [view, setView] = useState<'loading' | 'seed_database' | 'request_address' | 'pending_message'>('loading');
 
     useEffect(() => {
-        const isLoading = isFirebaseLoading || isAppUserLoading;
-        if (isLoading || !firestore || !user || user.id === 'anonymous') {
-            setView('loading');
+        // This effect will re-run whenever firestore or user objects change.
+        // We will only proceed when both are available and valid.
+        if (!firestore || !user || user.id === 'anonymous') {
+            setView('loading'); // Keep showing loading until everything is ready
             return;
         }
 
         const checkSystemState = async () => {
-            if (user.approved) {
-                router.replace('/dashboard');
-                return;
-            }
+            try {
+                // Check if the user already has a resident document
+                const residentDocRef = doc(firestore, 'residents', user.id);
+                const residentDocSnap = await getDoc(residentDocRef);
 
-            const residentDocRef = doc(firestore, 'residents', user.id);
-            const residentDocSnap = await getDoc(residentDocRef).catch(() => null);
+                if (residentDocSnap.exists()) {
+                    // User has a resident document, check if it's approved
+                    if (residentDocSnap.data().approved) {
+                        router.replace('/dashboard');
+                    } else {
+                        setView('pending_message');
+                    }
+                    return; // Stop further checks
+                }
 
-            if (residentDocSnap && residentDocSnap.exists()) {
-                setView('pending_message');
-                return;
-            }
-            
-            const anyResidentQuery = query(collection(firestore, 'residents'), limit(1));
-            const anyResidentSnap = await getDocs(anyResidentQuery);
+                // If no resident document for this user, check if any residents exist at all
+                // This determines if this is the very first run for an admin.
+                const residentsQuery = query(collection(firestore, 'residents'), limit(1));
+                const residentsSnap = await getDocs(residentsQuery);
 
-            if (anyResidentSnap.empty) {
-                setView('seed_database');
-            } else {
-                setView('request_address');
+                if (residentsSnap.empty) {
+                    // No residents in the database, this is the first admin setup
+                    setView('seed_database');
+                } else {
+                    // The system is already set up, new user needs to request access
+                    setView('request_address');
+                }
+            } catch (error) {
+                // In case of any Firestore errors during the check
+                console.error("Error checking system state:", error);
+                // Revert to loading or an error state
+                setView('loading'); 
             }
         };
 
         checkSystemState();
 
-    }, [isFirebaseLoading, isAppUserLoading, firestore, user, router]);
-
+    }, [firestore, user, router]); // Dependencies are the data itself
 
     if (view === 'loading') {
         return <LoadingView />;
