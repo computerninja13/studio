@@ -27,7 +27,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useToast } from '@/hooks/use-toast';
 import { useFirebase, useUser, useCollection, useDoc, useMemoFirebase, FirestorePermissionError, errorEmitter } from '@/firebase';
-import { doc, setDoc, writeBatch, collection, query, where, getDocs, serverTimestamp, limit } from 'firebase/firestore';
+import { doc, setDoc, writeBatch, collection, query, where, getDocs, serverTimestamp, limit, type Firestore } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { User } from '@/context/user-context';
 import type { Resident } from '@/context/residents-context';
@@ -58,7 +58,10 @@ function PendingApprovalSkeleton() {
 function AlreadyApprovedView() {
     const router = useRouter();
     useEffect(() => {
-        router.replace('/dashboard');
+        const timer = setTimeout(() => {
+            router.replace('/dashboard');
+        }, 1000);
+        return () => clearTimeout(timer);
     }, [router]);
 
     return (
@@ -79,16 +82,10 @@ function AlreadyApprovedView() {
     );
 }
 
-function SeedDatabaseView({ user }: { user: User }) {
-    const { firestore } = useFirebase();
+function SeedDatabaseView({ user, firestore }: { user: User, firestore: Firestore }) {
     const { toast } = useToast();
-    const router = useRouter();
-
+    
     useEffect(() => {
-        if (!user || user.id === 'anonymous' || !firestore) {
-            return;
-        }
-
         const seedDatabase = async () => {
             const batch = writeBatch(firestore);
 
@@ -106,7 +103,7 @@ function SeedDatabaseView({ user }: { user: User }) {
 
             // Seed Residents - replacing placeholder
             seedData.residents.forEach((seedResident) => {
-                let residentData = { ...seedResident, requestDate: serverTimestamp() };
+                let residentData: any = { ...seedResident, requestDate: serverTimestamp() };
                 if (seedResident.id === "REPLACE_WITH_ADMIN_UID") {
                     residentData.id = user.id;
                     residentData.userId = user.id;
@@ -148,7 +145,6 @@ function SeedDatabaseView({ user }: { user: User }) {
                     description: "Your admin account and sample data have been created.",
                 });
                 // The main layout will handle the redirect automatically now.
-                // We don't need to force a reload or push navigation here.
             } catch (serverError) {
                 console.error("Database seeding failed:", serverError);
                  toast({
@@ -161,7 +157,7 @@ function SeedDatabaseView({ user }: { user: User }) {
 
         seedDatabase();
 
-    }, [user, firestore, toast, router]);
+    }, [user, firestore, toast]);
 
     return (
       <Card className="w-full max-w-lg shadow-2xl">
@@ -182,34 +178,21 @@ function SeedDatabaseView({ user }: { user: User }) {
     );
 }
 
-function StandardApprovalRequestView({ user }: { user: User }) {
-    const { firestore } = useFirebase();
+function StandardApprovalRequestView({ user, firestore }: { user: User, firestore: Firestore }) {
     const { toast } = useToast();
     const [open, setOpen] = useState(false);
     const [value, setValue] = useState("");
     const [requestSent, setRequestSent] = useState(false);
     
-    const addressesQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return collection(firestore, 'addresses');
-    }, [firestore]);
+    const addressesQuery = useMemoFirebase(() => collection(firestore, 'addresses'), [firestore]);
     const { data: addressDocs, isLoading: addressesLoading } = useCollection(addressesQuery);
   
     const availableAddresses = useMemo(() => addressDocs?.map(doc => doc.id).sort() || [], [addressDocs]);
 
     const handleSubmit = async () => {
-        if (!user || !user.id || user.id === 'anonymous') {
-            toast({ title: "Authentication Error", description: "You must be logged in to submit a request.", variant: "destructive" });
-            return;
-        }
         if (!value) {
             toast({ title: "No Address Selected", description: "Please select your address.", variant: "destructive" });
             return;
-        }
-        
-        if (!firestore) {
-             toast({ title: "Database Error", description: "Could not connect to the database.", variant: "destructive" });
-             return;
         }
 
         try {
@@ -251,7 +234,7 @@ function StandardApprovalRequestView({ user }: { user: User }) {
         }
     }
     
-    const isSubmitting = !user || !user.id || user.id === 'anonymous' || addressesLoading;
+    const isSubmitting = addressesLoading;
 
     return (
         <Card className="w-full max-w-lg shadow-2xl">
@@ -312,14 +295,12 @@ function ApprovalFormStateController() {
     const { firestore } = useFirebase();
     const { user, isLoading: isUserLoading } = useUser();
     
-    // Query to check if any documents exist in the residents collection at all.
-    const residentsExistQuery = useMemoFirebase(() => {
+    const anyResidentsExistQuery = useMemoFirebase(() => {
         if (!firestore) return null;
         return query(collection(firestore, 'residents'), limit(1));
     }, [firestore]);
-    const { data: anyResidents, isLoading: anyResidentsLoading } = useCollection(residentsExistQuery);
+    const { data: anyResidents, isLoading: anyResidentsLoading } = useCollection(anyResidentsExistQuery);
     
-    // Query for the current user's resident document to see if they are already approved or pending
     const userResidentQuery = useMemoFirebase(() => {
         if (!firestore || !user?.id || user.id === 'anonymous') return null;
         return doc(firestore, 'residents', user.id);
@@ -329,7 +310,7 @@ function ApprovalFormStateController() {
 
     const isLoading = isUserLoading || anyResidentsLoading || userResidentLoading;
 
-    if (isLoading) {
+    if (isLoading || !firestore) {
         return <PendingApprovalSkeleton />;
     }
 
@@ -354,19 +335,16 @@ function ApprovalFormStateController() {
       )
     }
 
-    // If the user's specific resident doc shows they are approved, they're good to go.
     if (userResidentDoc && userResidentDoc.approved) {
         return <AlreadyApprovedView />;
     }
     
-    // If there are NO residents in the database at all, it's the first run. Seed the database.
     const systemIsPristine = anyResidents && anyResidents.length === 0;
 
     if (systemIsPristine) {
-        return <SeedDatabaseView user={user} />;
+        return <SeedDatabaseView user={user} firestore={firestore} />;
     } else {
-        // Otherwise, it's a standard user needing to select their address.
-        return <StandardApprovalRequestView user={user} />;
+        return <StandardApprovalRequestView user={user} firestore={firestore} />;
     }
 }
 
