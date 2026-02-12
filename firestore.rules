@@ -12,36 +12,41 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      // This is still needed for write operations.
-      // It's safe because it's only checked on specific, targeted actions, not on every page load.
+      // This function is now only used for more expensive WRITE operations, which is safer
+      // and avoids causing issues on page load.
       return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
     // --- User & Resident Data ---
     match /users/{userId} {
-      // A user can read their own profile. An admin can read any.
-      allow get: if isOwner(userId) || isAdmin();
-      // Listing users is for the directory. It is allowed for any signed-in user.
-      // The UI is responsible for gating this page to only approved users.
-      allow list: if isSignedIn();
+      // ANY signed-in user can read ANY user profile. This is essential for the directory
+      // and other parts of the app to function without cascading permission errors.
+      // The UI is responsible for correctly showing/hiding data based on role.
+      allow read: if isSignedIn();
+
+      // A user can create their own document, and can update their own profile.
       allow create: if isOwner(userId);
       allow update: if isOwner(userId) || isAdmin();
+      // Only an admin can delete a user account.
       allow delete: if isAdmin();
     }
 
     match /residents/{residentId} {
-      // A user MUST be able to read their own resident document to check their approval status.
-      allow get: if isOwner(residentId) || isAdmin();
-      // Listing residents is for the directory.
-      allow list: if isSignedIn();
+      // ANY signed-in user can read ANY resident document. This is critical for the app
+      // to check a user's `approved` status upon login without causing a permission paradox.
+      allow read: if isSignedIn();
+
+      // A user creates their own resident doc upon signup.
       allow create: if isOwner(residentId);
-      allow update: if isOwner(residentId) || isAdmin();
+      // ONLY an admin can update a resident document (e.g., to approve them).
+      allow update: if isAdmin();
+      // Only an admin can delete a resident record.
       allow delete: if isAdmin();
     }
 
     // --- Community Content ---
-    // Read access is granted to any signed-in user. The UI layer handles showing/hiding
-    // content based on 'approved' status. Write access is restricted to admins.
+    // Read access for all community content is granted to any signed-in user. The UI layer
+    // handles filtering content (e.g., unapproved alerts). Write access is restricted to admins.
     match /events/{eventId} {
       allow read: if isSignedIn();
       allow write: if isAdmin();
@@ -62,19 +67,18 @@ service cloud.firestore {
        allow write: if isAdmin();
     }
 
-    // --- Alerts (Special Case) ---
+    // --- Alerts (Special Case with mixed permissions) ---
     match /alerts/{alertId} {
       // Any signed-in user can read alerts.
       allow read: if isSignedIn();
       // Any signed-in user can create an alert (it will be unapproved by default).
       allow create: if isSignedIn();
-      // An admin or the original author can update/delete their own alert.
+      // An admin OR the original author can update/delete their own alert.
       allow update, delete: if isAdmin() || (isSignedIn() && request.auth.uid == resource.data.authorId);
     }
     
-    // --- Address List (Admin only write) ---
+    // --- Address List (Public read for signup, admin only write) ---
     match /addresses/{addressId} {
-        // Address list is public for signup form population.
         allow read: if isSignedIn();
         allow write: if isAdmin();
     }

@@ -82,7 +82,7 @@ function AppLayoutClient({ children }: { children: React.ReactNode }) {
         return;
     }
 
-  }, [isLoading, authUser, appUser, router, pathname]);
+  }, [isLoading, authUser, appUser.approved, router, pathname]);
 
 
   // RENDER LOGIC:
@@ -110,8 +110,14 @@ function AppLayoutClient({ children }: { children: React.ReactNode }) {
         </div>
     );
   }
+  
+  // 4. If we've passed all the checks and the user isn't approved yet, they'll be redirected
+  // by the useEffect. To prevent a flash of the main layout, we'll show the loader.
+  if (!appUser.approved) {
+      return <FullPageLoader />;
+  }
 
-  // 4. If we've passed all the checks, it means the user is loaded, authenticated,
+  // 5. If we've passed all the checks, it means the user is loaded, authenticated,
   // and approved to be on the current page. Render the full application layout.
   return (
     <div className="grid min-h-screen w-full md:grid-cols-[220px_1fr] lg:grid-cols-[280px_1fr]">
