@@ -71,7 +71,7 @@ const PendingMessageView = () => (
     </Card>
 );
 
-function SeedDatabaseView({ user, firestore }: { user: User, firestore: Firestore }) {
+function SeedDatabaseView({ user, firestore }: { user: User; firestore: Firestore }) {
     const router = useRouter();
     const { toast } = useToast();
 
@@ -92,7 +92,8 @@ function SeedDatabaseView({ user, firestore }: { user: User, firestore: Firestor
                     userData.name = user.name;
                 }
                 const userRef = doc(firestore, 'users', userData.id);
-                batch.set(userRef, { ...userData, createdAt: serverTimestamp() }, { merge: true });
+                // Use set with merge to ensure the role is updated even if the user doc was created on signup
+                batch.set(userRef, userData, { merge: true });
             });
 
             // --- Seed Residents ---
@@ -128,15 +129,18 @@ function SeedDatabaseView({ user, firestore }: { user: User, firestore: Firestor
 
             try {
                 await batch.commit();
+                // After seeding, redirect to dashboard. The layout will handle the rest.
                 router.replace('/dashboard');
             } catch (e) {
                 console.error("Database seeding failed:", e);
                 toast({title: "Setup Failed", description: "Could not initialize the database. Please try again.", variant: "destructive"});
-                // Fallback would be handled by the parent component logic if this fails, e.g. redirecting or showing an error view.
             }
         };
 
-        seedDatabase();
+        // Extra guard here just in case.
+        if (user && firestore) {
+            seedDatabase();
+        }
 
     }, [user, firestore, router, toast]);
 
@@ -158,19 +162,28 @@ function SeedDatabaseView({ user, firestore }: { user: User, firestore: Firestor
     );
 }
 
-function RequestAddressView({ user, firestore, onComplete }: { user: User, firestore: Firestore, onComplete: () => void }) {
+function RequestAddressView({ user, firestore, onComplete }: { user: User; firestore: Firestore; onComplete: () => void }) {
     const { toast } = useToast();
     const [availableAddresses, setAvailableAddresses] = useState<string[]>([]);
     const [addressesLoading, setAddressesLoading] = useState(true);
     const [selectedAddress, setSelectedAddress] = useState("");
     const [openAddressSelect, setOpenAddressSelect] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     useEffect(() => {
         const fetchAddresses = async () => {
+            if (!firestore) return;
             setAddressesLoading(true);
             try {
                 const addressesSnapshot = await getDocs(collection(firestore, 'addresses'));
-                setAvailableAddresses(addressesSnapshot.docs.map(doc => doc.id).sort());
+                const addresses = addressesSnapshot.docs.map(doc => doc.id).sort();
+                
+                const residentsSnapshot = await getDocs(collection(firestore, 'residents'));
+                const usedAddresses = new Set(residentsSnapshot.docs.map(doc => doc.data().address));
+                
+                const available = addresses.filter(addr => !usedAddresses.has(addr));
+                setAvailableAddresses(available);
+
             } catch (e) {
                 console.error("Failed to fetch addresses:", e);
                 toast({ title: "Error", description: "Could not load available addresses.", variant: "destructive" });
@@ -187,14 +200,8 @@ function RequestAddressView({ user, firestore, onComplete }: { user: User, fires
             return;
         }
 
+        setIsSubmitting(true);
         try {
-            const q = query(collection(firestore, 'residents'), where("address", "==", selectedAddress));
-            const querySnapshot = await getDocs(q);
-            if (!querySnapshot.empty) {
-                toast({ title: "Address Already Registered", description: "This address is already in use.", variant: "destructive" });
-                return;
-            }
-
             const residentDocRef = doc(firestore, 'residents', user.id);
             await setDoc(residentDocRef, {
                 id: user.id,
@@ -211,6 +218,8 @@ function RequestAddressView({ user, firestore, onComplete }: { user: User, fires
         } catch (error) {
              console.error("Error creating resident request:", error);
              toast({ title: "Submission Failed", description: "Could not submit your request. Please try again.", variant: "destructive" });
+        } finally {
+            setIsSubmitting(false);
         }
     };
 
@@ -222,7 +231,7 @@ function RequestAddressView({ user, firestore, onComplete }: { user: User, fires
                     One Last Step!
                 </CardTitle>
                 <CardDescription>
-                    {`Welcome, ${user?.name}! To complete your registration, please select your address to request access.`}
+                    {`Welcome, ${user.name}! To complete your registration, please select your address to request access.`}
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
@@ -237,7 +246,7 @@ function RequestAddressView({ user, firestore, onComplete }: { user: User, fires
                     <Command>
                         <CommandInput placeholder="Search address..." />
                         <CommandList>
-                        <CommandEmpty>No address found.</CommandEmpty>
+                        <CommandEmpty>No available addresses found.</CommandEmpty>
                         <CommandGroup>
                             {availableAddresses.map((address) => (
                             <CommandItem key={address} value={address} onSelect={(currentValue) => { setSelectedAddress(currentValue); setOpenAddressSelect(false); }}>
@@ -250,22 +259,29 @@ function RequestAddressView({ user, firestore, onComplete }: { user: User, fires
                     </Command>
                     </PopoverContent>
                 </Popover>
-                <Button onClick={handleSubmitAddress} disabled={addressesLoading || !selectedAddress} className="w-full">
-                    {addressesLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Request to Join"}
+                <Button onClick={handleSubmitAddress} disabled={addressesLoading || !selectedAddress || isSubmitting} className="w-full">
+                    {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Request to Join"}
                 </Button>
             </CardContent>
         </Card>
     );
 }
 
+// --- Main Controller Component ---
 
-// --- Controller Components ---
-
-function ApprovalWorkflow({ user, firestore }: { user: User, firestore: Firestore }) {
+export function PendingApprovalForm() {
+    const { firestore } = useFirebase();
+    const { user, isLoading: isUserLoading } = useUser();
     const [view, setView] = useState<'loading' | 'admin_setup' | 'request_address' | 'pending_message'>('loading');
     const router = useRouter();
+    const { toast } = useToast();
 
     useEffect(() => {
+        // Primary guard: Do not run any logic until both user and firestore are ready.
+        if (isUserLoading || !firestore || !user) {
+            return;
+        }
+
         const checkSystemState = async () => {
             try {
                 // Check if the user already has a resident document
@@ -281,7 +297,7 @@ function ApprovalWorkflow({ user, firestore }: { user: User, firestore: Firestor
                     return;
                 }
 
-                // If no resident doc, check if this is the first run by querying the residents collection
+                // If no resident doc, check if ANY residents exist (to determine first run)
                 const residentsCollectionRef = collection(firestore, 'residents');
                 const residentsQuery = query(residentsCollectionRef, limit(1));
                 const residentsSnapshot = await getDocs(residentsQuery);
@@ -293,36 +309,31 @@ function ApprovalWorkflow({ user, firestore }: { user: User, firestore: Firestor
                 }
             } catch (error) {
                 console.error("Error checking system state:", error);
+                toast({ title: "Error", description: "Could not determine account status. Please try again.", variant: "destructive" });
                 setView('request_address'); // Fallback to a safe state
             }
         };
 
         checkSystemState();
 
-    }, [user, firestore, router]);
+    }, [user, firestore, isUserLoading, router, toast]);
 
+    // This switch statement renders the correct view based on the state determined by the useEffect.
     switch (view) {
         case 'loading':
             return <LoadingView />;
+        
+        // These views are only rendered when we are certain 'user' and 'firestore' are defined.
         case 'admin_setup':
-            return <SeedDatabaseView user={user} firestore={firestore} />;
+            return <SeedDatabaseView user={user!} firestore={firestore!} />;
+        
         case 'request_address':
-            return <RequestAddressView user={user} firestore={firestore} onComplete={() => setView('pending_message')} />;
+            return <RequestAddressView user={user!} firestore={firestore!} onComplete={() => setView('pending_message')} />;
+        
         case 'pending_message':
             return <PendingMessageView />;
+
         default:
-             return <LoadingView />;
+            return <LoadingView />;
     }
-}
-
-
-export function PendingApprovalForm() {
-    const { firestore } = useFirebase();
-    const { user, isLoading: isUserContextLoading } = useUser();
-
-    if (isUserContextLoading || !user || !firestore || user.id === 'anonymous') {
-        return <LoadingView />;
-    }
-
-    return <ApprovalWorkflow user={user} firestore={firestore} />;
 }
