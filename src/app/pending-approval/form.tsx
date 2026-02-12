@@ -67,83 +67,58 @@ function SuperAdminSetupView({ user, onComplete }: { user: User; onComplete: () 
           return;
       }
 
-      const performSetup = async () => {
-        try {
-            const usersRef = collection(firestore, 'users');
-            const residentsRef = collection(firestore, 'residents');
-            
-            const adminUsersQuery = query(usersRef, where('role', '==', 'admin'));
-            const approvedResidentsQuery = query(residentsRef, where('approved', '==', true));
+      const performSetup = () => {
+        const batch = writeBatch(firestore);
 
-            const [adminUsersSnapshot, approvedResidentsSnapshot] = await Promise.all([
-                getDocs(adminUsersQuery),
-                getDocs(approvedResidentsQuery)
-            ]);
+        const userDocRef = doc(firestore, 'users', user.id);
+        const residentRef = doc(firestore, 'residents', user.id);
+        const address = `1 Super Admin Way`;
+        const addressRef = doc(firestore, 'addresses', address);
 
-            const batch = writeBatch(firestore);
-
-            adminUsersSnapshot.forEach(doc => batch.delete(doc.ref));
-            approvedResidentsSnapshot.forEach(doc => batch.delete(doc.ref));
-
-            const userDocRef = doc(firestore, 'users', user.id);
-            const residentRef = doc(firestore, 'residents', user.id);
-            const address = `1 Super Admin Way`;
-            const addressRef = doc(firestore, 'addresses', address);
-
-            const userData = { 
-                id: user.id,
-                name: user.name,
-                email: user.email,
-                avatar: user.avatar,
-                phone: user.phone || "",
-                role: 'admin',
-                createdAt: serverTimestamp(),
-                notifications: { emailNotifications: true, notificationFrequency: "immediately" },
-                subscriptions: { newsletters: true, events: true, alerts: true },
-            };
-            const residentData = {
-                id: user.id,
-                address: address,
-                approved: true,
-                userId: user.id,
-                email: user.email,
-                name: user.name,
-                requestDate: new Date().toISOString(),
-            };
-            
-            batch.set(addressRef, {}, { merge: true });
-            batch.set(userDocRef, userData); 
-            batch.set(residentRef, residentData); 
-            
-            batch.commit().then(() => {
-                toast({
-                    title: "Super Admin Account Created!",
-                    description: "Your account is now a fully approved administrator. The page will now reload.",
-                });
-                onComplete();
-            }).catch(async (serverError) => {
-                const permissionError = new FirestorePermissionError({
-                    path: 'BATCH_WRITE',
-                    operation: 'write',
-                    requestResourceData: { 
-                        note: "A batch write failed during the initial admin setup. This includes deleting old admins/residents and creating a new admin user, resident, and address record.",
-                        userData: { ...userData, createdAt: new Date().toISOString() },
-                        residentData,
-                    },
-                });
-                errorEmitter.emit('permission-error', permissionError);
-                setIsLoading(false);
+        const userData = { 
+            id: user.id,
+            name: user.name,
+            email: user.email,
+            avatar: user.avatar,
+            phone: user.phone || "",
+            role: 'admin',
+            createdAt: serverTimestamp(),
+            notifications: { emailNotifications: true, notificationFrequency: "immediately" },
+            subscriptions: { newsletters: true, events: true, alerts: true },
+        };
+        const residentData = {
+            id: user.id,
+            address: address,
+            approved: true,
+            userId: user.id,
+            email: user.email,
+            name: user.name,
+            requestDate: new Date().toISOString(),
+        };
+        
+        batch.set(addressRef, {}, { merge: true });
+        batch.set(userDocRef, userData, { merge: true }); 
+        batch.set(residentRef, residentData, { merge: true }); 
+        
+        batch.commit().then(() => {
+            toast({
+                title: "Super Admin Account Created!",
+                description: "Your account is now a fully approved administrator. The page will now reload.",
             });
-
-        } catch (readError) {
-             const permissionError = new FirestorePermissionError({
-                path: 'users and/or residents collection',
-                operation: 'list',
-                requestResourceData: { note: "Failed to read existing admin users or approved residents during initial setup." },
+            onComplete();
+        }).catch(async (serverError) => {
+            const permissionError = new FirestorePermissionError({
+                path: 'BATCH_WRITE',
+                operation: 'write',
+                requestResourceData: { 
+                    note: "A batch write failed during the initial admin setup. This includes creating/updating the admin user, resident, and address records.",
+                    userData: { ...userData, createdAt: new Date().toISOString() },
+                    residentData,
+                },
             });
             errorEmitter.emit('permission-error', permissionError);
             setIsLoading(false);
-        }
+        });
       };
 
       performSetup();
