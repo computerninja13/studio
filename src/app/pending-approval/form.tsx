@@ -1,9 +1,9 @@
 
 "use client";
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, ChevronsUpDown, Home, Shield } from "lucide-react";
+import { Check, ChevronsUpDown, Home, Shield, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -57,93 +57,95 @@ function PendingApprovalSkeleton() {
 function SuperAdminSetupView({ user }: { user: User }) {
     const { firestore } = useFirebase();
     const { toast } = useToast();
-    const [isLoading, setIsLoading] = useState(false);
     const router = useRouter();
 
-    const handlePrepareAccount = async () => {
-        setIsLoading(true);
-        if (!user || !user.id || user.id === 'anonymous') {
-            toast({ title: "Authentication Error", description: "User account is not ready. Please wait and try again.", variant: "destructive" });
-            setIsLoading(false);
-            return;
-        }
-        if (!firestore) {
-             toast({ title: "Database Error", description: "Could not connect to the database.", variant: "destructive" });
-             setIsLoading(false);
-             return;
-        }
+    useEffect(() => {
+        const prepareAdminAccount = async () => {
+            if (!user || !user.id || user.id === 'anonymous') {
+                console.error("Attempted to prepare admin account without a valid user.");
+                return;
+            }
+            if (!firestore) {
+                 toast({ title: "Database Error", description: "Could not connect to the database.", variant: "destructive" });
+                 return;
+            }
 
-        const batch = writeBatch(firestore);
+            const batch = writeBatch(firestore);
 
-        const userDocRef = doc(firestore, 'users', user.id);
-        const residentRef = doc(firestore, 'residents', user.id);
-        const address = `1 Super Admin Way`;
-        const addressRef = doc(firestore, 'addresses', address);
+            const userDocRef = doc(firestore, 'users', user.id);
+            const residentRef = doc(firestore, 'residents', user.id);
+            const address = "7252 Wilkinson Drive NE";
+            const addressRef = doc(firestore, 'addresses', address);
 
-        const userData = { 
-            id: user.id,
-            name: user.name,
-            email: user.email,
-            avatar: user.avatar,
-            phone: user.phone || "",
-            role: 'admin',
-            createdAt: new Date().toISOString(), // Use ISO string for consistency
-            notifications: { emailNotifications: true, notificationFrequency: "immediately" },
-            subscriptions: { newsletters: true, events: true, alerts: true },
+            const userData = { 
+                id: user.id,
+                name: user.name,
+                email: user.email,
+                avatar: user.avatar,
+                phone: user.phone || "",
+                role: 'admin',
+                createdAt: new Date().toISOString(),
+                notifications: { emailNotifications: true, notificationFrequency: "immediately" },
+                subscriptions: { newsletters: true, events: true, alerts: true },
+            };
+            const residentData = {
+                id: user.id,
+                address: address,
+                approved: true,
+                userId: user.id,
+                email: user.email,
+                name: user.name,
+                requestDate: new Date().toISOString(),
+            };
+            
+            batch.set(addressRef, {}, { merge: true });
+            batch.set(userDocRef, userData, { merge: true }); 
+            batch.set(residentRef, residentData, { merge: true }); 
+            
+            try {
+                await batch.commit();
+                toast({
+                    title: "Admin Account Created!",
+                    description: "Your account is set up. Redirecting to the dashboard...",
+                });
+                router.replace('/dashboard');
+            } catch (serverError) {
+                const permissionError = new FirestorePermissionError({
+                    path: 'BATCH_WRITE',
+                    operation: 'write',
+                    requestResourceData: { 
+                        note: "A batch write failed during the initial admin setup. This includes creating/updating the admin user, resident, and address records.",
+                        userData: userData,
+                        residentData,
+                    },
+                });
+                errorEmitter.emit('permission-error', permissionError);
+            }
         };
-        const residentData = {
-            id: user.id,
-            address: address,
-            approved: true,
-            userId: user.id,
-            email: user.email,
-            name: user.name,
-            requestDate: new Date().toISOString(),
-        };
-        
-        batch.set(addressRef, {}, { merge: true });
-        batch.set(userDocRef, userData, { merge: true }); 
-        batch.set(residentRef, residentData, { merge: true }); 
-        
-        try {
-            await batch.commit();
-            toast({
-                title: "Super Admin Account Created!",
-                description: "Your account is now a fully approved administrator. Redirecting...",
-            });
-            // Instead of reloading, directly navigate to the dashboard.
-            router.replace('/dashboard');
-        } catch (serverError) {
-            const permissionError = new FirestorePermissionError({
-                path: 'BATCH_WRITE',
-                operation: 'write',
-                requestResourceData: { 
-                    note: "A batch write failed during the initial admin setup. This includes creating/updating the admin user, resident, and address records.",
-                    userData: userData,
-                    residentData,
-                },
-            });
-            errorEmitter.emit('permission-error', permissionError);
-            setIsLoading(false);
-        }
-    };
+
+        // Delay execution slightly to ensure all Firebase services are ready.
+        const timer = setTimeout(() => {
+            prepareAdminAccount();
+        }, 1000);
+
+        return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [user, firestore, router, toast]);
 
     return (
       <Card className="w-full max-w-lg shadow-2xl">
         <CardHeader className="text-center">
             <Shield className="mx-auto h-12 w-12 text-primary" />
             <CardTitle className="mt-4 text-2xl font-bold font-headline tracking-tight">
-                Become Super Admin
+                Finalizing Admin Setup
             </CardTitle>
             <CardDescription>
-               No administrators were found for this application. As the first user, you can become the Super Admin.
+               No administrators found. Configuring your account as the first Super Admin. Please wait...
             </CardDescription>
         </CardHeader>
-        <CardContent>
-            <p className="text-center text-sm text-muted-foreground mb-4">Click the button below to provision your account with full administrative privileges. This is a one-time action.</p>
-            <Button onClick={handlePrepareAccount} disabled={isLoading} className="w-full">
-              {isLoading ? "Preparing Account..." : "Prepare My Admin Account"}
-            </Button>
+        <CardContent className="flex flex-col items-center justify-center space-y-4">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            <p className="text-sm text-muted-foreground">You will be redirected automatically.</p>
         </CardContent>
       </Card>
     );
@@ -155,7 +157,6 @@ function StandardApprovalRequestView({ user }: { user: User }) {
     const [open, setOpen] = useState(false);
     const [value, setValue] = useState("");
     const [requestSent, setRequestSent] = useState(false);
-    const [isSubmitting, setIsSubmitting] = useState(false);
     
     const addressesQuery = useMemoFirebase(() => {
         if (!firestore) return null;
@@ -166,21 +167,17 @@ function StandardApprovalRequestView({ user }: { user: User }) {
     const availableAddresses = useMemo(() => addressDocs?.map(doc => doc.id).sort() || [], [addressDocs]);
 
     const handleSubmit = async () => {
-        setIsSubmitting(true);
         if (!user || !user.id || user.id === 'anonymous') {
             toast({ title: "Authentication Error", description: "You must be logged in to submit a request.", variant: "destructive" });
-            setIsSubmitting(false);
             return;
         }
         if (!value) {
             toast({ title: "No Address Selected", description: "Please select your address.", variant: "destructive" });
-            setIsSubmitting(false);
             return;
         }
         
         if (!firestore) {
              toast({ title: "Database Error", description: "Could not connect to the database.", variant: "destructive" });
-             setIsSubmitting(false);
              return;
         }
 
@@ -189,7 +186,6 @@ function StandardApprovalRequestView({ user }: { user: User }) {
             const querySnapshot = await getDocs(q);
             if (!querySnapshot.empty) {
                 toast({ title: "Address Already Registered", description: "This address is already in use.", variant: "destructive" });
-                setIsSubmitting(false);
                 return;
             }
 
@@ -208,7 +204,6 @@ function StandardApprovalRequestView({ user }: { user: User }) {
             await setDoc(residentDocRef, dataToSet);
             setRequestSent(true);
             toast({ title: "Request Sent!", description: "Your request has been sent for approval." });
-            setIsSubmitting(false);
 
         } catch (error: any) {
             // Distinguish between read error and write error for better context
@@ -223,9 +218,10 @@ function StandardApprovalRequestView({ user }: { user: User }) {
                  console.error("Error creating resident request:", error);
                  toast({ title: "Submission Failed", description: "Could not submit your request. Please try again.", variant: "destructive" });
             }
-            setIsSubmitting(false);
         }
     }
+    
+    const isSubmitting = !user || !user.id || user.id === 'anonymous';
 
     return (
         <Card className="w-full max-w-lg shadow-2xl">
@@ -268,7 +264,7 @@ function StandardApprovalRequestView({ user }: { user: User }) {
                   </PopoverContent>
                 </Popover>
                 <Button onClick={handleSubmit} disabled={isSubmitting || addressesLoading} className="w-full">
-                  {isSubmitting ? "Sending Request..." : "Request to Join"}
+                  {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Request to Join"}
                 </Button>
               </>
             )}
@@ -282,8 +278,9 @@ function StandardApprovalRequestView({ user }: { user: User }) {
       );
 }
 
-function ApprovalFormStateController({ user }: { user: User }) {
+function ApprovalFormStateController() {
     const { firestore } = useFirebase();
+    const { user, isLoading: isUserLoading } = useUser();
     
     const approvedResidentsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
@@ -292,28 +289,13 @@ function ApprovalFormStateController({ user }: { user: User }) {
     
     const { data: approvedResidents, isLoading: approvedResidentsLoading } = useCollection(approvedResidentsQuery);
     
-    if (approvedResidentsLoading) {
+    const isLoading = isUserLoading || approvedResidentsLoading;
+
+    if (isLoading) {
         return <PendingApprovalSkeleton />;
     }
 
-    const systemHasApprovedResidents = approvedResidents && approvedResidents.length > 0;
-
-    if (!systemHasApprovedResidents) {
-        return <SuperAdminSetupView user={user} />;
-    } else {
-        return <StandardApprovalRequestView user={user} />;
-    }
-}
-
-
-export function PendingApprovalForm() {
-  const { user, isLoading } = useUser();
-
-  if (isLoading) {
-    return <PendingApprovalSkeleton />;
-  }
-
-  if (!user || user.id === 'anonymous') {
+    if (!user || user.id === 'anonymous') {
       return (
            <Card className="w-full max-w-lg shadow-2xl">
               <CardHeader className="text-center">
@@ -332,7 +314,21 @@ export function PendingApprovalForm() {
               </CardContent>
           </Card>
       )
-  }
+    }
 
-  return <ApprovalFormStateController user={user} />;
+    const systemHasApprovedResidents = approvedResidents && approvedResidents.length > 0;
+
+    if (!systemHasApprovedResidents) {
+        return <SuperAdminSetupView user={user} />;
+    } else {
+        return <StandardApprovalRequestView user={user} />;
+    }
 }
+
+
+export function PendingApprovalForm() {
+    // This component now acts as a controller, deciding which view to show.
+    return <ApprovalFormStateController />;
+}
+
+    
