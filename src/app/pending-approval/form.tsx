@@ -103,6 +103,7 @@ function SeedDatabaseView({ user, firestore }: { user: User; firestore: Firestor
                 if (seedUser.id === "REPLACE_WITH_ADMIN_UID") {
                     userData.id = user.id;
                     userData.email = user.email;
+                    userData.name = user.name;
                 }
                 const userRef = doc(firestore, 'users', userData.id);
                 // Use set with merge to ensure the role is updated even if the user doc was created on signup
@@ -164,8 +165,6 @@ function SeedDatabaseView({ user, firestore }: { user: User; firestore: Firestor
             }
         };
         
-        // The parent component ensures user and firestore are valid before rendering this component.
-        // This makes this effect safe to run.
         seedDatabase();
 
     }, [user, firestore, toast, router]);
@@ -195,7 +194,10 @@ function StandardApprovalRequestView({ user, firestore }: { user: User, firestor
     const [value, setValue] = useState("");
     const [requestSent, setRequestSent] = useState(false);
     
-    const addressesQuery = useMemoFirebase(() => collection(firestore, 'addresses'), [firestore]);
+    const addressesQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return collection(firestore, 'addresses');
+    }, [firestore]);
     const { data: addressDocs, isLoading: addressesLoading } = useCollection(addressesQuery);
   
     const availableAddresses = useMemo(() => addressDocs?.map(doc => doc.id).sort() || [], [addressDocs]);
@@ -307,36 +309,39 @@ function StandardApprovalRequestView({ user, firestore }: { user: User, firestor
  * It then decides which view to show based on the database state.
  */
 function AdminSetupOrApprovalChoice({ user, firestore }: { user: User, firestore: Firestore }) {
-    // This query is used to determine if the database is pristine.
+    // Check if any admin users exist in the system.
     const anyAdminsQuery = useMemoFirebase(() => {
-        // No need to check for firestore here, it's guaranteed to exist from the parent.
+        if (!firestore) return null; // Guard against null firestore
         return query(collection(firestore, 'users'), where('role', '==', 'admin'), limit(1));
     }, [firestore]);
     const { data: anyAdmins, isLoading: anyAdminsLoading } = useCollection(anyAdminsQuery);
-
+    
+    // Check the current user's resident status.
     const userResidentQuery = useMemoFirebase(() => {
+        if (!firestore || !user?.id) return null; // Guard against null firestore or user
         return doc(firestore, 'residents', user.id);
-    }, [firestore, user.id]);
+    }, [firestore, user]);
     const { data: userResidentDoc, isLoading: userResidentLoading } = useDoc<Resident>(userResidentQuery);
 
     if (anyAdminsLoading || userResidentLoading) {
         return <PendingApprovalSkeleton />;
     }
 
+    // If the user already has an approved resident document, they are good to go.
     if (userResidentDoc?.approved) {
         return <AlreadyApprovedView />;
     }
-
-    // This is the crucial part.
-    // If there are no admins, the first user becomes the super admin.
+    
+    // This is the crucial part: if there are no existing admins, the first user
+    // to reach this page gets to seed the database and become an admin.
     const systemIsPristine = anyAdmins && anyAdmins.length === 0;
 
     if (systemIsPristine) {
         return <SeedDatabaseView user={user} firestore={firestore} />;
-    } else {
-        // If admins exist, show the standard address selection form.
-        return <StandardApprovalRequestView user={user} firestore={firestore} />;
     }
+    
+    // Otherwise, they see the standard approval request form.
+    return <StandardApprovalRequestView user={user} firestore={firestore} />;
 }
 
 
