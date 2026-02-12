@@ -4,63 +4,68 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // --- Global Read Rule ---
-    // Any signed-in user can read any document or collection. This is secure
-    // because the UI is responsible for showing/hiding data based on role.
-    match /{document=**} {
-      allow read: if request.auth != null;
+    // --- Helper Functions ---
+    function isSignedIn() {
+      return request.auth != null;
     }
 
-    // --- Helper Functions ---
     function isOwner(userId) {
-      return request.auth.uid == userId;
+      return isSignedIn() && request.auth.uid == userId;
     }
 
     function isAdmin() {
-      // Use get() which returns null if the document doesn't exist.
-      // This is safe because the global read rule allows this get().
-      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    
+    function isOwnerOfAlert(alertDoc) {
+        return isSignedIn() && alertDoc.authorId == request.auth.uid;
     }
 
-    // --- Granular Write-Only Rules ---
-    // Read permissions are handled by the global rule above.
-    // The following rules only define create, update, and delete permissions.
+    // --- Collection Rules ---
 
     match /users/{userId} {
+      allow read: if isSignedIn();
       allow create: if isOwner(userId);
       allow update: if isOwner(userId) || isAdmin();
       allow delete: if isAdmin();
     }
 
     match /residents/{residentId} {
-        allow create: if isOwner(residentId);
-        allow update, delete: if isAdmin();
+      allow read: if isSignedIn();
+      allow create: if isOwner(residentId);
+      allow update, delete: if isAdmin();
     }
 
     match /addresses/{addressId} {
-      allow write: if isAdmin(); // write = create, update, delete
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
     }
 
     match /alerts/{alertId} {
-      allow create: if request.auth != null && request.resource.data.authorId == request.auth.uid;
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
       allow update: if isAdmin();
-      allow delete: if isAdmin() || (resource.data.authorId == request.auth.uid);
+      allow delete: if isAdmin() || isOwnerOfAlert(resource.data);
     }
 
     match /newsletters/{newsletterId} {
-        allow write: if isAdmin();
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
     }
     
     match /events/{eventId} {
-        allow write: if isAdmin();
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
     }
 
     match /rules/{ruleId} {
-        allow write: if isAdmin();
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
     }
 
     match /boardMembers/{memberId} {
-        allow write: if isAdmin();
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
     }
   }
 }
