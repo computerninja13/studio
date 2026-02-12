@@ -134,27 +134,7 @@ export function PendingApprovalForm() {
             }
 
             try {
-                // Check if the user already has a resident document
-                const residentDocRef = doc(firestore, 'residents', user.id);
-                const residentDocSnap = await getDoc(residentDocRef).catch(error => {
-                    if (error.code === 'permission-denied') {
-                        errorEmitter.emit('permission-error', new FirestorePermissionError({
-                            operation: 'get',
-                            path: residentDocRef.path
-                        }));
-                    }
-                    throw error;
-                });
-
-                if (residentDocSnap.exists()) {
-                    // If a resident document exists, it means the user has submitted their request.
-                    // The main app layout is responsible for redirecting them if they are approved.
-                    // This component's only job is to show the "pending" message.
-                    setView('pending_message');
-                    return;
-                }
-
-                // If no resident doc, check if this is the first user ever.
+                // Check if this is the first user. This is the most important check.
                 const usersQuery = query(collection(firestore, 'users'), limit(1));
                 const usersSnapshot = await getDocs(usersQuery).catch(error => {
                     if (error.code === 'permission-denied') {
@@ -166,7 +146,10 @@ export function PendingApprovalForm() {
                     }
                     throw error;
                 });
-
+                
+                // If there are no users in the database, this MUST be the first user (admin).
+                // Run the setup process unconditionally. This will create or overwrite any
+                // malformed records for this user and set them up correctly as an admin.
                 if (usersSnapshot.empty) {
                     setView('admin_setup');
                     
@@ -186,7 +169,7 @@ export function PendingApprovalForm() {
                     residentSeedData.userId = user.id;
                     residentSeedData.name = user.name;
                     residentSeedData.email = user.email;
-                    residentSeedData.requestDate = serverTimestamp();
+                    residentSeedData.requestDate = serverTimestamp(); // `approved` is true in this seed data
 
                     const residentRef = doc(firestore, 'residents', user.id);
                     adminCreationBatch.set(residentRef, residentSeedData);
@@ -202,8 +185,27 @@ export function PendingApprovalForm() {
                     await dataSeedingBatch.commit();
                     
                     router.replace('/dashboard');
+                    return; // Stop execution here
+                }
+                
+                // If we are here, it means other users exist, so we are not the first admin.
+                // Now, check if a resident doc exists for the CURRENT user.
+                const residentDocRef = doc(firestore, 'residents', user.id);
+                const residentDocSnap = await getDoc(residentDocRef).catch(error => {
+                    if (error.code === 'permission-denied') {
+                        errorEmitter.emit('permission-error', new FirestorePermissionError({
+                            operation: 'get',
+                            path: residentDocRef.path
+                        }));
+                    }
+                    throw error;
+                });
 
+                if (residentDocSnap.exists()) {
+                    // A doc exists. They are pending. The layout will handle redirecting when they are approved.
+                    setView('pending_message');
                 } else {
+                    // No doc exists. They are a new user who needs to select an address.
                     setView('request_address');
                     setAddressesLoading(true);
                     
