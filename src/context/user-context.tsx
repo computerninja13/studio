@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { createContext, useContext, useMemo } from "react";
+import React, { createContext, useContext, useMemo, useState, useEffect } from "react";
 import { doc, setDoc } from 'firebase/firestore';
 import { useUser as useFirebaseAuth, useDoc, useFirebase, useMemoFirebase } from '@/firebase';
 import type { Resident } from "./residents-context";
@@ -35,28 +35,11 @@ type UserContextType = {
 
 const UserContext = createContext<UserContextType | undefined>(undefined);
 
-const initialState: User = {
-  id: "anonymous",
-  name: "Guest",
-  email: "",
-  avatar: null,
-  role: 'user',
-  phone: '',
-  approved: false,
-  notifications: {
-    emailNotifications: false,
-    notificationFrequency: "never",
-  },
-  subscriptions: {
-    newsletters: false,
-    events: false,
-    alerts: false,
-  }
-};
-
 export function UserProvider({ children }: { children: React.ReactNode }) {
   const { user: authUser, isUserLoading: authLoading } = useFirebaseAuth();
   const { firestore } = useFirebase();
+
+  const [hasFinishedInitialLoad, setHasFinishedInitialLoad] = useState(false);
 
   const userDocRef = useMemoFirebase(() => {
     if (!authUser?.uid || !firestore) return null;
@@ -71,12 +54,23 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
   const { data: profileData, isLoading: profileLoading } = useDoc<any>(userDocRef);
   const { data: residentData, isLoading: residentLoading } = useDoc<Resident>(residentDocRef);
 
+  const isLoading = authLoading || profileLoading || residentLoading || !hasFinishedInitialLoad;
+
+  useEffect(() => {
+    if (!authLoading && !profileLoading && !residentLoading) {
+      // This effect marks that the first wave of loading (auth, profile, resident) is complete.
+      // The main isLoading flag will stay true until this happens at least once.
+      setHasFinishedInitialLoad(true);
+    }
+  }, [authLoading, profileLoading, residentLoading]);
 
   const user = useMemo<User | null>(() => {
+    // Don't try to construct a user object until auth is resolved.
     if (authLoading || !authUser) {
       return null;
     }
     
+    // Start with a safe default user object based on auth data.
     const safeUser: User = {
         id: authUser.uid,
         email: authUser.email || "",
@@ -96,6 +90,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         },
     };
 
+    // If profile data from Firestore is available, merge it.
     if (profileData) {
         if (typeof profileData.name === 'string') safeUser.name = profileData.name;
         if (typeof profileData.email === 'string') safeUser.email = profileData.email;
@@ -106,6 +101,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         if (profileData.subscriptions) safeUser.subscriptions = { ...safeUser.subscriptions, ...profileData.subscriptions };
     }
     
+    // If resident data from Firestore is available, merge it.
     if(residentData) {
         if(typeof residentData.approved === 'boolean') safeUser.approved = residentData.approved;
     }
@@ -125,7 +121,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
 
   const value = {
     user,
-    isLoading: authLoading || profileLoading || residentLoading,
+    isLoading,
     updateProfile,
     updateNotificationSettings: (payload: Partial<User['notifications']>) => updateSettings(payload, 'notifications'),
     updateSubscriptionSettings: (payload: Partial<User['subscriptions']>) => updateSettings(payload, 'subscriptions')
@@ -143,8 +139,6 @@ export function useUser() {
   if (context === undefined) {
     throw new Error("useUser must be used within a UserProvider");
   }
-  // This is the important change. We no longer fall back to a default initialState
-  // if the user from the context is null. Consumers must handle the null case.
   return {
     user: context.user,
     isLoading: context.isLoading,
