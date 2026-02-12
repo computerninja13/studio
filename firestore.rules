@@ -13,7 +13,8 @@ service cloud.firestore {
 
     function isAdmin() {
       // Check if the user's document exists and has the admin role.
-      // This is safe for 'get' and 'write' rules but should NOT be used in 'list' rules.
+      // This is safe for 'get' and 'write' rules but should NOT be used in 'list' rules
+      // without additional query constraints, as it doesn't scale.
       return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid))
           && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
@@ -22,8 +23,9 @@ service cloud.firestore {
     match /users/{userId} {
       // An admin can read any user profile. A user can read their own.
       allow get: if isOwner(userId) || isAdmin();
-      // Only admins can list all users.
-      allow list: if isAdmin();
+      // An admin can list all users. A new user can perform a list(limit(1)) check
+      // to see if they are the first user before their own document is created.
+      allow list: if isAdmin() || !exists(/databases/$(database)/documents/users/$(request.auth.uid));
       // A user can create their own document during signup.
       allow create: if isOwner(userId);
       // A user can update their own profile. Admins can update any.
