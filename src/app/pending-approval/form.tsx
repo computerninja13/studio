@@ -309,32 +309,33 @@ function StandardApprovalRequestView({ user, firestore }: { user: User, firestor
  * It then decides which view to show based on the database state.
  */
 function AdminSetupOrApprovalChoice({ user, firestore }: { user: User, firestore: Firestore }) {
-    // Check if any admin users exist in the system.
-    const anyAdminsQuery = useMemoFirebase(() => {
-        if (!firestore) return null; // Guard against null firestore
-        return query(collection(firestore, 'users'), where('role', '==', 'admin'), limit(1));
+    // Query to see if the database has been seeded with ANY residents yet.
+    // This is a proxy for "is the system new?". We can't query for admins directly due to security rules.
+    const anyResidentsQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return query(collection(firestore, 'residents'), limit(1));
     }, [firestore]);
-    const { data: anyAdmins, isLoading: anyAdminsLoading } = useCollection(anyAdminsQuery);
+    const { data: anyResidents, isLoading: anyResidentsLoading } = useCollection(anyResidentsQuery);
     
     // Check the current user's resident status.
     const userResidentQuery = useMemoFirebase(() => {
-        if (!firestore || !user?.id) return null; // Guard against null firestore or user
+        if (!firestore || !user?.id) return null;
         return doc(firestore, 'residents', user.id);
-    }, [firestore, user]);
+    }, [firestore, user?.id]);
     const { data: userResidentDoc, isLoading: userResidentLoading } = useDoc<Resident>(userResidentQuery);
 
-    if (anyAdminsLoading || userResidentLoading) {
+    if (anyResidentsLoading || userResidentLoading) {
         return <PendingApprovalSkeleton />;
     }
-
+    
     // If the user already has an approved resident document, they are good to go.
     if (userResidentDoc?.approved) {
         return <AlreadyApprovedView />;
     }
     
-    // This is the crucial part: if there are no existing admins, the first user
+    // This is the crucial part: if there are no existing residents, the first user
     // to reach this page gets to seed the database and become an admin.
-    const systemIsPristine = anyAdmins && anyAdmins.length === 0;
+    const systemIsPristine = anyResidents && anyResidents.length === 0;
 
     if (systemIsPristine) {
         return <SeedDatabaseView user={user} firestore={firestore} />;
