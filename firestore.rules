@@ -15,42 +15,47 @@ service cloud.firestore {
       return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
-    // --- Global Read Rule ---
-    // Any authenticated user can read from any collection.
-    // The UI is responsible for showing/hiding data based on user role and approval status.
-    // This simplifies rule evaluation and prevents complex queries from failing.
-    match /{document=**} {
-      allow read: if isSignedIn();
-    }
+    // --- Collection-Specific Rules ---
 
-    // --- Write Rules ---
-
-    // Users can only update their own profile.
     match /users/{userId} {
+      allow read: if isSignedIn();
       allow create, update: if isOwner(userId) || isAdmin();
       allow delete: if isAdmin();
     }
 
-    // Only admins can manage the list of valid addresses.
     match /addresses/{addressId} {
+      allow read: if isSignedIn();
       allow write: if isAdmin();
     }
 
-    // Users create their own resident doc, but only admins can approve/delete.
     match /residents/{residentId} {
+      allow read: if isSignedIn();
       allow create: if isOwner(residentId);
       allow update, delete: if isAdmin();
     }
 
-    // Only admins can manage newsletters, events, rules, and board members.
-    match /newsletters/{newsletterId} { allow write: if isAdmin(); }
-    match /events/{eventId} { allow write: if isAdmin(); }
-    match /rules/{ruleId} { allow write: if isAdmin(); }
-    match /boardMembers/{memberId} { allow write: if isAdmin(); }
+    match /newsletters/{newsletterId} {
+        allow read: if isSignedIn();
+        allow write: if isAdmin();
+    }
 
-    // Any signed-in user can create an alert.
-    // Only admins or the author can update/delete it.
+    match /events/{eventId} {
+        allow read: if isSignedIn();
+        allow write: if isAdmin();
+    }
+
+    match /rules/{ruleId} {
+        allow read: if isSignedIn();
+        allow write: if isAdmin();
+    }
+
+    match /boardMembers/{memberId} {
+        allow read: if isSignedIn();
+        allow write: if isAdmin();
+    }
+
     match /alerts/{alertId} {
+      allow read: if isSignedIn();
       allow create: if isSignedIn();
       allow update, delete: if isAdmin() || (resource.data.authorId == request.auth.uid);
     }
