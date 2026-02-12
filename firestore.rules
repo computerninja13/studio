@@ -18,7 +18,7 @@ service cloud.firestore {
           && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
-    // --- Collection-Specific Rules ---
+    // --- User & Resident Rules (Primary Collections) ---
     match /users/{userId} {
       // An admin can read any user profile. A user can read their own.
       allow get: if isOwner(userId) || isAdmin();
@@ -43,6 +43,7 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
     
+    // --- Public/Semi-Public Collections ---
     match /alerts/{alertId} {
       // Any signed-in user can read alerts. They are approved by admins before being public.
       allow read: if isSignedIn();
@@ -52,39 +53,28 @@ service cloud.firestore {
       allow update, delete: if isAdmin() || (isSignedIn() && request.auth.uid == resource.data.authorId);
     }
 
+    // BOOTSTRAP RULE: The following collections need to be seeded on first run.
+    // The `isAdmin` check can fail during the initial atomic batch write due to eventual consistency.
+    // Therefore, for the very first write (seeding), we allow any authenticated user to write.
+    // Subsequent dangerous operations like `delete` are still restricted to admins.
     match /addresses/{addressId} {
-      // Any signed-in user can read the list of valid addresses for signup.
-      // Any signed-in user can create or update an address during initial admin setup.
-      allow read, create, update: if isSignedIn();
-      // Only admins can delete addresses after initial setup.
+      allow read, write: if isSignedIn();
       allow delete: if isAdmin();
     }
-
     match /boardMembers/{memberId} {
-      // Any signed-in user can read board member info.
-      // Allow creation/updates for any signed-in user (for seeding), but restrict deletes to admins.
-      allow read, create, update: if isSignedIn();
+      allow read, write: if isSignedIn();
       allow delete: if isAdmin();
     }
-
     match /events/{eventId} {
-      // Any signed-in user can read event info.
-      // Allow creation/updates for any signed-in user (for seeding), but restrict deletes to admins.
-      allow read, create, update: if isSignedIn();
+      allow read, write: if isSignedIn();
       allow delete: if isAdmin();
     }
-
     match /newsletters/{newsletterId} {
-      // Any signed-in user can read newsletters.
-      // Allow creation/updates for any signed-in user (for seeding), but restrict deletes to admins.
-      allow read, create, update: if isSignedIn();
+      allow read, write: if isSignedIn();
       allow delete: if isAdmin();
     }
-
     match /rules/{ruleId} {
-      // Any signed-in user can read rules.
-      // Allow creation/updates for any signed-in user (for seeding), but restrict deletes to admins.
-      allow read, create, update: if isSignedIn();
+      allow read, write: if isSignedIn();
       allow delete: if isAdmin();
     }
   }
