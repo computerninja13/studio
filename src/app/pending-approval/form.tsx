@@ -59,17 +59,21 @@ function SuperAdminSetupView({ user }: { user: User }) {
     const { toast } = useToast();
     const [isLoading, setIsLoading] = useState(false);
     const router = useRouter();
-    const isReady = user && user.id && user.id !== 'anonymous';
+    const isReady = user && user.id;
 
-    const handlePrepareAccount = () => {
-      setIsLoading(true);
-      if (!isReady) {
-          toast({ title: "Authentication Error", description: "You must be logged in to prepare the account.", variant: "destructive" });
-          setIsLoading(false);
-          return;
-      }
+    const handlePrepareAccount = async () => {
+        setIsLoading(true);
+        if (!isReady) {
+            toast({ title: "Authentication Error", description: "You must be logged in to prepare the account.", variant: "destructive" });
+            setIsLoading(false);
+            return;
+        }
+        if (!firestore) {
+             toast({ title: "Database Error", description: "Could not connect to the database.", variant: "destructive" });
+             setIsLoading(false);
+             return;
+        }
 
-      const performSetup = () => {
         const batch = writeBatch(firestore);
 
         const userDocRef = doc(firestore, 'users', user.id);
@@ -102,14 +106,16 @@ function SuperAdminSetupView({ user }: { user: User }) {
         batch.set(userDocRef, userData, { merge: true }); 
         batch.set(residentRef, residentData, { merge: true }); 
         
-        batch.commit().then(() => {
+        try {
+            await batch.commit();
             toast({
                 title: "Super Admin Account Created!",
                 description: "Your account is now a fully approved administrator. Redirecting...",
             });
+            // Instead of reloading, directly navigate to the dashboard.
             router.replace('/dashboard');
-        }).catch(async (serverError) => {
-            const permissionError = new FirestorePermissionError({
+        } catch (serverError) {
+             const permissionError = new FirestorePermissionError({
                 path: 'BATCH_WRITE',
                 operation: 'write',
                 requestResourceData: { 
@@ -120,10 +126,7 @@ function SuperAdminSetupView({ user }: { user: User }) {
             });
             errorEmitter.emit('permission-error', permissionError);
             setIsLoading(false);
-        });
-      };
-
-      performSetup();
+        }
     };
 
     return (
@@ -154,7 +157,7 @@ function StandardApprovalRequestView({ user }: { user: User }) {
     const [value, setValue] = useState("");
     const [requestSent, setRequestSent] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const isReady = user && user.id && user.id !== 'anonymous';
+    const isReady = user && user.id;
 
     const addressesQuery = useMemoFirebase(() => {
         if (!firestore) return null;
@@ -164,7 +167,7 @@ function StandardApprovalRequestView({ user }: { user: User }) {
   
     const availableAddresses = useMemo(() => addressDocs?.map(doc => doc.id).sort() || [], [addressDocs]);
 
-    const handleSubmit = () => {
+    const handleSubmit = async () => {
         setIsSubmitting(true);
         if (!value) {
             toast({ title: "No Address Selected", description: "Please select your address.", variant: "destructive" });
@@ -177,55 +180,53 @@ function StandardApprovalRequestView({ user }: { user: User }) {
             return;
         }
 
-        const performSubmit = async () => {
-            try {
-                const q = query(collection(firestore, 'residents'), where("address", "==", value));
-                const querySnapshot = await getDocs(q);
-                if (!querySnapshot.empty) {
-                    toast({ title: "Address Already Registered", description: "This address is already in use.", variant: "destructive" });
-                    setIsSubmitting(false);
-                    return;
-                }
-    
-                const residentDocRef = doc(firestore, 'residents', user.id);
-                const dataToSet = {
-                    id: user.id,
-                    name: user.name,
-                    email: user.email,
-                    phone: user.phone || null,
-                    address: value,
-                    approved: false,
-                    userId: user.id,
-                    requestDate: serverTimestamp(),
-                };
+        if (!firestore) {
+             toast({ title: "Database Error", description: "Could not connect to the database.", variant: "destructive" });
+             setIsSubmitting(false);
+             return;
+        }
 
-                setDoc(residentDocRef, dataToSet)
-                    .then(() => {
-                        setRequestSent(true);
-                        toast({ title: "Request Sent!", description: "Your request has been sent for approval." });
-                        setIsSubmitting(false);
-                    })
-                    .catch(async (serverError) => {
-                        const permissionError = new FirestorePermissionError({
-                            path: residentDocRef.path,
-                            operation: 'create',
-                            requestResourceData: { ...dataToSet, requestDate: new Date().toISOString() },
-                        });
-                        errorEmitter.emit('permission-error', permissionError);
-                        setIsSubmitting(false);
-                    });
-            } catch (readError) {
-                const permissionError = new FirestorePermissionError({
+        try {
+            const q = query(collection(firestore, 'residents'), where("address", "==", value));
+            const querySnapshot = await getDocs(q);
+            if (!querySnapshot.empty) {
+                toast({ title: "Address Already Registered", description: "This address is already in use.", variant: "destructive" });
+                setIsSubmitting(false);
+                return;
+            }
+
+            const residentDocRef = doc(firestore, 'residents', user.id);
+            const dataToSet = {
+                id: user.id,
+                name: user.name,
+                email: user.email,
+                phone: user.phone || null,
+                address: value,
+                approved: false,
+                userId: user.id,
+                requestDate: serverTimestamp(),
+            };
+
+            await setDoc(residentDocRef, dataToSet);
+            setRequestSent(true);
+            toast({ title: "Request Sent!", description: "Your request has been sent for approval." });
+            setIsSubmitting(false);
+
+        } catch (error: any) {
+            // Distinguish between read error and write error for better context
+            if (error.code && error.code.includes('permission-denied')) {
+                 const permissionError = new FirestorePermissionError({
                     path: 'residents',
-                    operation: 'list',
+                    operation: 'list', // Assuming the failure was on the getDocs query
                     requestResourceData: { note: "Failed to query for existing addresses during approval request." },
                 });
                 errorEmitter.emit('permission-error', permissionError);
-                setIsSubmitting(false);
+            } else {
+                 console.error("Error creating resident request:", error);
+                 toast({ title: "Submission Failed", description: "Could not submit your request. Please try again.", variant: "destructive" });
             }
-        };
-
-        performSubmit();
+            setIsSubmitting(false);
+        }
     }
 
     return (
@@ -314,7 +315,7 @@ export function PendingApprovalForm() {
     return <PendingApprovalSkeleton />;
   }
 
-  if (!user || !user.id || user.id === 'anonymous') {
+  if (!user) {
       return (
            <Card className="w-full max-w-lg shadow-2xl">
               <CardHeader className="text-center">
