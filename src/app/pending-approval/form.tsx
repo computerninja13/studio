@@ -28,7 +28,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useToast } from '@/hooks/use-toast';
 import { useFirebase, useUser, useCollection, useMemoFirebase, FirestorePermissionError, errorEmitter } from '@/firebase';
-import { doc, setDoc, writeBatch, collection, query, where, getDocs, serverTimestamp, limit } from 'firebase/firestore';
+import { doc, setDoc, writeBatch, collection, query, where, getDocs, serverTimestamp, limit, updateDoc } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { User } from '@/context/user-context';
 
@@ -60,9 +60,8 @@ function SuperAdminSetupView({ user }: { user: User }) {
     const router = useRouter();
 
     useEffect(() => {
-        // This effect should only run when we have a valid user to process.
         if (!user || !user.id || user.id === 'anonymous') {
-            return; // Wait for a valid user prop. The effect will re-run when it changes.
+            return;
         }
         
         const prepareAdminAccount = async () => {
@@ -78,17 +77,10 @@ function SuperAdminSetupView({ user }: { user: User }) {
             const address = "7252 Wilkinson Drive NE";
             const addressRef = doc(firestore, 'addresses', address);
 
-            const userData = { 
-                id: user.id,
-                name: user.name,
-                email: user.email,
-                avatar: user.avatar,
-                phone: user.phone || "",
-                role: 'admin',
-                createdAt: serverTimestamp(),
-                notifications: { emailNotifications: true, notificationFrequency: "immediately" },
-                subscriptions: { newsletters: true, events: true, alerts: true },
-            };
+            // Update user role to admin
+            batch.update(userDocRef, { role: 'admin' });
+            
+            // Create the resident document as approved
             const residentData = {
                 id: user.id,
                 address: address,
@@ -98,11 +90,11 @@ function SuperAdminSetupView({ user }: { user: User }) {
                 name: user.name,
                 requestDate: serverTimestamp(),
             };
-            
-            batch.set(addressRef, {}, { merge: true });
-            batch.set(userDocRef, userData, { merge: true }); 
-            batch.set(residentRef, residentData, { merge: true }); 
-            
+            batch.set(residentRef, residentData);
+
+            // Ensure the address exists
+            batch.set(addressRef, {});
+
             try {
                 await batch.commit();
                 toast({
@@ -112,19 +104,17 @@ function SuperAdminSetupView({ user }: { user: User }) {
                 router.replace('/dashboard');
             } catch (serverError) {
                 const permissionError = new FirestorePermissionError({
-                    path: 'BATCH_WRITE',
+                    path: 'BATCH_WRITE_ADMIN_SETUP',
                     operation: 'write',
                     requestResourceData: { 
-                        note: "A batch write failed during the initial admin setup. This includes creating/updating the admin user, resident, and address records.",
-                        userData: userData,
-                        residentData,
+                        note: "A batch write failed during the initial admin setup. This includes updating the admin user and creating the resident/address records.",
+                        userId: user.id,
                     },
                 });
                 errorEmitter.emit('permission-error', permissionError);
             }
         };
 
-        // Delay execution slightly to ensure all Firebase services are ready.
         const timer = setTimeout(() => {
             prepareAdminAccount();
         }, 500);
