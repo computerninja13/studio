@@ -14,25 +14,24 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      // This get() is now permitted by the global read rule below.
+      // This get() is now permitted by the explicit read rule on /users below.
       return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
-    // --- Global Read Rule ---
-    // Any authenticated user can read from any collection.
-    // Write rules are handled by more specific rules below.
-    match /{document=**} {
-      allow read: if isSignedIn();
-    }
-
-    // --- Collection Write Rules ---
+    // --- Collection Rules ---
 
     match /users/{userId} {
+      // Any signed-in user can read any user profile.
+      // This is necessary for the isAdmin() function and directory page to work.
+      allow read: if isSignedIn();
       // Users can create/update their own profile. Admins can update any profile.
       allow write: if isOwner(userId) || isAdmin();
     }
 
     match /residents/{residentId} {
+      // Any signed in user can read any resident document.
+      // This is critical for the layout to check approval status on startup.
+      allow read: if isSignedIn();
       // A user can create their own resident document when they sign up.
       allow create: if isOwner(residentId);
       // Only an admin can approve (update) or delete a resident record.
@@ -40,11 +39,15 @@ service cloud.firestore {
     }
 
     match /addresses/{addressId} {
+      // Any signed in user can read the list of valid addresses.
+      allow read: if isSignedIn();
       // Only admins can manage the list of valid addresses.
       allow write: if isAdmin();
     }
 
     match /alerts/{alertId} {
+       // Any signed in user can read alerts.
+      allow read: if isSignedIn();
       // Any signed-in user can create an alert.
       allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
       // Only an admin can approve an alert (by updating it).
@@ -54,21 +57,29 @@ service cloud.firestore {
     }
 
     match /newsletters/{newsletterId} {
+      // Any signed in user can read newsletters.
+      allow read: if isSignedIn();
       // Only admins can add, update, or delete newsletters.
       allow write: if isAdmin();
     }
     
     match /events/{eventId} {
+       // Any signed in user can read events.
+      allow read: if isSignedIn();
       // Only admins can manage events.
       allow write: if isAdmin();
     }
 
     match /rules/{ruleId} {
+       // Any signed in user can read rules.
+      allow read: if isSignedIn();
       // Only admins can manage rules and tips.
       allow write: if isAdmin();
     }
 
     match /boardMembers/{memberId} {
+      // Any signed in user can read board member info.
+      allow read: if isSignedIn();
       // Only admins can manage board members.
       allow write: if isAdmin();
     }
