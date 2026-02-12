@@ -1,4 +1,3 @@
-
 "use client";
 
 import { Suspense } from 'react';
@@ -31,7 +30,8 @@ function PendingApprovalSkeleton() {
 
 export default function PendingApprovalPage() {
   // This page is now wrapped by the AppLayout, which provides the suspense boundary
-  // and handles routing. We can simplify this page component.
+  // and handles all routing. This page's only responsibility is to show the form
+  // if a user is directed here.
   return (
       <Suspense fallback={<PendingApprovalSkeleton />}>
           <PendingApprovalForm />
