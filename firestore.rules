@@ -35,8 +35,10 @@ service cloud.firestore {
     }
 
     match /residents/{residentId} {
-      // Any approved resident can read the directory.
-      allow get, list: if isApprovedResident() || isAdmin();
+      // A user can get their own resident document to check their status.
+      // The full directory can be listed by approved members or admins.
+      allow get: if isOwner(residentId) || isAdmin();
+      allow list: if isApprovedResident() || isAdmin();
       // A user creates their own resident doc for approval.
       allow create: if isOwner(residentId);
       // User can update their own record, admin can update any (e.g., to approve).
