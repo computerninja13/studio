@@ -83,7 +83,6 @@ function SeedDatabaseView({ firestore, user }: { firestore: Firestore, user: Use
 
     useEffect(() => {
         const seedDatabase = async () => {
-            // This component is only rendered when firestore and user are valid, but an extra check doesn't hurt.
             if (!firestore || !user) {
                 setStatus('error');
                 toast({title: "Setup Failed", description: "Missing user or database information.", variant: "destructive"});
@@ -105,8 +104,7 @@ function SeedDatabaseView({ firestore, user }: { firestore: Firestore, user: Use
                     userData.name = user.name;
                 }
                 const userRef = doc(firestore, 'users', userData.id);
-                // Use set with merge to ensure the role is updated even if the user doc was created on signup
-                batch.set(userRef, userData, { merge: true });
+                batch.set(userRef, { ...userData, createdAt: serverTimestamp() }, { merge: true });
             });
 
             // --- Seed Residents ---
@@ -308,17 +306,19 @@ function RequestAddressView({ firestore, user }: { firestore: Firestore, user: U
 function ApprovalFormStateController({ firestore, user }: { firestore: Firestore, user: User }) {
     const router = useRouter();
 
-    // Query for the current user's resident document to see if they are already approved or pending
-    const userResidentQuery = useMemoFirebase(() => {
-        return doc(firestore, 'residents', user.id);
-    }, [firestore, user.id]);
-    const { data: userResidentDoc, isLoading: userResidentLoading } = useDoc<Resident>(userResidentQuery);
-    
-    // Query to check if any residents exist at all
+    // Query to check if any residents exist at all, which determines if this is the first admin setup
     const anyResidentQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
         return query(collection(firestore, 'residents'), limit(1));
     }, [firestore]);
     const { data: anyResidents, isLoading: anyResidentsLoading } = useCollection(anyResidentQuery);
+    
+    // Query for the current user's resident document to see if they are already approved or pending
+    const userResidentQuery = useMemoFirebase(() => {
+        if (!firestore || !user?.id) return null;
+        return doc(firestore, 'residents', user.id);
+    }, [firestore, user?.id]);
+    const { data: userResidentDoc, isLoading: userResidentLoading } = useDoc<Resident>(userResidentQuery);
 
     const isLoading = userResidentLoading || anyResidentsLoading;
 
