@@ -28,7 +28,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useToast } from '@/hooks/use-toast';
 import { useFirebase, useUser, useCollection, useMemoFirebase, FirestorePermissionError, errorEmitter } from '@/firebase';
-import { doc, setDoc, serverTimestamp, collection, query, where, getDocs, writeBatch, limit } from 'firebase/firestore';
+import { doc, setDoc, writeBatch, collection, query, where, getDocs, limit, serverTimestamp } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { User } from '@/context/user-context';
 
@@ -59,12 +59,11 @@ function SuperAdminSetupView({ user }: { user: User }) {
     const { toast } = useToast();
     const [isLoading, setIsLoading] = useState(false);
     const router = useRouter();
-    const isReady = user && user.id;
 
     const handlePrepareAccount = async () => {
         setIsLoading(true);
-        if (!isReady) {
-            toast({ title: "Authentication Error", description: "You must be logged in to prepare the account.", variant: "destructive" });
+        if (!user || !user.id || user.id === 'anonymous') {
+            toast({ title: "Authentication Error", description: "User account is not ready. Please wait and try again.", variant: "destructive" });
             setIsLoading(false);
             return;
         }
@@ -88,7 +87,7 @@ function SuperAdminSetupView({ user }: { user: User }) {
             avatar: user.avatar,
             phone: user.phone || "",
             role: 'admin',
-            createdAt: serverTimestamp(),
+            createdAt: new Date().toISOString(), // Use ISO string for consistency
             notifications: { emailNotifications: true, notificationFrequency: "immediately" },
             subscriptions: { newsletters: true, events: true, alerts: true },
         };
@@ -115,12 +114,12 @@ function SuperAdminSetupView({ user }: { user: User }) {
             // Instead of reloading, directly navigate to the dashboard.
             router.replace('/dashboard');
         } catch (serverError) {
-             const permissionError = new FirestorePermissionError({
+            const permissionError = new FirestorePermissionError({
                 path: 'BATCH_WRITE',
                 operation: 'write',
                 requestResourceData: { 
                     note: "A batch write failed during the initial admin setup. This includes creating/updating the admin user, resident, and address records.",
-                    userData: { ...userData, createdAt: new Date().toISOString() },
+                    userData: userData,
                     residentData,
                 },
             });
@@ -142,7 +141,7 @@ function SuperAdminSetupView({ user }: { user: User }) {
         </CardHeader>
         <CardContent>
             <p className="text-center text-sm text-muted-foreground mb-4">Click the button below to provision your account with full administrative privileges. This is a one-time action.</p>
-            <Button onClick={handlePrepareAccount} disabled={isLoading || !isReady} className="w-full">
+            <Button onClick={handlePrepareAccount} disabled={isLoading} className="w-full">
               {isLoading ? "Preparing Account..." : "Prepare My Admin Account"}
             </Button>
         </CardContent>
@@ -157,8 +156,7 @@ function StandardApprovalRequestView({ user }: { user: User }) {
     const [value, setValue] = useState("");
     const [requestSent, setRequestSent] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const isReady = user && user.id;
-
+    
     const addressesQuery = useMemoFirebase(() => {
         if (!firestore) return null;
         return collection(firestore, 'addresses');
@@ -169,17 +167,17 @@ function StandardApprovalRequestView({ user }: { user: User }) {
 
     const handleSubmit = async () => {
         setIsSubmitting(true);
+        if (!user || !user.id || user.id === 'anonymous') {
+            toast({ title: "Authentication Error", description: "You must be logged in to submit a request.", variant: "destructive" });
+            setIsSubmitting(false);
+            return;
+        }
         if (!value) {
             toast({ title: "No Address Selected", description: "Please select your address.", variant: "destructive" });
             setIsSubmitting(false);
             return;
         }
-        if (!isReady) {
-            toast({ title: "Authentication Error", description: "You must be logged in to submit a request.", variant: "destructive" });
-            setIsSubmitting(false);
-            return;
-        }
-
+        
         if (!firestore) {
              toast({ title: "Database Error", description: "Could not connect to the database.", variant: "destructive" });
              setIsSubmitting(false);
@@ -269,7 +267,7 @@ function StandardApprovalRequestView({ user }: { user: User }) {
                     </Command>
                   </PopoverContent>
                 </Popover>
-                <Button onClick={handleSubmit} disabled={isSubmitting || !isReady} className="w-full">
+                <Button onClick={handleSubmit} disabled={isSubmitting || addressesLoading} className="w-full">
                   {isSubmitting ? "Sending Request..." : "Request to Join"}
                 </Button>
               </>
@@ -315,7 +313,7 @@ export function PendingApprovalForm() {
     return <PendingApprovalSkeleton />;
   }
 
-  if (!user) {
+  if (!user || user.id === 'anonymous') {
       return (
            <Card className="w-full max-w-lg shadow-2xl">
               <CardHeader className="text-center">
