@@ -317,7 +317,7 @@ function ApprovalFormStateController() {
         if (!firestore) return null;
         return query(collection(firestore, 'residents'), limit(1));
     }, [firestore]);
-    const { data: anyResidents, isLoading: anyResidentsLoading } = useCollection(anyResidentsQuery);
+    const { data: anyResidents, isLoading: anyResidentsLoading } = useCollection(residentsExistQuery);
     
     // Query for the current user's resident document to see if they are already approved or pending
     const userResidentQuery = useMemoFirebase(() => {
