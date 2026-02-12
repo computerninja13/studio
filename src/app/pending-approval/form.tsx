@@ -26,7 +26,8 @@ import {
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { useToast } from '@/hooks/use-toast';
-import { useFirebase, useUser as useAuthUser, FirestorePermissionError, errorEmitter } from '@/firebase';
+import { useFirebase, useUser as useAuthUser } from '@/firebase';
+import { errorEmitter } from '@/firebase/error-emitter';
 import {
   doc,
   writeBatch,
@@ -39,6 +40,7 @@ import {
   type Query,
   type DocumentReference,
 } from 'firebase/firestore';
+import { FirestorePermissionError } from '@/firebase/errors';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Skeleton } from '@/components/ui/skeleton';
 import seedData from '@/lib/seed-data.json';
@@ -174,48 +176,56 @@ export function PendingApprovalForm() {
                     // This is the first user. Trigger the admin setup and database seeding.
                     setView('admin_setup');
                     
-                    const batch = writeBatch(firestore);
+                    // --- STEP 1: Create Admin User and Resident records ---
+                    const adminCreationBatch = writeBatch(firestore);
 
-                    // Seed Users - dynamically replace placeholders with real admin user data
-                    seedData.users.forEach((u) => {
-                        const userData: any = { ...u };
-                        if (userData.id === 'REPLACE_WITH_ADMIN_UID') {
-                            userData.id = user.uid;
-                        }
-                        if (userData.email === 'REPLACE_WITH_ADMIN_EMAIL') {
-                             userData.email = user.email;
-                        }
-                        if (userData.name === 'Admin User') {
-                            userData.name = user.displayName;
-                        }
-                        
-                        const userRef = doc(firestore, 'users', userData.id);
-                        batch.set(userRef, { ...userData, createdAt: serverTimestamp() }, { merge: true });
-                    });
+                    // Prepare User document from seed, replacing placeholders
+                    const userSeedData = JSON.parse(JSON.stringify(seedData.users[0]));
+                    userSeedData.id = user.id;
+                    userSeedData.name = user.displayName;
+                    userSeedData.email = user.email;
+                    userSeedData.avatar = user.photoURL || `https://picsum.photos/seed/${user.id}/100/100`;
+                    userSeedData.createdAt = serverTimestamp();
 
-                    // Seed Residents - dynamically replace placeholders
-                    seedData.residents.forEach((r) => {
-                        const residentData: any = { ...r };
-                        if (residentData.id === 'REPLACE_WITH_ADMIN_UID') {
-                            residentData.id = user.uid;
-                            residentData.userId = user.uid;
-                        }
-                        if (residentData.email === 'REPLACE_WITH_ADMIN_EMAIL') residentData.email = user.email;
-                        if (residentData.name === 'Admin User') residentData.name = user.displayName;
+                    const userRef = doc(firestore, 'users', user.id);
+                    adminCreationBatch.set(userRef, userSeedData);
 
-                        const residentRef = doc(firestore, 'residents', residentData.id);
-                        batch.set(residentRef, { ...residentData, requestDate: serverTimestamp() }, { merge: true });
-                    });
-                    
-                    // Seed Other Collections
-                    seedData.addresses.forEach(address => batch.set(doc(firestore, 'addresses', address), {}));
-                    seedData.rules.forEach(rule => batch.set(doc(firestore, 'rules', rule.id), rule));
-                    seedData.events.forEach(event => batch.set(doc(firestore, 'events', event.id), event));
-                    seedData.newsletters.forEach(newsletter => batch.set(doc(firestore, 'newsletters', newsletter.id), newsletter));
+                    // Prepare Resident document from seed, replacing placeholders
+                    const residentSeedData = JSON.parse(JSON.stringify(seedData.residents[0]));
+                    residentSeedData.id = user.id;
+                    residentSeedData.userId = user.id;
+                    residentSeedData.name = user.displayName;
+                    residentSeedData.email = user.email;
+                    residentSeedData.requestDate = serverTimestamp();
 
-                    await batch.commit().catch(error => {
+                    const residentRef = doc(firestore, 'residents', user.id);
+                    adminCreationBatch.set(residentRef, residentSeedData);
+
+                    // Commit first batch
+                    await adminCreationBatch.commit().catch(error => {
                         if (error.code === 'permission-denied') {
-                             errorEmitter.emit('permission-error', new FirestorePermissionError({
+                            errorEmitter.emit('permission-error', new FirestorePermissionError({
+                                operation: 'write',
+                                path: '(batch operation)',
+                                requestResourceData: { note: 'Batch write for initial admin creation failed.' }
+                            }));
+                        }
+                        throw error;
+                    });
+
+
+                    // --- STEP 2: Seed remaining data as Admin ---
+                    const dataSeedingBatch = writeBatch(firestore);
+
+                    seedData.addresses.forEach(address => dataSeedingBatch.set(doc(firestore, 'addresses', address), {}));
+                    seedData.rules.forEach(rule => dataSeedingBatch.set(doc(firestore, 'rules', rule.id), rule));
+                    seedData.events.forEach(event => dataSeedingBatch.set(doc(firestore, 'events', event.id), event));
+                    seedData.newsletters.forEach(newsletter => dataSeedingBatch.set(doc(firestore, 'newsletters', newsletter.id), newsletter));
+
+                    // Commit second batch
+                    await dataSeedingBatch.commit().catch(error => {
+                        if (error.code === 'permission-denied') {
+                            errorEmitter.emit('permission-error', new FirestorePermissionError({
                                 operation: 'write',
                                 path: '(batch operation)',
                                 requestResourceData: { note: 'Batch write for initial database seeding failed.' }
