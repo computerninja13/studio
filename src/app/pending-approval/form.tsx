@@ -37,16 +37,12 @@ import {
   serverTimestamp,
   getDoc,
   limit,
-  type Query,
-  type DocumentReference,
 } from 'firebase/firestore';
 import { FirestorePermissionError } from '@/firebase/errors';
-import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Skeleton } from '@/components/ui/skeleton';
 import seedData from '@/lib/seed-data.json';
 
 // --- Presentation / View Components ---
-// These are stateless and just render UI based on props or internal state.
 
 const LoadingView = () => (
     <Card className="w-full max-w-lg shadow-2xl">
@@ -159,11 +155,11 @@ export function PendingApprovalForm() {
                 }
 
                 // If no resident doc, check if this is the first user ever.
-                const residentsQuery = query(collection(firestore, 'residents'), limit(1));
-                const residentsSnapshot = await getDocs(residentsQuery).catch(error => {
+                // We check the 'users' collection instead of residents, as residents might be empty even if an admin exists
+                const usersQuery = query(collection(firestore, 'users'), limit(1));
+                const usersSnapshot = await getDocs(usersQuery).catch(error => {
                     if (error.code === 'permission-denied') {
-                         // This is an internal type, but it's the only way to get the path
-                        const path = (residentsQuery as any)._query.path.canonicalString();
+                        const path = 'users';
                         errorEmitter.emit('permission-error', new FirestorePermissionError({
                             operation: 'list',
                             path: path,
@@ -172,7 +168,7 @@ export function PendingApprovalForm() {
                     throw error;
                 });
 
-                if (residentsSnapshot.empty) {
+                if (usersSnapshot.empty) {
                     // This is the first user. Trigger the admin setup and database seeding.
                     setView('admin_setup');
                     
@@ -202,16 +198,7 @@ export function PendingApprovalForm() {
                     adminCreationBatch.set(residentRef, residentSeedData);
 
                     // Commit first batch
-                    await adminCreationBatch.commit().catch(error => {
-                        if (error.code === 'permission-denied') {
-                            errorEmitter.emit('permission-error', new FirestorePermissionError({
-                                operation: 'write',
-                                path: '(batch operation)',
-                                requestResourceData: { note: 'Batch write for initial admin creation failed.' }
-                            }));
-                        }
-                        throw error;
-                    });
+                    await adminCreationBatch.commit();
 
 
                     // --- STEP 2: Seed remaining data as Admin ---
@@ -223,46 +210,20 @@ export function PendingApprovalForm() {
                     seedData.newsletters.forEach(newsletter => dataSeedingBatch.set(doc(firestore, 'newsletters', newsletter.id), newsletter));
 
                     // Commit second batch
-                    await dataSeedingBatch.commit().catch(error => {
-                        if (error.code === 'permission-denied') {
-                            errorEmitter.emit('permission-error', new FirestorePermissionError({
-                                operation: 'write',
-                                path: '(batch operation)',
-                                requestResourceData: { note: 'Batch write for initial database seeding failed.' }
-                            }));
-                        }
-                        throw error;
-                    });
+                    await dataSeedingBatch.commit();
                     
                     router.replace('/dashboard');
 
                 } else {
                     // The system is already set up. This is a new user who needs to request access.
                     setView('request_address');
-                    
                     setAddressesLoading(true);
                     
                     const addressesCollectionRef = collection(firestore, 'addresses');
-                    const addressesSnapshot = await getDocs(addressesCollectionRef).catch(error => {
-                        if (error.code === 'permission-denied') {
-                             errorEmitter.emit('permission-error', new FirestorePermissionError({
-                                operation: 'list',
-                                path: 'addresses'
-                            }));
-                        }
-                        throw error;
-                    });
+                    const addressesSnapshot = await getDocs(addressesCollectionRef);
                     
                     const allResidentsCollectionRef = collection(firestore, 'residents');
-                    const allResidentsSnapshot = await getDocs(allResidentsCollectionRef).catch(error => {
-                        if (error.code === 'permission-denied') {
-                             errorEmitter.emit('permission-error', new FirestorePermissionError({
-                                operation: 'list',
-                                path: 'residents'
-                            }));
-                        }
-                        throw error;
-                    });
+                    const allResidentsSnapshot = await getDocs(allResidentsCollectionRef);
                     
                     const addresses = addressesSnapshot.docs.map(doc => doc.id).sort();
                     const usedAddresses = new Set(allResidentsSnapshot.docs.map(doc => doc.data().address));
@@ -272,7 +233,7 @@ export function PendingApprovalForm() {
                     setAddressesLoading(false);
                 }
             } catch (error: any) {
-                // The specific error has been emitted. We just need to handle the UI.
+                console.error("Error in checkSystemState:", error);
                 setView('error');
             }
         };
@@ -281,14 +242,18 @@ export function PendingApprovalForm() {
 
     }, [user, firestore, isUserLoading, router, toast]);
 
-    const handleSubmitAddress = () => { // No longer async
+    const handleSubmitAddress = async () => {
         if (!selectedAddress) {
             toast({ title: "No Address Selected", description: "Please select your address.", variant: "destructive" });
             return;
         }
         if (!user || !firestore) return;
-
+    
         setIsSubmitting(true);
+        
+        const batch = writeBatch(firestore);
+    
+        // 1. Resident Document
         const residentDocRef = doc(firestore, 'residents', user.uid);
         const residentData = {
             id: user.uid,
@@ -300,15 +265,47 @@ export function PendingApprovalForm() {
             userId: user.uid,
             requestDate: serverTimestamp(),
         };
-
-        // Use the non-blocking update function which has built-in error handling
-        setDocumentNonBlocking(residentDocRef, residentData, {});
-
-        // Optimistically update the UI
-        setView('pending_message');
-        setIsSubmitting(false);
+        batch.set(residentDocRef, residentData);
+    
+        // 2. User Document
+        const userDocRef = doc(firestore, 'users', user.uid);
+        const userData = {
+            id: user.uid,
+            name: user.displayName,
+            email: user.email,
+            phone: user.phoneNumber || "",
+            avatar: user.photoURL || `https://picsum.photos/seed/${user.uid}/100/100`,
+            role: 'user', // Standard user role
+            notifications: {
+                emailNotifications: true,
+                notificationFrequency: "immediately",
+            },
+            subscriptions: {
+                newsletters: true,
+                events: true,
+                alerts: true,
+            },
+            createdAt: serverTimestamp(),
+        };
+        batch.set(userDocRef, userData);
+    
+        try {
+            await batch.commit();
+            setView('pending_message');
+        } catch (error) {
+            console.error("Error creating resident/user records:", error);
+            const fsError = new FirestorePermissionError({
+                operation: 'write',
+                path: '(batch operation)',
+                requestResourceData: { note: 'Batch write for new user/resident creation failed.' }
+            });
+            errorEmitter.emit('permission-error', fsError);
+            toast({ title: "Submission Failed", description: "Could not submit your request due to a permission error.", variant: "destructive" });
+        } finally {
+            setIsSubmitting(false);
+        }
     };
-
+    
     if (view === 'loading') return <LoadingView />;
     if (view === 'pending_message') return <PendingMessageView />;
     if (view === 'admin_setup') return <SeedDatabaseView />;

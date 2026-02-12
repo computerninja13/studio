@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -26,8 +25,7 @@ import {
 } from "@/components/ui/card";
 import { AppLogo } from "@/components/icons";
 import { useAuth, useFirestore } from "@/firebase";
-import { createUserWithEmailAndPassword } from "firebase/auth";
-import { doc, setDoc, serverTimestamp } from "firebase/firestore";
+import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
 
 const formSchema = z
@@ -67,29 +65,11 @@ export default function SignupPage() {
     }
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, values.email, values.password);
-      const user = userCredential.user;
-
-      const userDocRef = doc(firestore, 'users', user.uid);
-      await setDoc(userDocRef, {
-        id: user.uid,
-        name: values.name,
-        email: values.email,
-        phone: values.phone || "",
-        avatar: `https://picsum.photos/seed/${user.uid}/100/100`,
-        role: 'user', // All new users are standard users.
-        notifications: {
-          emailNotifications: true,
-          notificationFrequency: "immediately",
-        },
-        subscriptions: {
-          newsletters: true,
-          events: true,
-          alerts: true,
-        },
-        createdAt: serverTimestamp(),
-      });
+      // Set the user's display name in their Auth profile
+      await updateProfile(userCredential.user, { displayName: values.name });
       
       // Redirect all new users to the pending approval/address selection page.
+      // That page is now the single source of truth for creating Firestore documents.
       router.push(`/pending-approval`);
 
     } catch (error: any) {
