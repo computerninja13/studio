@@ -31,6 +31,7 @@ import { doc, setDoc, writeBatch, collection, query, where, getDocs, serverTimes
 import { Skeleton } from '@/components/ui/skeleton';
 import type { User } from '@/context/user-context';
 import type { Resident } from '@/context/residents-context';
+import seedData from '@/lib/seed-data.json';
 
 
 function PendingApprovalSkeleton() {
@@ -78,69 +79,87 @@ function AlreadyApprovedView() {
     );
 }
 
-function SuperAdminSetupView({ user }: { user: User }) {
+function SeedDatabaseView({ user }: { user: User }) {
     const { firestore } = useFirebase();
     const { toast } = useToast();
     const router = useRouter();
 
     useEffect(() => {
-        // This guard ensures that both `user` and `firestore` are fully loaded
-        // before any database operations are attempted, preventing the race condition.
-        if (!user || !firestore || user.id === 'anonymous') {
+        if (!user || user.id === 'anonymous' || !firestore) {
             return;
         }
 
-        const prepareAdminAccount = async () => {
-            const userDocRef = doc(firestore, 'users', user.id);
-            const residentRef = doc(firestore, 'residents', user.id);
-            const address = "7252 Wilkinson Drive NE";
-            const addressRef = doc(firestore, 'addresses', address);
-
+        const seedDatabase = async () => {
             const batch = writeBatch(firestore);
 
-            // Use set with merge to robustly handle the user document
-            batch.set(userDocRef, { role: 'admin' }, { merge: true });
-            
-            const residentData = {
-                id: user.id,
-                address: address,
-                approved: true,
-                userId: user.id,
-                email: user.email,
-                name: user.name,
-                requestDate: serverTimestamp(),
-            };
-            batch.set(residentRef, residentData);
+            // Seed Users - replacing placeholder with the actual logged-in user's info
+            seedData.users.forEach((seedUser) => {
+                let userData = { ...seedUser };
+                if (seedUser.id === "REPLACE_WITH_ADMIN_UID") {
+                    userData.id = user.id;
+                    userData.email = user.email;
+                }
+                const userRef = doc(firestore, 'users', userData.id);
+                // Use set with merge to ensure the role is updated even if the user doc was created on signup
+                batch.set(userRef, userData, { merge: true });
+            });
 
-            batch.set(addressRef, {});
+            // Seed Residents - replacing placeholder
+            seedData.residents.forEach((seedResident) => {
+                let residentData = { ...seedResident, requestDate: serverTimestamp() };
+                if (seedResident.id === "REPLACE_WITH_ADMIN_UID") {
+                    residentData.id = user.id;
+                    residentData.userId = user.id;
+                    residentData.email = user.email;
+                    residentData.name = user.name;
+                }
+                const residentRef = doc(firestore, 'residents', residentData.id);
+                batch.set(residentRef, residentData);
+            });
+            
+            // Seed Addresses
+            seedData.addresses.forEach(address => {
+                const addressRef = doc(firestore, 'addresses', address);
+                batch.set(addressRef, {});
+            });
+            
+            // Seed Rules
+            seedData.rules.forEach(rule => {
+                const ruleRef = doc(firestore, 'rules', rule.id);
+                batch.set(ruleRef, rule);
+            });
+            
+            // Seed Events
+            seedData.events.forEach(event => {
+                const eventRef = doc(firestore, 'events', event.id);
+                batch.set(eventRef, event);
+            });
+            
+            // Seed Newsletters
+            seedData.newsletters.forEach(newsletter => {
+                const newsletterRef = doc(firestore, 'newsletters', newsletter.id);
+                batch.set(newsletterRef, newsletter);
+            });
 
             try {
                 await batch.commit();
                 toast({
-                    title: "Admin Account Created!",
-                    description: "Your account has been set up. Redirecting...",
+                    title: "System Initialized!",
+                    description: "Your admin account and sample data have been created.",
                 });
-                // The main layout will handle the redirect, no need to push here.
+                // The main layout will handle the redirect automatically now.
+                // We don't need to force a reload or push navigation here.
             } catch (serverError) {
-                console.error("Admin setup batch write failed:", serverError);
-                const permissionError = new FirestorePermissionError({
-                    path: 'BATCH_WRITE_ADMIN_SETUP',
-                    operation: 'write',
-                    requestResourceData: { 
-                        note: "A batch write failed during the initial admin setup. This includes updating the admin user and creating the resident/address records.",
-                        userId: user.id,
-                    },
-                });
-                errorEmitter.emit('permission-error', permissionError);
+                console.error("Database seeding failed:", serverError);
                  toast({
-                    title: "Setup Failed",
-                    description: "Could not create the admin account due to a database error.",
+                    title: "Database Seeding Failed",
+                    description: "Could not initialize the database. Please check the console for errors.",
                     variant: "destructive"
                 });
             }
         };
 
-        prepareAdminAccount();
+        seedDatabase();
 
     }, [user, firestore, toast, router]);
 
@@ -149,10 +168,10 @@ function SuperAdminSetupView({ user }: { user: User }) {
         <CardHeader className="text-center">
             <Shield className="mx-auto h-12 w-12 text-primary" />
             <CardTitle className="mt-4 text-2xl font-bold font-headline tracking-tight">
-                Finalizing Admin Setup
+                Initializing System...
             </CardTitle>
             <CardDescription>
-               No administrators found. Configuring your account as the first Super Admin. Please wait...
+               No data found. Seeding the database with your admin account and sample data. Please wait...
             </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col items-center justify-center space-y-4">
@@ -218,11 +237,10 @@ function StandardApprovalRequestView({ user }: { user: User }) {
             toast({ title: "Request Sent!", description: "Your request has been sent for approval." });
 
         } catch (error: any) {
-            // Distinguish between read error and write error for better context
             if (error.code && error.code.includes('permission-denied')) {
                  const permissionError = new FirestorePermissionError({
                     path: 'residents',
-                    operation: 'list', // Assuming the failure was on the getDocs query
+                    operation: 'list', 
                     requestResourceData: { note: "Failed to query for existing addresses during approval request." },
                 });
                 errorEmitter.emit('permission-error', permissionError);
@@ -233,7 +251,7 @@ function StandardApprovalRequestView({ user }: { user: User }) {
         }
     }
     
-    const isSubmitting = !user || !user.id || user.id === 'anonymous';
+    const isSubmitting = !user || !user.id || user.id === 'anonymous' || addressesLoading;
 
     return (
         <Card className="w-full max-w-lg shadow-2xl">
@@ -253,7 +271,7 @@ function StandardApprovalRequestView({ user }: { user: User }) {
               <>
                 <Popover open={open} onOpenChange={setOpen}>
                   <PopoverTrigger asChild>
-                    <Button variant="outline" role="combobox" className="w-full justify-between" disabled={isSubmitting || addressesLoading}>
+                    <Button variant="outline" role="combobox" className="w-full justify-between" disabled={isSubmitting}>
                       {value ? value : "Select address..."}
                       <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                     </Button>
@@ -275,8 +293,8 @@ function StandardApprovalRequestView({ user }: { user: User }) {
                     </Command>
                   </PopoverContent>
                 </Popover>
-                <Button onClick={handleSubmit} disabled={isSubmitting || addressesLoading} className="w-full">
-                  {isSubmitting || addressesLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Request to Join"}
+                <Button onClick={handleSubmit} disabled={isSubmitting} className="w-full">
+                  {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Request to Join"}
                 </Button>
               </>
             )}
@@ -294,32 +312,24 @@ function ApprovalFormStateController() {
     const { firestore } = useFirebase();
     const { user, isLoading: isUserLoading } = useUser();
     
-    // Query to check if any approved residents exist (to determine if we need a super admin)
-    const approvedResidentsQuery = useMemoFirebase(() => {
+    // Query to check if any documents exist in the residents collection at all.
+    const residentsExistQuery = useMemoFirebase(() => {
         if (!firestore) return null;
-        return query(collection(firestore, 'residents'), where('approved', '==', true), limit(1));
+        return query(collection(firestore, 'residents'), limit(1));
     }, [firestore]);
-    const { data: approvedResidents, isLoading: approvedResidentsLoading } = useCollection(approvedResidentsQuery);
+    const { data: anyResidents, isLoading: anyResidentsLoading } = useCollection(anyResidentsQuery);
     
     // Query for the current user's resident document to see if they are already approved or pending
     const userResidentQuery = useMemoFirebase(() => {
-        if (!firestore || !user) return null;
+        if (!firestore || !user?.id || user.id === 'anonymous') return null;
         return doc(firestore, 'residents', user.id);
     }, [firestore, user]);
     const { data: userResidentDoc, isLoading: userResidentLoading } = useDoc<Resident>(userResidentQuery);
 
 
-    const [isSystemReady, setIsSystemReady] = useState(false);
-    
-    const isLoading = isUserLoading || approvedResidentsLoading || userResidentLoading;
+    const isLoading = isUserLoading || anyResidentsLoading || userResidentLoading;
 
-    useEffect(() => {
-        if (!isLoading) {
-            setIsSystemReady(true);
-        }
-    }, [isLoading]);
-
-    if (!isSystemReady) {
+    if (isLoading) {
         return <PendingApprovalSkeleton />;
     }
 
@@ -332,37 +342,35 @@ function ApprovalFormStateController() {
                       Authentication Error
                   </CardTitle>
                   <CardDescription>
-                     Your user information could not be loaded. This might be a temporary issue.
+                     Your user information could not be loaded. Please refresh the page.
                   </CardDescription>
               </CardHeader>
               <CardContent>
                   <Button onClick={() => window.location.reload()} className="w-full">
-                    Try Again
+                    Refresh Page
                   </Button>
               </CardContent>
           </Card>
       )
     }
 
-    // Check if the current user is already an approved resident
+    // If the user's specific resident doc shows they are approved, they're good to go.
     if (userResidentDoc && userResidentDoc.approved) {
         return <AlreadyApprovedView />;
     }
     
-    // Check if any approved residents exist in the entire system
-    const systemHasApprovedResidents = approvedResidents && approvedResidents.length > 0;
+    // If there are NO residents in the database at all, it's the first run. Seed the database.
+    const systemIsPristine = anyResidents && anyResidents.length === 0;
 
-    if (!systemHasApprovedResidents) {
-        // If no admins exist, the first user becomes one
-        return <SuperAdminSetupView user={user} />;
+    if (systemIsPristine) {
+        return <SeedDatabaseView user={user} />;
     } else {
-        // Otherwise, show the standard address selection form
+        // Otherwise, it's a standard user needing to select their address.
         return <StandardApprovalRequestView user={user} />;
     }
 }
 
 
 export function PendingApprovalForm() {
-    // This component now acts as a controller, deciding which view to show.
     return <ApprovalFormStateController />;
 }
