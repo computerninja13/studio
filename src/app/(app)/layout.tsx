@@ -52,13 +52,17 @@ function AppLayoutClient({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
   // Always show a loader while user data is being fetched.
-  // This is the most important guard to prevent race conditions.
   if (isLoading) {
+    return <FullPageLoader />;
+  }
+  
+  // If loading is finished, but we still don't have a user, it means they are not authenticated.
+  if (!user) {
+    router.replace('/');
     return <FullPageLoader />;
   }
 
   // After loading is complete, we can safely make routing decisions.
-  // These redirects will only trigger after we have the final user state.
   if (typeof window !== 'undefined') {
     if (user.id === 'anonymous') {
       router.replace('/');

@@ -143,11 +143,10 @@ export function useUser() {
   if (context === undefined) {
     throw new Error("useUser must be used within a UserProvider");
   }
-  // This is the important change. If context.user is null (which it is during loading),
-  // we fall back to the initialState object. This prevents consumers of the hook from
-  // getting a null value and trying to access properties on it, which causes a crash.
+  // This is the important change. We no longer fall back to a default initialState
+  // if the user from the context is null. Consumers must handle the null case.
   return {
-    user: context.user || initialState,
+    user: context.user,
     isLoading: context.isLoading,
   };
 }
