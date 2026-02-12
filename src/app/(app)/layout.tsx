@@ -11,7 +11,6 @@ import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Menu } from "lucide-react";
 import { UserProvider, useUser } from "@/context/user-context";
 import { useRouter, usePathname } from "next/navigation";
-import { useEffect } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 function FullPageLoader() {
@@ -52,42 +51,31 @@ function AppLayoutClient({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
 
-  useEffect(() => {
-    // This effect is the single source of truth for routing decisions.
-    // It does nothing until all user data has finished loading.
-    if (isLoading) {
-      return;
-    }
-
-    // After loading, if there's no real user (still the 'anonymous' guest),
-    // they should be on the login page.
-    if (user.id === 'anonymous') {
-      router.replace('/');
-      return;
-    }
-    
-    // If the user is logged in, but their account is not approved,
-    // they must be on the 'pending-approval' page.
-    if (!user.approved && pathname !== '/pending-approval') {
-        router.replace('/pending-approval');
-        return;
-    }
-    
-    // If the user IS approved, but somehow landed on the pending page,
-    // they should be on the dashboard.
-    if (user.approved && pathname === '/pending-approval') {
-        router.replace('/dashboard');
-        return;
-    }
-
-  }, [isLoading, user.id, user.approved, router, pathname]);
-
-  // The render logic is now extremely simple and defensive.
-  // We show a loader if data is loading OR if a redirect is imminent.
-  if (isLoading || user.id === 'anonymous' || (!user.approved && pathname !== '/pending-approval')) {
+  // Always show a loader while user data is being fetched.
+  // This is the most important guard to prevent race conditions.
+  if (isLoading) {
     return <FullPageLoader />;
   }
-  
+
+  // After loading is complete, we can safely make routing decisions.
+  // These redirects will only trigger after we have the final user state.
+  if (typeof window !== 'undefined') {
+    if (user.id === 'anonymous') {
+      router.replace('/');
+      return <FullPageLoader />; // Show loader during redirect
+    }
+    
+    if (!user.approved && pathname !== '/pending-approval') {
+      router.replace('/pending-approval');
+      return <FullPageLoader />; // Show loader during redirect
+    }
+    
+    if (user.approved && pathname === '/pending-approval') {
+      router.replace('/dashboard');
+      return <FullPageLoader />; // Show loader during redirect
+    }
+  }
+
   // Render a minimal layout for the pending approval page itself.
   if (pathname === '/pending-approval') {
     return (

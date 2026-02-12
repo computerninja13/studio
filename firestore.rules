@@ -25,7 +25,7 @@ service cloud.firestore {
       allow read: if isSignedIn();
 
       // A user can create their own document, and can update their own profile.
-      allow create: if isOwner(userId);
+      allow create: if isOwner(userId) || isAdmin();
       allow update: if isOwner(userId) || isAdmin();
       // Only an admin can delete a user account.
       allow delete: if isAdmin();
@@ -79,6 +79,7 @@ service cloud.firestore {
     
     // --- Address List (Public read for signup, admin only write) ---
     match /addresses/{addressId} {
+        // Allow any signed-in user to read the address list to check for available addresses.
         allow read: if isSignedIn();
         allow write: if isAdmin();
     }
