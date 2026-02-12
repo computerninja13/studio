@@ -78,84 +78,72 @@ function AppLayoutClient({ children }: { children: React.ReactNode }) {
     }
   }, [isLoading, user, pathname, router]);
 
-  // Always show a loader while auth state is resolving.
-  // This prevents content flashing and ensures routing logic in useEffect has the correct user state.
-  if (isLoading) {
+  // Always show a loader while auth state is resolving or a redirect is pending.
+  if (isLoading || !user) {
     return <FullPageLoader />;
   }
 
-  // If user is not yet available after loading (which means a redirect is in progress),
-  // continue showing the loader to prevent rendering children of a route the user shouldn't see.
-  if (!user) {
-    return <FullPageLoader />;
-  }
-
-  // If we are on the pending approval page, render a minimal layout.
-  // The useEffect above ensures only unapproved users can be here.
-  if (pathname === '/pending-approval') {
-    return (
+  // If user is not yet approved, let the redirect to /pending-approval happen.
+  // The useEffect handles the redirect, so we just show a loader in the meantime.
+  if (!user.approved) {
+      return (
         <div className="flex min-h-screen items-center justify-center p-4 bg-muted/40">
-            {children}
+            {pathname === '/pending-approval' ? children : <FullPageLoader />}
         </div>
     );
   }
   
   // If the user is approved and we're not on the pending page, render the full app layout.
-  if (user.approved) {
-    return (
-      <div className="grid min-h-screen w-full md:grid-cols-[220px_1fr] lg:grid-cols-[280px_1fr]">
-        <div className="hidden border-r bg-sidebar md:block">
-          <div className="flex h-full max-h-screen flex-col gap-2">
-            <div className="flex h-14 items-center border-b px-4 lg:h-[60px] lg:px-6">
-              <Link href="/" className="flex items-center gap-2 font-semibold text-sidebar-foreground">
-                <AppLogo className="h-6 w-6" />
-                <span className="">Silver Lake Portal</span>
-              </Link>
-            </div>
-            <div className="flex-1">
-              <MainNav />
-            </div>
+  return (
+    <div className="grid min-h-screen w-full md:grid-cols-[220px_1fr] lg:grid-cols-[280px_1fr]">
+      <div className="hidden border-r bg-sidebar md:block">
+        <div className="flex h-full max-h-screen flex-col gap-2">
+          <div className="flex h-14 items-center border-b px-4 lg:h-[60px] lg:px-6">
+            <Link href="/" className="flex items-center gap-2 font-semibold text-sidebar-foreground">
+              <AppLogo className="h-6 w-6" />
+              <span className="">Silver Lake Portal</span>
+            </Link>
+          </div>
+          <div className="flex-1">
+            <MainNav />
           </div>
         </div>
-        <div className="flex flex-col">
-          <header className="flex h-14 items-center gap-4 border-b bg-muted/40 px-4 lg:h-[60px] lg:px-6">
-            <Sheet>
-              <SheetTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="shrink-0 md:hidden"
-                >
-                  <Menu className="h-5 w-5" />
-                  <span className="sr-only">Toggle navigation menu</span>
-                </Button>
-              </SheetTrigger>
-              <SheetContent side="left" className="flex flex-col bg-sidebar text-sidebar-foreground p-0">
-                <div className="flex h-14 items-center border-b px-4 lg:h-[60px] lg:px-6">
-                  <Link href="/" className="flex items-center gap-2 font-semibold">
-                    <AppLogo className="h-6 w-6" />
-                    <span className="">Silver Lake Portal</span>
-                  </Link>
-                </div>
-                <MainNav />
-              </SheetContent>
-            </Sheet>
-            <div className="w-full flex-1">
-            </div>
-            <UserNav />
-          </header>
-          <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6 bg-background">
-            {children}
-          </main>
-        </div>
       </div>
-    );
-  }
-
-  // As a final fallback, show the loader. This can happen during the brief
-  // moment between a state update and the completion of a redirect.
-  return <FullPageLoader />;
+      <div className="flex flex-col">
+        <header className="flex h-14 items-center gap-4 border-b bg-muted/40 px-4 lg:h-[60px] lg:px-6">
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button
+                variant="outline"
+                size="icon"
+                className="shrink-0 md:hidden"
+              >
+                <Menu className="h-5 w-5" />
+                <span className="sr-only">Toggle navigation menu</span>
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="left" className="flex flex-col bg-sidebar text-sidebar-foreground p-0">
+              <div className="flex h-14 items-center border-b px-4 lg:h-[60px] lg:px-6">
+                <Link href="/" className="flex items-center gap-2 font-semibold">
+                  <AppLogo className="h-6 w-6" />
+                  <span className="">Silver Lake Portal</span>
+                </Link>
+              </div>
+              <MainNav />
+            </SheetContent>
+          </Sheet>
+          <div className="w-full flex-1">
+          </div>
+          <UserNav />
+        </header>
+        <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6 bg-background">
+          {children}
+        </main>
+      </div>
+    </div>
+  );
 }
+
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
