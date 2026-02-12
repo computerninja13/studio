@@ -4,6 +4,7 @@ import { Toaster } from '@/components/ui/toaster';
 import { ResidentsProvider } from '@/context/residents-context';
 import './globals.css';
 import { FirebaseClientProvider } from '@/firebase';
+import { UserProvider } from '@/context/user-context';
 
 
 export const metadata: Metadata = {
@@ -42,9 +43,11 @@ export default function RootLayout({
       </head>
       <body className="font-body antialiased">
         <FirebaseClientProvider>
-          <ResidentsProvider>
-              {children}
-          </ResidentsProvider>
+          <UserProvider>
+            <ResidentsProvider>
+                {children}
+            </ResidentsProvider>
+          </UserProvider>
         </FirebaseClientProvider>
         <Toaster />
       </body>

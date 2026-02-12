@@ -26,7 +26,8 @@ import {
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { useToast } from '@/hooks/use-toast';
-import { useFirebase, useUser as useAuthUser } from '@/firebase';
+import { useFirebase } from '@/firebase';
+import { useUser } from '@/context/user-context';
 import {
   doc,
   writeBatch,
@@ -112,7 +113,7 @@ const ErrorView = () => (
 
 export function PendingApprovalForm() {
     const { firestore } = useFirebase();
-    const { user, isUserLoading } = useAuthUser();
+    const { user, isLoading: isUserLoading } = useUser();
     const [view, setView] = useState<'loading' | 'admin_setup' | 'request_address' | 'pending_message' | 'error'>('loading');
     const router = useRouter();
     const { toast } = useToast();
@@ -133,7 +134,7 @@ export function PendingApprovalForm() {
 
             try {
                 // Check if the user already has a resident document
-                const residentDocRef = doc(firestore, 'residents', user.uid);
+                const residentDocRef = doc(firestore, 'residents', user.id);
                 const residentDocSnap = await getDoc(residentDocRef).catch(error => {
                     if (error.code === 'permission-denied') {
                         errorEmitter.emit('permission-error', new FirestorePermissionError({
@@ -171,23 +172,23 @@ export function PendingApprovalForm() {
                     
                     const adminCreationBatch = writeBatch(firestore);
                     const userSeedData = JSON.parse(JSON.stringify(seedData.users[0]));
-                    userSeedData.id = user.uid;
-                    userSeedData.name = user.displayName;
+                    userSeedData.id = user.id;
+                    userSeedData.name = user.name;
                     userSeedData.email = user.email;
-                    userSeedData.avatar = user.photoURL || `https://picsum.photos/seed/${user.uid}/100/100`;
+                    userSeedData.avatar = user.avatar || `https://picsum.photos/seed/${user.id}/100/100`;
                     userSeedData.createdAt = serverTimestamp();
 
-                    const userRef = doc(firestore, 'users', user.uid);
+                    const userRef = doc(firestore, 'users', user.id);
                     adminCreationBatch.set(userRef, userSeedData);
 
                     const residentSeedData = JSON.parse(JSON.stringify(seedData.residents[0]));
-                    residentSeedData.id = user.uid;
-                    residentSeedData.userId = user.uid;
-                    residentSeedData.name = user.displayName;
+                    residentSeedData.id = user.id;
+                    residentSeedData.userId = user.id;
+                    residentSeedData.name = user.name;
                     residentSeedData.email = user.email;
                     residentSeedData.requestDate = serverTimestamp();
 
-                    const residentRef = doc(firestore, 'residents', user.uid);
+                    const residentRef = doc(firestore, 'residents', user.id);
                     adminCreationBatch.set(residentRef, residentSeedData);
 
                     await adminCreationBatch.commit();
@@ -251,30 +252,30 @@ export function PendingApprovalForm() {
         const batch = writeBatch(firestore);
     
         const residentData = {
-            id: user.uid,
-            name: user.displayName,
+            id: user.id,
+            name: user.name,
             email: user.email,
-            phone: user.phoneNumber || null,
+            phone: user.phone || null,
             address: selectedAddress,
             approved: false,
-            userId: user.uid,
+            userId: user.id,
             requestDate: serverTimestamp(),
         };
-        const residentDocRef = doc(firestore, 'residents', user.uid);
+        const residentDocRef = doc(firestore, 'residents', user.id);
         batch.set(residentDocRef, residentData);
     
         const userData = {
-            id: user.uid,
-            name: user.displayName,
+            id: user.id,
+            name: user.name,
             email: user.email,
-            phone: user.phoneNumber || "",
-            avatar: user.photoURL || `https://picsum.photos/seed/${user.uid}/100/100`,
+            phone: user.phone || "",
+            avatar: user.avatar || `https://picsum.photos/seed/${user.id}/100/100`,
             role: 'user',
             notifications: { emailNotifications: true, notificationFrequency: "immediately" },
             subscriptions: { newsletters: true, events: true, alerts: true },
             createdAt: serverTimestamp(),
         };
-        const userDocRef = doc(firestore, 'users', user.uid);
+        const userDocRef = doc(firestore, 'users', user.id);
         batch.set(userDocRef, userData);
     
         batch.commit()
@@ -285,7 +286,7 @@ export function PendingApprovalForm() {
                 if (error.code === 'permission-denied') {
                     const fsError = new FirestorePermissionError({
                         operation: 'write',
-                        path: `batch write to users/${user.uid} and residents/${user.uid}`,
+                        path: `batch write to users/${user.id} and residents/${user.id}`,
                         requestResourceData: { user: userData, resident: residentData }
                     });
                     errorEmitter.emit('permission-error', fsError);
@@ -313,7 +314,7 @@ export function PendingApprovalForm() {
                         One Last Step!
                     </CardTitle>
                     <CardDescription>
-                        {`Welcome, ${user?.displayName || 'Guest'}! To complete your registration, please select your address to request access.`}
+                        {`Welcome, ${user?.name || 'Guest'}! To complete your registration, please select your address to request access.`}
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">

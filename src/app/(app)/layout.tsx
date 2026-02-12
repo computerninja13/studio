@@ -1,4 +1,3 @@
-
 "use client";
 
 import * as React from "react";
@@ -9,7 +8,7 @@ import { UserNav } from "@/components/layout/user-nav";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Menu } from "lucide-react";
-import { UserProvider, useUser } from "@/context/user-context";
+import { useUser } from "@/context/user-context";
 import { useRouter, usePathname } from "next/navigation";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -142,8 +141,6 @@ function AppLayoutClient({ children }: { children: React.ReactNode }) {
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
-    <UserProvider>
       <AppLayoutClient>{children}</AppLayoutClient>
-    </UserProvider>
   );
 }
