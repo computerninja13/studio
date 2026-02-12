@@ -57,14 +57,8 @@ function PendingApprovalSkeleton() {
 function SuperAdminSetupView({ user }: { user: User }) {
     const { firestore } = useFirebase();
     const { toast } = useToast();
-    const router = useRouter(); // Although we won't use it for redirection, it's good practice to have it available if needed.
 
     useEffect(() => {
-        // Ensure user and firestore objects are fully loaded and valid before proceeding.
-        if (!user || user.id === 'anonymous' || !firestore) {
-            return;
-        }
-        
         const prepareAdminAccount = async () => {
             const userDocRef = doc(firestore, 'users', user.id);
             const residentRef = doc(firestore, 'residents', user.id);
@@ -73,11 +67,8 @@ function SuperAdminSetupView({ user }: { user: User }) {
 
             const batch = writeBatch(firestore);
 
-            // Use `set` with `merge: true` to robustly update or create the user role.
-            // This prevents errors if the document doesn't exist yet.
             batch.set(userDocRef, { role: 'admin' }, { merge: true });
             
-            // Create the resident document as approved
             const residentData = {
                 id: user.id,
                 address: address,
@@ -89,7 +80,6 @@ function SuperAdminSetupView({ user }: { user: User }) {
             };
             batch.set(residentRef, residentData);
 
-            // Ensure the address exists
             batch.set(addressRef, {});
 
             try {
@@ -98,9 +88,6 @@ function SuperAdminSetupView({ user }: { user: User }) {
                     title: "Admin Account Created!",
                     description: "Your account has been set up. Redirecting...",
                 });
-                // DO NOT REDIRECT HERE. The AppLayout's useEffect will handle it
-                // reactively when it sees the `approved` status change in the UserContext.
-                // This prevents a navigation race condition.
             } catch (serverError) {
                 console.error("Admin setup batch write failed:", serverError);
                 const permissionError = new FirestorePermissionError({
@@ -120,14 +107,9 @@ function SuperAdminSetupView({ user }: { user: User }) {
             }
         };
 
-        // Use a short timeout to ensure the component has mounted and data is stable.
-        const timer = setTimeout(() => {
-            prepareAdminAccount();
-        }, 500);
+        prepareAdminAccount();
 
-        return () => clearTimeout(timer);
-    // Add all dependencies to ensure the effect re-runs if any of them change.
-    }, [user, firestore, toast]);
+    }, []); // This effect should only run once when the component mounts.
 
     return (
       <Card className="w-full max-w-lg shadow-2xl">
@@ -281,21 +263,27 @@ function ApprovalFormStateController() {
     
     const approvedResidentsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
-        // We only need to know if the collection is empty or not
         return query(collection(firestore, 'residents'), where('approved', '==', true), limit(1));
     }, [firestore]);
     
     const { data: approvedResidents, isLoading: approvedResidentsLoading } = useCollection(approvedResidentsQuery);
+    const [isReady, setIsReady] = useState(false);
     
     const isLoading = isUserLoading || approvedResidentsLoading;
 
-    if (isLoading) {
+    useEffect(() => {
+        if (!isLoading) {
+            setIsReady(true);
+        }
+    }, [isLoading]);
+
+    if (!isReady) {
         return <PendingApprovalSkeleton />;
     }
 
     if (!user || user.id === 'anonymous') {
       return (
-           <Card className="w-full max-w-lg shadow-2xl">
+          <Card className="w-full max-w-lg shadow-2xl">
               <CardHeader className="text-center">
                   <Shield className="mx-auto h-12 w-12 text-destructive" />
                   <CardTitle className="mt-4 text-2xl font-bold font-headline tracking-tight">
