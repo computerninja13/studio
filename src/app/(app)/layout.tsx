@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Menu } from "lucide-react";
 import { UserProvider, useUser } from "@/context/user-context";
-import { useUser as useAuthHook } from "@/firebase";
 import { useRouter, usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -49,61 +48,48 @@ function FullPageLoader() {
 }
 
 function AppLayoutClient({ children }: { children: React.ReactNode }) {
-  const { user: authUser, isUserLoading: isAuthLoading } = useAuthHook();
-  const { user: appUser, isLoading: isAppUserLoading } = useUser();
+  const { user, isLoading } = useUser();
   const router = useRouter();
   const pathname = usePathname();
 
-  const isLoading = isAuthLoading || isAppUserLoading;
-
   useEffect(() => {
-    // This effect handles redirects, but only *after* all loading is complete.
+    // This effect is the single source of truth for routing decisions.
+    // It does nothing until all user data has finished loading.
     if (isLoading) {
-      return; // Do nothing while data is loading. This is the key fix.
+      return;
     }
 
-    // After loading, if there's no authenticated user, they must go to the login page.
-    if (!authUser) {
-      router.replace("/");
+    // After loading, if there's no real user (still the 'anonymous' guest),
+    // they should be on the login page.
+    if (user.id === 'anonymous') {
+      router.replace('/');
       return;
     }
     
-    // After loading, if the user is authenticated but not approved,
-    // and they are not on the one page they are allowed to see, send them there.
-    if (!appUser.approved && pathname !== '/pending-approval') {
+    // If the user is logged in, but their account is not approved,
+    // they must be on the 'pending-approval' page.
+    if (!user.approved && pathname !== '/pending-approval') {
         router.replace('/pending-approval');
         return;
     }
     
-    // After loading, if the user IS approved but somehow landed on the pending page,
+    // If the user IS approved, but somehow landed on the pending page,
     // they should be on the dashboard.
-    if (appUser.approved && pathname === '/pending-approval') {
+    if (user.approved && pathname === '/pending-approval') {
         router.replace('/dashboard');
         return;
     }
 
-  }, [isLoading, authUser, appUser.approved, router, pathname]);
+  }, [isLoading, user.id, user.approved, router, pathname]);
 
-
-  // RENDER LOGIC:
-  // The render logic is now much simpler. Its only job is to show a loader
-  // while the `useEffect` above waits for data and decides where to route the user.
-
-  // 1. If we are in a loading state, always show the loader.
-  if (isLoading) {
-    return <FullPageLoader />;
-  }
-
-  // 2. If loading is finished but there's no authenticated user, the useEffect is about to
-  // redirect. Show a loader to prevent a flash of the wrong content.
-  if (!authUser) {
+  // The render logic is now extremely simple and defensive.
+  // We show a loader if data is loading OR if a redirect is imminent.
+  if (isLoading || user.id === 'anonymous' || (!user.approved && pathname !== '/pending-approval')) {
     return <FullPageLoader />;
   }
   
-  // 3. Special case for the pending-approval page itself, which has a minimal layout.
+  // Render a minimal layout for the pending approval page itself.
   if (pathname === '/pending-approval') {
-    // If the user isn't approved, it's correct to show this page.
-    // If they *are* approved, the useEffect above will redirect them away shortly.
     return (
         <div className="flex min-h-screen items-center justify-center p-4 bg-muted/40">
             {children}
@@ -111,14 +97,7 @@ function AppLayoutClient({ children }: { children: React.ReactNode }) {
     );
   }
   
-  // 4. If we've passed all the checks and the user isn't approved yet, they'll be redirected
-  // by the useEffect. To prevent a flash of the main layout, we'll show the loader.
-  if (!appUser.approved) {
-      return <FullPageLoader />;
-  }
-
-  // 5. If we've passed all the checks, it means the user is loaded, authenticated,
-  // and approved to be on the current page. Render the full application layout.
+  // If all checks pass, render the full app layout.
   return (
     <div className="grid min-h-screen w-full md:grid-cols-[220px_1fr] lg:grid-cols-[280px_1fr]">
       <div className="hidden border-r bg-sidebar md:block">
@@ -158,7 +137,6 @@ function AppLayoutClient({ children }: { children: React.ReactNode }) {
             </SheetContent>
           </Sheet>
           <div className="w-full flex-1">
-            {/* Can add breadcrumbs or search here */}
           </div>
           <UserNav />
         </header>
