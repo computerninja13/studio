@@ -134,7 +134,7 @@ export function PendingApprovalForm() {
 
             try {
                 // Check if the user already has a resident document
-                const residentDocRef = doc(firestore, 'residents', user.id);
+                const residentDocRef = doc(firestore, 'residents', user.uid);
                 const residentDocSnap = await getDoc(residentDocRef).catch(error => {
                     if (error.code === 'permission-denied') {
                         errorEmitter.emit('permission-error', new FirestorePermissionError({
@@ -155,7 +155,6 @@ export function PendingApprovalForm() {
                 }
 
                 // If no resident doc, check if this is the first user ever.
-                // We check the 'users' collection instead of residents, as residents might be empty even if an admin exists
                 const usersQuery = query(collection(firestore, 'users'), limit(1));
                 const usersSnapshot = await getDocs(usersQuery).catch(error => {
                     if (error.code === 'permission-denied') {
@@ -177,24 +176,24 @@ export function PendingApprovalForm() {
 
                     // Prepare User document from seed, replacing placeholders
                     const userSeedData = JSON.parse(JSON.stringify(seedData.users[0]));
-                    userSeedData.id = user.id;
+                    userSeedData.id = user.uid;
                     userSeedData.name = user.displayName;
                     userSeedData.email = user.email;
-                    userSeedData.avatar = user.photoURL || `https://picsum.photos/seed/${user.id}/100/100`;
+                    userSeedData.avatar = user.photoURL || `https://picsum.photos/seed/${user.uid}/100/100`;
                     userSeedData.createdAt = serverTimestamp();
 
-                    const userRef = doc(firestore, 'users', user.id);
+                    const userRef = doc(firestore, 'users', user.uid);
                     adminCreationBatch.set(userRef, userSeedData);
 
                     // Prepare Resident document from seed, replacing placeholders
                     const residentSeedData = JSON.parse(JSON.stringify(seedData.residents[0]));
-                    residentSeedData.id = user.id;
-                    residentSeedData.userId = user.id;
+                    residentSeedData.id = user.uid;
+                    residentSeedData.userId = user.uid;
                     residentSeedData.name = user.displayName;
                     residentSeedData.email = user.email;
                     residentSeedData.requestDate = serverTimestamp();
 
-                    const residentRef = doc(firestore, 'residents', user.id);
+                    const residentRef = doc(firestore, 'residents', user.uid);
                     adminCreationBatch.set(residentRef, residentSeedData);
 
                     // Commit first batch
