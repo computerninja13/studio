@@ -1,5 +1,4 @@
-
-"use client";
+'use client';
 
 import { useState, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
@@ -27,10 +26,11 @@ import {
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { useToast } from '@/hooks/use-toast';
-import { useFirebase, useUser, useCollection, useMemoFirebase, FirestorePermissionError, errorEmitter } from '@/firebase';
+import { useFirebase, useUser, useCollection, useDoc, useMemoFirebase, FirestorePermissionError, errorEmitter } from '@/firebase';
 import { doc, setDoc, writeBatch, collection, query, where, getDocs, serverTimestamp, limit } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { User } from '@/context/user-context';
+import type { Resident } from '@/context/residents-context';
 
 
 function PendingApprovalSkeleton() {
@@ -54,11 +54,42 @@ function PendingApprovalSkeleton() {
     )
 }
 
+function AlreadyApprovedView() {
+    const router = useRouter();
+    useEffect(() => {
+        router.replace('/dashboard');
+    }, [router]);
+
+    return (
+      <Card className="w-full max-w-lg shadow-2xl">
+        <CardHeader className="text-center">
+            <Shield className="mx-auto h-12 w-12 text-primary" />
+            <CardTitle className="mt-4 text-2xl font-bold font-headline tracking-tight">
+                Account Ready!
+            </CardTitle>
+            <CardDescription>
+               Your account is already approved. Redirecting you to the dashboard...
+            </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col items-center justify-center space-y-4">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </CardContent>
+      </Card>
+    );
+}
+
 function SuperAdminSetupView({ user }: { user: User }) {
     const { firestore } = useFirebase();
     const { toast } = useToast();
+    const router = useRouter();
 
     useEffect(() => {
+        // This guard ensures that both `user` and `firestore` are fully loaded
+        // before any database operations are attempted, preventing the race condition.
+        if (!user || !firestore || user.id === 'anonymous') {
+            return;
+        }
+
         const prepareAdminAccount = async () => {
             const userDocRef = doc(firestore, 'users', user.id);
             const residentRef = doc(firestore, 'residents', user.id);
@@ -67,6 +98,7 @@ function SuperAdminSetupView({ user }: { user: User }) {
 
             const batch = writeBatch(firestore);
 
+            // Use set with merge to robustly handle the user document
             batch.set(userDocRef, { role: 'admin' }, { merge: true });
             
             const residentData = {
@@ -88,6 +120,7 @@ function SuperAdminSetupView({ user }: { user: User }) {
                     title: "Admin Account Created!",
                     description: "Your account has been set up. Redirecting...",
                 });
+                // The main layout will handle the redirect, no need to push here.
             } catch (serverError) {
                 console.error("Admin setup batch write failed:", serverError);
                 const permissionError = new FirestorePermissionError({
@@ -109,7 +142,7 @@ function SuperAdminSetupView({ user }: { user: User }) {
 
         prepareAdminAccount();
 
-    }, []); // This effect should only run once when the component mounts.
+    }, [user, firestore, toast, router]);
 
     return (
       <Card className="w-full max-w-lg shadow-2xl">
@@ -243,7 +276,7 @@ function StandardApprovalRequestView({ user }: { user: User }) {
                   </PopoverContent>
                 </Popover>
                 <Button onClick={handleSubmit} disabled={isSubmitting || addressesLoading} className="w-full">
-                  {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Request to Join"}
+                  {isSubmitting || addressesLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Request to Join"}
                 </Button>
               </>
             )}
@@ -261,23 +294,32 @@ function ApprovalFormStateController() {
     const { firestore } = useFirebase();
     const { user, isLoading: isUserLoading } = useUser();
     
+    // Query to check if any approved residents exist (to determine if we need a super admin)
     const approvedResidentsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
         return query(collection(firestore, 'residents'), where('approved', '==', true), limit(1));
     }, [firestore]);
-    
     const { data: approvedResidents, isLoading: approvedResidentsLoading } = useCollection(approvedResidentsQuery);
-    const [isReady, setIsReady] = useState(false);
     
-    const isLoading = isUserLoading || approvedResidentsLoading;
+    // Query for the current user's resident document to see if they are already approved or pending
+    const userResidentQuery = useMemoFirebase(() => {
+        if (!firestore || !user) return null;
+        return doc(firestore, 'residents', user.id);
+    }, [firestore, user]);
+    const { data: userResidentDoc, isLoading: userResidentLoading } = useDoc<Resident>(userResidentQuery);
+
+
+    const [isSystemReady, setIsSystemReady] = useState(false);
+    
+    const isLoading = isUserLoading || approvedResidentsLoading || userResidentLoading;
 
     useEffect(() => {
         if (!isLoading) {
-            setIsReady(true);
+            setIsSystemReady(true);
         }
     }, [isLoading]);
 
-    if (!isReady) {
+    if (!isSystemReady) {
         return <PendingApprovalSkeleton />;
     }
 
@@ -302,11 +344,19 @@ function ApprovalFormStateController() {
       )
     }
 
+    // Check if the current user is already an approved resident
+    if (userResidentDoc && userResidentDoc.approved) {
+        return <AlreadyApprovedView />;
+    }
+    
+    // Check if any approved residents exist in the entire system
     const systemHasApprovedResidents = approvedResidents && approvedResidents.length > 0;
 
     if (!systemHasApprovedResidents) {
+        // If no admins exist, the first user becomes one
         return <SuperAdminSetupView user={user} />;
     } else {
+        // Otherwise, show the standard address selection form
         return <StandardApprovalRequestView user={user} />;
     }
 }
