@@ -18,16 +18,11 @@ service cloud.firestore {
       return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
-    // --- Global Read Rule ---
-    // Any signed-in user can read any document.
-    // The UI is responsible for showing/hiding data based on user role.
-    match /{document=**} {
-      allow read: if isSignedIn();
-    }
-
-    // --- Collection-Specific Write Rules ---
+    // --- Collection-Specific Rules ---
 
     match /users/{userId} {
+      // Any signed-in user can read user profiles (for directory, etc.)
+      allow read: if isSignedIn();
       // Users can create their own account record.
       allow create: if isOwner(userId);
       // Users can update their own profile, admins can update any.
@@ -37,6 +32,8 @@ service cloud.firestore {
     }
 
     match /residents/{residentId} {
+        // Any signed-in user can read resident data (for directory, status checks)
+        allow read: if isSignedIn();
         // Users can create their own resident request.
         allow create: if isOwner(residentId);
         // Only admins can approve (update) or delete residents.
@@ -44,11 +41,15 @@ service cloud.firestore {
     }
 
     match /addresses/{addressId} {
+      // Any signed-in user can read the list of valid addresses for signup.
+      allow read: if isSignedIn();
       // Only admins can add/remove valid addresses.
       allow write: if isAdmin();
     }
 
     match /alerts/{alertId} {
+      // Any signed-in user can read alerts.
+      allow read: if isSignedIn();
       // Users can create their own alerts.
       allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
       // Admins approve alerts (update).
@@ -57,17 +58,28 @@ service cloud.firestore {
       allow delete: if isAdmin() || (resource.data.authorId == request.auth.uid);
     }
 
-    // All other content collections are only writable by admins.
     match /newsletters/{newsletterId} {
+        // Any signed-in user can read newsletters.
+        allow read: if isSignedIn();
+        // Only admins can write newsletters.
         allow write: if isAdmin();
     }
     match /events/{eventId} {
+        // Any signed-in user can read events.
+        allow read: if isSignedIn();
+        // Only admins can write events.
         allow write: if isAdmin();
     }
     match /rules/{ruleId} {
+        // Any signed-in user can read rules.
+        allow read: if isSignedIn();
+        // Only admins can write rules.
         allow write: if isAdmin();
     }
     match /boardMembers/{memberId} {
+        // Any signed-in user can read board member info.
+        allow read: if isSignedIn();
+        // Only admins can write board members.
         allow write: if isAdmin();
     }
   }
