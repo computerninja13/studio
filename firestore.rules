@@ -12,20 +12,20 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      // Check if the user's document exists and has the admin role.
-      // This is safe for 'get' and 'write' rules but should NOT be used in 'list' rules
-      // without additional query constraints, as it doesn't scale.
-      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
-    // --- User & Resident Rules (Primary Collections) ---
+    // A non-admin user who is approved
+    function isApprovedResident() {
+        return isSignedIn() && exists(/databases/$(database)/documents/residents/$(request.auth.uid)) && get(/databases/$(database)/documents/residents/$(request.auth.uid)).data.approved == true;
+    }
+
+    // --- User & Resident Data ---
     match /users/{userId} {
-      // An admin can read any user profile. A user can read their own.
+      // Admins can read any user profile. A user can read their own.
+      // Any approved resident can list users for the directory.
       allow get: if isOwner(userId) || isAdmin();
-      // An admin can list all users. A new user can perform a list(limit(1)) check
-      // to see if they are the first user before their own document is created.
-      allow list: if isAdmin() || !exists(/databases/$(database)/documents/users/$(request.auth.uid));
+      allow list: if isAdmin() || isApprovedResident();
       // A user can create their own document during signup.
       allow create: if isOwner(userId);
       // A user can update their own profile. Admins can update any.
@@ -35,49 +35,53 @@ service cloud.firestore {
     }
 
     match /residents/{residentId} {
-      // Any signed-in user can view directory profiles.
-      allow read: if isSignedIn();
-      // A user can create their own resident document for approval.
+      // Any approved resident can read the directory.
+      allow get, list: if isApprovedResident() || isAdmin();
+      // A user creates their own resident doc for approval.
       allow create: if isOwner(residentId);
-      // A user can update their own record, an admin can update any.
+      // User can update their own record, admin can update any (e.g., to approve).
       allow update: if isOwner(residentId) || isAdmin();
       // Only admins can delete residents.
       allow delete: if isAdmin();
     }
+
+    // --- Community Content ---
+    // All approved residents can view these collections.
+    match /events/{eventId} {
+      allow get, list: if isApprovedResident() || isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
     
-    // --- Public/Semi-Public Collections ---
-    match /alerts/{alertId} {
-      // Any signed-in user can read alerts. They are approved by admins before being public.
-      allow get, list: if isSignedIn();
-      // Any signed-in user can create an alert (it will be unapproved).
-      allow create: if isSignedIn();
-      // An admin or the original author can update/delete their own alert.
-      allow update, delete: if isAdmin() || (isSignedIn() && request.auth.uid == resource.data.authorId);
+    match /newsletters/{newsletterId} {
+      allow get, list: if isApprovedResident() || isAdmin();
+      allow create, update, delete: if isAdmin();
     }
 
-    // BOOTSTRAP RULE: The following collections need to be seeded on first run.
-    // The `isAdmin` check can fail during the initial atomic batch write due to eventual consistency.
-    // Therefore, for the very first write (seeding), we allow any authenticated user to write.
-    // Subsequent dangerous operations like `delete` are still restricted to admins.
-    match /addresses/{addressId} {
-      allow read, write: if isSignedIn();
-      allow delete: if isAdmin();
-    }
-    match /boardMembers/{memberId} {
-      allow read, write: if isSignedIn();
-      allow delete: if isAdmin();
-    }
-    match /events/{eventId} {
-      allow read, write: if isSignedIn();
-      allow delete: if isAdmin();
-    }
-    match /newsletters/{newsletterId} {
-      allow read, write: if isSignedIn();
-      allow delete: if isAdmin();
-    }
     match /rules/{ruleId} {
-      allow read, write: if isSignedIn();
-      allow delete: if isAdmin();
+      allow get, list: if isApprovedResident() || isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+    
+    match /boardMembers/{memberId} {
+       allow get, list: if isApprovedResident() || isAdmin();
+       allow create, update, delete: if isAdmin();
+    }
+
+    // --- Alerts (Special Case) ---
+    match /alerts/{alertId} {
+      // Any approved resident can read alerts.
+      allow get, list: if isApprovedResident() || isAdmin();
+      // Any approved resident can create an alert (it will be unapproved).
+      allow create: if isApprovedResident();
+      // An admin or the original author can update/delete their own alert.
+      allow update, delete: if isAdmin() || (isApprovedResident() && request.auth.uid == resource.data.authorId);
+    }
+    
+    // --- Address List (Admin only write) ---
+    match /addresses/{addressId} {
+        // Address list is public for signup form population.
+        allow read: if isSignedIn();
+        allow write: if isAdmin();
     }
   }
 }
