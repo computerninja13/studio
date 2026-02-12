@@ -143,10 +143,11 @@ export function useUser() {
   if (context === undefined) {
     throw new Error("useUser must be used within a UserProvider");
   }
-  // Return user as null if context has null. The isLoading flag will differentiate between "loading" and "not logged in".
-  // Consumers should check isLoading first, then check if user is null.
+  // This is the important change. If context.user is null (which it is during loading),
+  // we fall back to the initialState object. This prevents consumers of the hook from
+  // getting a null value and trying to access properties on it, which causes a crash.
   return {
-    user: context.user,
+    user: context.user || initialState,
     isLoading: context.isLoading,
   };
 }
