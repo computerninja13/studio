@@ -12,76 +12,42 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      // This function is now only used for more expensive WRITE operations, which is safer
-      // and avoids causing issues on page load.
       return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
-    // --- User & Resident Data ---
+    // --- Global Read Rule ---
+    // Any signed-in user can read any document. The UI is responsible for filtering
+    // what data is displayed based on user role and approval status. This simplifies
+    // rules and prevents cascading permission errors on complex page loads.
+    match /{document=**} {
+      allow read: if isSignedIn();
+    }
+
+    // --- Granular Write/Delete Rules ---
+
+    // Users can create/update their own profile. Only admins can delete.
     match /users/{userId} {
-      // ANY signed-in user can read ANY user profile. This is essential for the directory
-      // and other parts of the app to function without cascading permission errors.
-      // The UI is responsible for correctly showing/hiding data based on role.
-      allow read: if isSignedIn();
-
-      // A user can create their own document, and can update their own profile.
-      allow create: if isOwner(userId) || isAdmin();
-      allow update: if isOwner(userId) || isAdmin();
-      // Only an admin can delete a user account.
+      allow create, update: if isOwner(userId) || isAdmin();
       allow delete: if isAdmin();
     }
 
+    // Residents can be created by the user, but only updated/deleted by admin.
     match /residents/{residentId} {
-      // ANY signed-in user can read ANY resident document. This is critical for the app
-      // to check a user's `approved` status upon login without causing a permission paradox.
-      allow read: if isSignedIn();
-
-      // A user creates their own resident doc upon signup.
       allow create: if isOwner(residentId);
-      // ONLY an admin can update a resident document (e.g., to approve them).
-      allow update: if isAdmin();
-      // Only an admin can delete a resident record.
-      allow delete: if isAdmin();
+      allow update, delete: if isAdmin();
     }
 
-    // --- Community Content ---
-    // Read access for all community content is granted to any signed-in user. The UI layer
-    // handles filtering content (e.g., unapproved alerts). Write access is restricted to admins.
-    match /events/{eventId} {
-      allow read: if isSignedIn();
-      allow write: if isAdmin();
-    }
-    
-    match /newsletters/{newsletterId} {
-      allow read: if isSignedIn();
-      allow write: if isAdmin();
-    }
-
-    match /rules/{ruleId} {
-      allow read: if isSignedIn();
-      allow write: if isAdmin();
-    }
-    
-    match /boardMembers/{memberId} {
-       allow read: if isSignedIn();
-       allow write: if isAdmin();
-    }
-
-    // --- Alerts (Special Case with mixed permissions) ---
+    // Alerts can be created by any user, but only updated/deleted by author or admin.
     match /alerts/{alertId} {
-      // Any signed-in user can read alerts.
-      allow read: if isSignedIn();
-      // Any signed-in user can create an alert (it will be unapproved by default).
-      allow create: if isSignedIn();
-      // An admin OR the original author can update/delete their own alert.
-      allow update, delete: if isAdmin() || (isSignedIn() && request.auth.uid == resource.data.authorId);
+        allow create: if isSignedIn();
+        allow update, delete: if isAdmin() || (isSignedIn() && request.auth.uid == resource.data.authorId);
     }
-    
-    // --- Address List (Public read for signup, admin only write) ---
-    match /addresses/{addressId} {
-        // Allow any signed-in user to read the address list to check for available addresses.
-        allow read: if isSignedIn();
-        allow write: if isAdmin();
-    }
+
+    // Admin-only write access for all other community content.
+    match /events/{eventId} { allow write: if isAdmin(); }
+    match /newsletters/{newsletterId} { allow write: if isAdmin(); }
+    match /rules/{ruleId} { allow write: if isAdmin(); }
+    match /boardMembers/{memberId} { allow write: if isAdmin(); }
+    match /addresses/{addressId} { allow write: if isAdmin(); }
   }
 }
