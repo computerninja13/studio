@@ -27,11 +27,25 @@ import {
 import { cn } from "@/lib/utils";
 import { useToast } from '@/hooks/use-toast';
 import { useFirebase, useUser as useAuthUser } from '@/firebase';
-import { doc, setDoc, writeBatch, collection, query, getDocs, serverTimestamp, getDoc, limit } from 'firebase/firestore';
+import {
+  doc,
+  writeBatch,
+  collection,
+  query,
+  getDocs,
+  serverTimestamp,
+  getDoc,
+  limit,
+  type Query,
+  type DocumentReference,
+} from 'firebase/firestore';
+import { FirestorePermissionError, errorEmitter } from '@/firebase/errors';
+import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Skeleton } from '@/components/ui/skeleton';
 import seedData from '@/lib/seed-data.json';
 
 // --- Presentation / View Components ---
+// These are stateless and just render UI based on props or internal state.
 
 const LoadingView = () => (
     <Card className="w-full max-w-lg shadow-2xl">
@@ -86,12 +100,24 @@ const SeedDatabaseView = () => (
     </Card>
 );
 
+const ErrorView = () => (
+     <Card className="w-full max-w-lg shadow-2xl border-destructive">
+        <CardHeader className="text-center">
+            <Shield className="mx-auto h-12 w-12 text-destructive" />
+            <CardTitle className="mt-4 text-2xl font-bold font-headline tracking-tight text-destructive">
+                An Error Occurred
+            </CardTitle>
+            <CardDescription>
+                There was a problem checking your account status. Please try again later or contact support.
+            </CardDescription>
+        </CardHeader>
+    </Card>
+)
 
 export function PendingApprovalForm() {
     const { firestore } = useFirebase();
-    // Use the simple auth hook, not the complex context hook, to break the circular dependency.
     const { user, isUserLoading } = useAuthUser();
-    const [view, setView] = useState<'loading' | 'admin_setup' | 'request_address' | 'pending_message'>('loading');
+    const [view, setView] = useState<'loading' | 'admin_setup' | 'request_address' | 'pending_message' | 'error'>('loading');
     const router = useRouter();
     const { toast } = useToast();
 
@@ -104,21 +130,25 @@ export function PendingApprovalForm() {
 
     useEffect(() => {
         const checkSystemState = async () => {
-            // This is the main gate. It ensures that user and firestore are fully loaded
-            // before any logic that depends on them is executed.
             if (isUserLoading || !firestore || !user) {
-                setView('loading'); // It will stay in loading if this condition is true.
+                setView('loading');
                 return;
             }
 
-            // --- User and Firestore are now guaranteed to be valid ---
             try {
-                // 1. Check if the user already has a resident document.
-                const residentDocRef = doc(firestore, 'residents', user.uid);
-                const residentDocSnap = await getDoc(residentDocRef);
+                // Check if the user already has a resident document
+                const residentDocRef = doc(firestore, 'residents', user.id);
+                const residentDocSnap = await getDoc(residentDocRef).catch(error => {
+                    if (error.code === 'permission-denied') {
+                        errorEmitter.emit('permission-error', new FirestorePermissionError({
+                            operation: 'get',
+                            path: residentDocRef.path
+                        }));
+                    }
+                    throw error;
+                });
 
                 if (residentDocSnap.exists()) {
-                    // User has a record. Redirect or show pending message.
                     if (residentDocSnap.data().approved) {
                         router.replace('/dashboard');
                     } else {
@@ -127,9 +157,19 @@ export function PendingApprovalForm() {
                     return;
                 }
 
-                // 2. If no resident doc, check if this is the first user ever.
+                // If no resident doc, check if this is the first user ever.
                 const residentsQuery = query(collection(firestore, 'residents'), limit(1));
-                const residentsSnapshot = await getDocs(residentsQuery);
+                const residentsSnapshot = await getDocs(residentsQuery).catch(error => {
+                    if (error.code === 'permission-denied') {
+                         // This is an internal type, but it's the only way to get the path
+                        const path = (residentsQuery as any)._query.path.canonicalString();
+                        errorEmitter.emit('permission-error', new FirestorePermissionError({
+                            operation: 'list',
+                            path: path,
+                        }));
+                    }
+                    throw error;
+                });
 
                 if (residentsSnapshot.empty) {
                     // This is the first user. Trigger the admin setup and database seeding.
@@ -140,9 +180,15 @@ export function PendingApprovalForm() {
                     // Seed Users - dynamically replace placeholders with real admin user data
                     seedData.users.forEach((u) => {
                         const userData: any = { ...u };
-                        if (userData.id === 'REPLACE_WITH_ADMIN_UID') userData.id = user.uid;
-                        if (userData.email === 'REPLACE_WITH_ADMIN_EMAIL') userData.email = user.email;
-                        if (userData.name === 'Admin User') userData.name = user.displayName;
+                        if (userData.id === 'REPLACE_WITH_ADMIN_UID') {
+                            userData.id = user.uid;
+                        }
+                        if (userData.email === 'REPLACE_WITH_ADMIN_EMAIL') {
+                             userData.email = user.email;
+                        }
+                        if (userData.name === 'Admin User') {
+                            userData.name = user.displayName;
+                        }
                         
                         const userRef = doc(firestore, 'users', userData.id);
                         batch.set(userRef, { ...userData, createdAt: serverTimestamp() }, { merge: true });
@@ -168,7 +214,17 @@ export function PendingApprovalForm() {
                     seedData.events.forEach(event => batch.set(doc(firestore, 'events', event.id), event));
                     seedData.newsletters.forEach(newsletter => batch.set(doc(firestore, 'newsletters', newsletter.id), newsletter));
 
-                    await batch.commit();
+                    await batch.commit().catch(error => {
+                        if (error.code === 'permission-denied') {
+                             errorEmitter.emit('permission-error', new FirestorePermissionError({
+                                operation: 'write',
+                                path: '(batch operation)',
+                                requestResourceData: { note: 'Batch write for initial database seeding failed.' }
+                            }));
+                        }
+                        throw error;
+                    });
+                    
                     router.replace('/dashboard');
 
                 } else {
@@ -176,8 +232,28 @@ export function PendingApprovalForm() {
                     setView('request_address');
                     
                     setAddressesLoading(true);
-                    const addressesSnapshot = await getDocs(collection(firestore, 'addresses'));
-                    const allResidentsSnapshot = await getDocs(collection(firestore, 'residents'));
+                    
+                    const addressesCollectionRef = collection(firestore, 'addresses');
+                    const addressesSnapshot = await getDocs(addressesCollectionRef).catch(error => {
+                        if (error.code === 'permission-denied') {
+                             errorEmitter.emit('permission-error', new FirestorePermissionError({
+                                operation: 'list',
+                                path: 'addresses'
+                            }));
+                        }
+                        throw error;
+                    });
+                    
+                    const allResidentsCollectionRef = collection(firestore, 'residents');
+                    const allResidentsSnapshot = await getDocs(allResidentsCollectionRef).catch(error => {
+                        if (error.code === 'permission-denied') {
+                             errorEmitter.emit('permission-error', new FirestorePermissionError({
+                                operation: 'list',
+                                path: 'residents'
+                            }));
+                        }
+                        throw error;
+                    });
                     
                     const addresses = addressesSnapshot.docs.map(doc => doc.id).sort();
                     const usedAddresses = new Set(allResidentsSnapshot.docs.map(doc => doc.data().address));
@@ -186,9 +262,9 @@ export function PendingApprovalForm() {
                     setAvailableAddresses(available);
                     setAddressesLoading(false);
                 }
-            } catch (error) {
-                console.error("Critical Error in Approval Workflow:", error);
-                toast({ title: "Error", description: "Could not determine account status. Please try again later.", variant: "destructive" });
+            } catch (error: any) {
+                // The specific error has been emitted. We just need to handle the UI.
+                setView('error');
             }
         };
 
@@ -196,7 +272,7 @@ export function PendingApprovalForm() {
 
     }, [user, firestore, isUserLoading, router, toast]);
 
-    const handleSubmitAddress = async () => {
+    const handleSubmitAddress = () => { // No longer async
         if (!selectedAddress) {
             toast({ title: "No Address Selected", description: "Please select your address.", variant: "destructive" });
             return;
@@ -204,40 +280,30 @@ export function PendingApprovalForm() {
         if (!user || !firestore) return;
 
         setIsSubmitting(true);
-        try {
-            const residentDocRef = doc(firestore, 'residents', user.uid);
-            await setDoc(residentDocRef, {
-                id: user.uid,
-                name: user.displayName,
-                email: user.email,
-                phone: user.phoneNumber || null,
-                address: selectedAddress,
-                approved: false,
-                userId: user.uid,
-                requestDate: serverTimestamp(),
-            });
-            setView('pending_message'); // Transition to the pending message view
-            
-        } catch (error) {
-             console.error("Error creating resident request:", error);
-             toast({ title: "Submission Failed", description: "Could not submit your request. Please try again.", variant: "destructive" });
-        } finally {
-            setIsSubmitting(false);
-        }
+        const residentDocRef = doc(firestore, 'residents', user.uid);
+        const residentData = {
+            id: user.uid,
+            name: user.displayName,
+            email: user.email,
+            phone: user.phoneNumber || null,
+            address: selectedAddress,
+            approved: false,
+            userId: user.uid,
+            requestDate: serverTimestamp(),
+        };
+
+        // Use the non-blocking update function which has built-in error handling
+        setDocumentNonBlocking(residentDocRef, residentData, {});
+
+        // Optimistically update the UI
+        setView('pending_message');
+        setIsSubmitting(false);
     };
 
-
-    if (view === 'loading') {
-        return <LoadingView />;
-    }
-    
-    if (view === 'pending_message') {
-        return <PendingMessageView />;
-    }
-    
-    if (view === 'admin_setup') {
-        return <SeedDatabaseView />;
-    }
+    if (view === 'loading') return <LoadingView />;
+    if (view === 'pending_message') return <PendingMessageView />;
+    if (view === 'admin_setup') return <SeedDatabaseView />;
+    if (view === 'error') return <ErrorView />;
     
     if (view === 'request_address') {
         return (
@@ -252,30 +318,34 @@ export function PendingApprovalForm() {
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
-                    <Popover open={openAddressSelect} onOpenChange={setOpenAddressSelect}>
-                        <PopoverTrigger asChild>
-                        <Button variant="outline" role="combobox" className="w-full justify-between" disabled={addressesLoading}>
-                            {selectedAddress ? selectedAddress : "Select address..."}
-                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                        </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0">
-                        <Command>
-                            <CommandInput placeholder="Search address..." />
-                            <CommandList>
-                            <CommandEmpty>No available addresses found.</CommandEmpty>
-                            <CommandGroup>
-                                {availableAddresses.map((address) => (
-                                <CommandItem key={address} value={address} onSelect={(currentValue) => { setSelectedAddress(currentValue); setOpenAddressSelect(false); }}>
-                                    <Check className={cn("mr-2 h-4 w-4", selectedAddress === address ? "opacity-100" : "opacity-0")}/>
-                                    {address}
-                                </CommandItem>
-                                ))}
-                            </CommandGroup>
-                            </CommandList>
-                        </Command>
-                        </PopoverContent>
-                    </Popover>
+                    {addressesLoading ? (
+                        <Skeleton className="h-10 w-full" />
+                    ) : (
+                        <Popover open={openAddressSelect} onOpenChange={setOpenAddressSelect}>
+                            <PopoverTrigger asChild>
+                            <Button variant="outline" role="combobox" className="w-full justify-between">
+                                {selectedAddress ? selectedAddress : "Select address..."}
+                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                            </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0">
+                            <Command>
+                                <CommandInput placeholder="Search address..." />
+                                <CommandList>
+                                <CommandEmpty>No available addresses found.</CommandEmpty>
+                                <CommandGroup>
+                                    {availableAddresses.map((address) => (
+                                    <CommandItem key={address} value={address} onSelect={(currentValue) => { setSelectedAddress(currentValue); setOpenAddressSelect(false); }}>
+                                        <Check className={cn("mr-2 h-4 w-4", selectedAddress === address ? "opacity-100" : "opacity-0")}/>
+                                        {address}
+                                    </CommandItem>
+                                    ))}
+                                </CommandGroup>
+                                </CommandList>
+                            </Command>
+                            </PopoverContent>
+                        </Popover>
+                    )}
                     <Button onClick={handleSubmitAddress} disabled={addressesLoading || !selectedAddress || isSubmitting} className="w-full">
                         {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Request to Join"}
                     </Button>
