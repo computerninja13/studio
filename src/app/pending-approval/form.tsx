@@ -134,23 +134,23 @@ export function PendingApprovalForm() {
             }
 
             try {
-                // Check if this is the first user. This is the most important check.
-                const usersQuery = query(collection(firestore, 'users'), limit(1));
-                const usersSnapshot = await getDocs(usersQuery).catch(error => {
+                // The most reliable way to check if this is the first user is to see if the
+                // initial seed data (like addresses) has been created.
+                const addressesQuery = query(collection(firestore, 'addresses'), limit(1));
+                const addressesSnapshot = await getDocs(addressesQuery).catch(error => {
                     if (error.code === 'permission-denied') {
-                        const path = 'users';
                         errorEmitter.emit('permission-error', new FirestorePermissionError({
                             operation: 'list',
-                            path: path,
+                            path: 'addresses',
                         }));
                     }
                     throw error;
                 });
                 
-                // If there are no users in the database, this MUST be the first user (admin).
+                // If the addresses collection is empty, this MUST be the first user (admin).
                 // Run the setup process unconditionally. This will create or overwrite any
                 // malformed records for this user and set them up correctly as an admin.
-                if (usersSnapshot.empty) {
+                if (addressesSnapshot.empty) {
                     setView('admin_setup');
                     
                     const adminCreationBatch = writeBatch(firestore);
@@ -188,7 +188,7 @@ export function PendingApprovalForm() {
                     return; // Stop execution here
                 }
                 
-                // If we are here, it means other users exist, so we are not the first admin.
+                // If we are here, the system has been set up. This is a regular user.
                 // Now, check if a resident doc exists for the CURRENT user.
                 const residentDocRef = doc(firestore, 'residents', user.id);
                 const residentDocSnap = await getDoc(residentDocRef).catch(error => {
@@ -202,20 +202,17 @@ export function PendingApprovalForm() {
                 });
 
                 if (residentDocSnap.exists()) {
-                    // A doc exists. They are pending. The layout will handle redirecting when they are approved.
+                    // A doc exists. They are pending approval. The main layout will handle redirecting when they are eventually approved.
                     setView('pending_message');
                 } else {
                     // No doc exists. They are a new user who needs to select an address.
                     setView('request_address');
                     setAddressesLoading(true);
                     
-                    const addressesCollectionRef = collection(firestore, 'addresses');
-                    const addressesSnapshot = await getDocs(addressesCollectionRef);
+                    const allAddressesSnapshot = await getDocs(collection(firestore, 'addresses'));
+                    const allResidentsSnapshot = await getDocs(collection(firestore, 'residents'));
                     
-                    const allResidentsCollectionRef = collection(firestore, 'residents');
-                    const allResidentsSnapshot = await getDocs(allResidentsCollectionRef);
-                    
-                    const addresses = addressesSnapshot.docs.map(doc => doc.id).sort();
+                    const addresses = allAddressesSnapshot.docs.map(doc => doc.id).sort();
                     const usedAddresses = new Set(allResidentsSnapshot.docs.map(doc => doc.data().address));
                     
                     const available = addresses.filter(addr => !usedAddresses.has(addr));
@@ -224,14 +221,12 @@ export function PendingApprovalForm() {
                 }
             } catch (error: any) {
                 if (error.code === 'permission-denied') {
-                    // This will catch permission errors from the batch commits which don't have their own .catch blocks
                     errorEmitter.emit('permission-error', new FirestorePermissionError({
                         operation: 'write',
                         path: '/ (during initial admin setup)',
                         requestResourceData: { note: "Failed during initial database seeding. A batch write operation was denied." }
                     }));
                 } else {
-                    // For other errors (network, etc.), we can log and show the generic error UI.
                     console.error("Error in checkSystemState:", error); 
                     setView('error');
                 }
