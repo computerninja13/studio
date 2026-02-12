@@ -2,6 +2,7 @@
 "use client";
 
 import { useState, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import { Check, ChevronsUpDown, Home, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -53,10 +54,11 @@ function PendingApprovalSkeleton() {
     )
 }
 
-function SuperAdminSetupView({ user, onComplete }: { user: User; onComplete: () => void }) {
+function SuperAdminSetupView({ user }: { user: User }) {
     const { firestore } = useFirebase();
     const { toast } = useToast();
     const [isLoading, setIsLoading] = useState(false);
+    const router = useRouter();
     const isReady = user && user.id && user.id !== 'anonymous';
 
     const handlePrepareAccount = () => {
@@ -103,9 +105,9 @@ function SuperAdminSetupView({ user, onComplete }: { user: User; onComplete: () 
         batch.commit().then(() => {
             toast({
                 title: "Super Admin Account Created!",
-                description: "Your account is now a fully approved administrator. The page will now reload.",
+                description: "Your account is now a fully approved administrator. Redirecting...",
             });
-            onComplete();
+            router.replace('/dashboard');
         }).catch(async (serverError) => {
             const permissionError = new FirestorePermissionError({
                 path: 'BATCH_WRITE',
@@ -158,7 +160,7 @@ function StandardApprovalRequestView({ user }: { user: User }) {
         if (!firestore) return null;
         return collection(firestore, 'addresses');
     }, [firestore]);
-    const { data: addressDocs } = useCollection(addressesQuery);
+    const { data: addressDocs, isLoading: addressesLoading } = useCollection(addressesQuery);
   
     const availableAddresses = useMemo(() => addressDocs?.map(doc => doc.id).sort() || [], [addressDocs]);
 
@@ -244,7 +246,7 @@ function StandardApprovalRequestView({ user }: { user: User }) {
               <>
                 <Popover open={open} onOpenChange={setOpen}>
                   <PopoverTrigger asChild>
-                    <Button variant="outline" role="combobox" className="w-full justify-between" disabled={isSubmitting}>
+                    <Button variant="outline" role="combobox" className="w-full justify-between" disabled={isSubmitting || addressesLoading}>
                       {value ? value : "Select address..."}
                       <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                     </Button>
@@ -281,7 +283,7 @@ function StandardApprovalRequestView({ user }: { user: User }) {
       );
 }
 
-function ApprovalFormStateController({ user, onComplete }: { user: User; onComplete: () => void }) {
+function ApprovalFormStateController({ user }: { user: User }) {
     const { firestore } = useFirebase();
     
     const approvedResidentsQuery = useMemoFirebase(() => {
@@ -298,7 +300,7 @@ function ApprovalFormStateController({ user, onComplete }: { user: User; onCompl
     const systemHasApprovedResidents = approvedResidents && approvedResidents.length > 0;
 
     if (!systemHasApprovedResidents) {
-        return <SuperAdminSetupView user={user} onComplete={onComplete} />;
+        return <SuperAdminSetupView user={user} />;
     } else {
         return <StandardApprovalRequestView user={user} />;
     }
@@ -307,11 +309,6 @@ function ApprovalFormStateController({ user, onComplete }: { user: User; onCompl
 
 export function PendingApprovalForm() {
   const { user, isLoading } = useUser();
-  const [isComplete, setIsComplete] = useState(false);
-  
-  const handleReload = () => {
-    window.location.reload();
-  };
 
   if (isLoading) {
     return <PendingApprovalSkeleton />;
@@ -330,7 +327,7 @@ export function PendingApprovalForm() {
                   </CardDescription>
               </CardHeader>
               <CardContent>
-                  <Button onClick={handleReload} className="w-full">
+                  <Button onClick={() => window.location.reload()} className="w-full">
                     Try Again
                   </Button>
               </CardContent>
@@ -338,23 +335,5 @@ export function PendingApprovalForm() {
       )
   }
 
-  // If completion is signaled, show a message and reload.
-  if (isComplete) {
-    setTimeout(handleReload, 2000); // Auto-reload after 2 seconds
-    return (
-      <Card className="w-full max-w-lg shadow-2xl">
-        <CardHeader className="text-center">
-          <Check className="mx-auto h-12 w-12 text-green-500" />
-          <CardTitle className="mt-4 text-2xl font-bold font-headline tracking-tight">
-            Setup Complete!
-          </CardTitle>
-          <CardDescription>
-            The page will now reload to apply your new permissions.
-          </CardDescription>
-        </CardHeader>
-      </Card>
-    );
-  }
-
-  return <ApprovalFormStateController user={user} onComplete={() => setIsComplete(true)} />;
+  return <ApprovalFormStateController user={user} />;
 }
