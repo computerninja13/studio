@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { useToast } from '@/hooks/use-toast';
-import { useFirebase, useUser } from '@/firebase';
+import { useFirebase, useUser as useAuthUser } from '@/firebase';
 import { doc, setDoc, writeBatch, collection, query, getDocs, serverTimestamp, getDoc, limit } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import seedData from '@/lib/seed-data.json';
@@ -89,7 +89,8 @@ const SeedDatabaseView = () => (
 
 export function PendingApprovalForm() {
     const { firestore } = useFirebase();
-    const { user, isLoading: isUserLoading } = useUser();
+    // Use the simple auth hook, not the complex context hook, to break the circular dependency.
+    const { user, isUserLoading } = useAuthUser();
     const [view, setView] = useState<'loading' | 'admin_setup' | 'request_address' | 'pending_message'>('loading');
     const router = useRouter();
     const { toast } = useToast();
@@ -103,18 +104,17 @@ export function PendingApprovalForm() {
 
     useEffect(() => {
         const checkSystemState = async () => {
+            // This is the main gate. It ensures that user and firestore are fully loaded
+            // before any logic that depends on them is executed.
+            if (isUserLoading || !firestore || !user) {
+                setView('loading'); // It will stay in loading if this condition is true.
+                return;
+            }
+
+            // --- User and Firestore are now guaranteed to be valid ---
             try {
-                // This is the main gate. It ensures that user and firestore are fully loaded
-                // before any logic that depends on them is executed.
-                if (isUserLoading || !firestore || !user?.id || user.id === 'anonymous') {
-                    setView('loading');
-                    return; // Wait for the next effect run when data is ready.
-                }
-
-                // --- User and Firestore are now guaranteed to be valid ---
-
-                // 1. Check if the current user already has a resident document.
-                const residentDocRef = doc(firestore, 'residents', user.id);
+                // 1. Check if the user already has a resident document.
+                const residentDocRef = doc(firestore, 'residents', user.uid);
                 const residentDocSnap = await getDoc(residentDocRef);
 
                 if (residentDocSnap.exists()) {
@@ -137,25 +137,27 @@ export function PendingApprovalForm() {
                     
                     const batch = writeBatch(firestore);
 
-                    // Seed Users
+                    // Seed Users - dynamically replace placeholders with real admin user data
                     seedData.users.forEach((u) => {
                         const userData: any = { ...u };
-                        if (userData.id === 'REPLACE_WITH_ADMIN_UID') userData.id = user.id;
+                        if (userData.id === 'REPLACE_WITH_ADMIN_UID') userData.id = user.uid;
                         if (userData.email === 'REPLACE_WITH_ADMIN_EMAIL') userData.email = user.email;
-                        if (userData.name === 'Admin User') userData.name = user.name;
+                        if (userData.name === 'Admin User') userData.name = user.displayName;
+                        
                         const userRef = doc(firestore, 'users', userData.id);
                         batch.set(userRef, { ...userData, createdAt: serverTimestamp() }, { merge: true });
                     });
 
-                    // Seed Residents
+                    // Seed Residents - dynamically replace placeholders
                     seedData.residents.forEach((r) => {
                         const residentData: any = { ...r };
                         if (residentData.id === 'REPLACE_WITH_ADMIN_UID') {
-                            residentData.id = user.id;
-                            residentData.userId = user.id;
+                            residentData.id = user.uid;
+                            residentData.userId = user.uid;
                         }
                         if (residentData.email === 'REPLACE_WITH_ADMIN_EMAIL') residentData.email = user.email;
-                        if (residentData.name === 'Admin User') residentData.name = user.name;
+                        if (residentData.name === 'Admin User') residentData.name = user.displayName;
+
                         const residentRef = doc(firestore, 'residents', residentData.id);
                         batch.set(residentRef, { ...residentData, requestDate: serverTimestamp() }, { merge: true });
                     });
@@ -203,15 +205,15 @@ export function PendingApprovalForm() {
 
         setIsSubmitting(true);
         try {
-            const residentDocRef = doc(firestore, 'residents', user.id);
+            const residentDocRef = doc(firestore, 'residents', user.uid);
             await setDoc(residentDocRef, {
-                id: user.id,
-                name: user.name,
+                id: user.uid,
+                name: user.displayName,
                 email: user.email,
-                phone: user.phone || null,
+                phone: user.phoneNumber || null,
                 address: selectedAddress,
                 approved: false,
-                userId: user.id,
+                userId: user.uid,
                 requestDate: serverTimestamp(),
             });
             setView('pending_message'); // Transition to the pending message view
@@ -246,7 +248,7 @@ export function PendingApprovalForm() {
                         One Last Step!
                     </CardTitle>
                     <CardDescription>
-                        {`Welcome, ${user?.name || 'Guest'}! To complete your registration, please select your address to request access.`}
+                        {`Welcome, ${user?.displayName || 'Guest'}! To complete your registration, please select your address to request access.`}
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
