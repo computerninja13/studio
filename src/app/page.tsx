@@ -25,8 +25,7 @@ import {
 } from "@/components/ui/form";
 import { AppLogo } from "@/components/icons";
 import { useAuth, useFirestore } from "@/firebase";
-import { signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, getAdditionalUserInfo } from "firebase/auth";
-import { doc, setDoc, getDoc, serverTimestamp } from "firebase/firestore";
+import { signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
 
@@ -93,52 +92,26 @@ export default function LoginPage() {
 
   async function handleGoogleSignIn() {
     setIsGoogleLoading(true);
-    if (!firestore) {
-        toast({ title: "Error", description: "Database service not available.", variant: "destructive" });
-        setIsGoogleLoading(false);
-        return;
-    }
     try {
         const provider = new GoogleAuthProvider();
-        const result = await signInWithPopup(auth, provider);
-        const user = result.user;
-        const additionalUserInfo = getAdditionalUserInfo(result);
-
-        // If it's a new user, create their document in Firestore, just like in email signup.
-        if (additionalUserInfo?.isNewUser) {
-            const userDocRef = doc(firestore, 'users', user.uid);
-            await setDoc(userDocRef, {
-                id: user.uid,
-                name: user.displayName || "New User",
-                email: user.email,
-                phone: user.phoneNumber || "",
-                avatar: user.photoURL || `https://picsum.photos/seed/${user.uid}/100/100`,
-                role: 'user',
-                notifications: {
-                    emailNotifications: true,
-                    notificationFrequency: "immediately",
-                },
-                subscriptions: {
-                    newsletters: true,
-                    events: true,
-                    alerts: true,
-                },
-                createdAt: serverTimestamp(),
-            });
-        }
+        await signInWithPopup(auth, provider);
         
-        // The layout will now handle redirecting to /pending-approval or /dashboard
-        router.push('/dashboard');
+        // After any sign-in/sign-up, redirect to the central approval page.
+        // This page is the single source of truth for creating database records and checking status.
+        router.push('/pending-approval');
 
     } catch (error: any) {
         console.error("Google Sign-In Error:", error);
-        let errorMessage = "Could not sign in with Google. Please try again.";
+        
+        // Don't show an error if the user just closes the popup
         if (error.code === 'auth/popup-closed-by-user') {
-            errorMessage = "Sign-in cancelled. Please try again when you're ready.";
+            setIsGoogleLoading(false);
+            return;
         }
+        
         toast({
             title: "Sign-In Failed",
-            description: errorMessage,
+            description: "Could not sign in with Google. Please try again.",
             variant: "destructive",
         });
     } finally {
