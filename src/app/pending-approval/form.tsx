@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -82,11 +83,18 @@ function AlreadyApprovedView() {
     );
 }
 
-function SeedDatabaseView({ user, firestore }: { user: User, firestore: Firestore }) {
+function SeedDatabaseView({ user, firestore }: { user: User; firestore: Firestore }) {
     const { toast } = useToast();
-    
+    const router = useRouter();
+
     useEffect(() => {
         const seedDatabase = async () => {
+             // This guard is the final defense against race conditions.
+            if (!firestore || !user || user.id === 'anonymous') {
+                toast({ title: "Initialization Error", description: "Critical services not available for seeding.", variant: "destructive" });
+                return;
+            }
+
             const batch = writeBatch(firestore);
 
             // Seed Users - replacing placeholder with the actual logged-in user's info
@@ -103,12 +111,13 @@ function SeedDatabaseView({ user, firestore }: { user: User, firestore: Firestor
 
             // Seed Residents - replacing placeholder
             seedData.residents.forEach((seedResident) => {
-                let residentData: any = { ...seedResident, requestDate: serverTimestamp() };
+                let residentData: any = { ...seedResident };
                 if (seedResident.id === "REPLACE_WITH_ADMIN_UID") {
                     residentData.id = user.id;
                     residentData.userId = user.id;
                     residentData.email = user.email;
                     residentData.name = user.name;
+                    residentData.requestDate = serverTimestamp();
                 }
                 const residentRef = doc(firestore, 'residents', residentData.id);
                 batch.set(residentRef, residentData);
@@ -144,7 +153,7 @@ function SeedDatabaseView({ user, firestore }: { user: User, firestore: Firestor
                     title: "System Initialized!",
                     description: "Your admin account and sample data have been created.",
                 });
-                // The main layout will handle the redirect automatically now.
+                // The main layout will handle the redirect automatically after this.
             } catch (serverError) {
                 console.error("Database seeding failed:", serverError);
                  toast({
@@ -154,10 +163,12 @@ function SeedDatabaseView({ user, firestore }: { user: User, firestore: Firestor
                 });
             }
         };
-
+        
+        // The parent component ensures user and firestore are valid before rendering this component.
+        // This makes this effect safe to run.
         seedDatabase();
 
-    }, [user, firestore, toast]);
+    }, [user, firestore, toast, router]);
 
     return (
       <Card className="w-full max-w-lg shadow-2xl">
@@ -291,61 +302,59 @@ function StandardApprovalRequestView({ user, firestore }: { user: User, firestor
       );
 }
 
-function ApprovalFormStateController() {
-    const { firestore } = useFirebase();
-    const { user, isLoading: isUserLoading } = useUser();
-    
-    const anyResidentsExistQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return query(collection(firestore, 'residents'), limit(1));
+/**
+ * This component is rendered only after user and firestore are confirmed to be loaded.
+ * It then decides which view to show based on the database state.
+ */
+function AdminSetupOrApprovalChoice({ user, firestore }: { user: User, firestore: Firestore }) {
+    // This query is used to determine if the database is pristine.
+    const anyAdminsQuery = useMemoFirebase(() => {
+        // No need to check for firestore here, it's guaranteed to exist from the parent.
+        return query(collection(firestore, 'users'), where('role', '==', 'admin'), limit(1));
     }, [firestore]);
-    const { data: anyResidents, isLoading: anyResidentsLoading } = useCollection(anyResidentsExistQuery);
-    
+    const { data: anyAdmins, isLoading: anyAdminsLoading } = useCollection(anyAdminsQuery);
+
     const userResidentQuery = useMemoFirebase(() => {
-        if (!firestore || !user?.id || user.id === 'anonymous') return null;
         return doc(firestore, 'residents', user.id);
-    }, [firestore, user]);
+    }, [firestore, user.id]);
     const { data: userResidentDoc, isLoading: userResidentLoading } = useDoc<Resident>(userResidentQuery);
 
-
-    const isLoading = isUserLoading || anyResidentsLoading || userResidentLoading;
-
-    if (isLoading || !firestore) {
+    if (anyAdminsLoading || userResidentLoading) {
         return <PendingApprovalSkeleton />;
     }
 
-    if (!user || user.id === 'anonymous') {
-      return (
-          <Card className="w-full max-w-lg shadow-2xl">
-              <CardHeader className="text-center">
-                  <Shield className="mx-auto h-12 w-12 text-destructive" />
-                  <CardTitle className="mt-4 text-2xl font-bold font-headline tracking-tight">
-                      Authentication Error
-                  </CardTitle>
-                  <CardDescription>
-                     Your user information could not be loaded. Please refresh the page.
-                  </CardDescription>
-              </CardHeader>
-              <CardContent>
-                  <Button onClick={() => window.location.reload()} className="w-full">
-                    Refresh Page
-                  </Button>
-              </CardContent>
-          </Card>
-      )
-    }
-
-    if (userResidentDoc && userResidentDoc.approved) {
+    if (userResidentDoc?.approved) {
         return <AlreadyApprovedView />;
     }
-    
-    const systemIsPristine = anyResidents && anyResidents.length === 0;
+
+    // This is the crucial part.
+    // If there are no admins, the first user becomes the super admin.
+    const systemIsPristine = anyAdmins && anyAdmins.length === 0;
 
     if (systemIsPristine) {
         return <SeedDatabaseView user={user} firestore={firestore} />;
     } else {
+        // If admins exist, show the standard address selection form.
         return <StandardApprovalRequestView user={user} firestore={firestore} />;
     }
+}
+
+
+/**
+ * This is the main controller. Its only job is to wait for the core dependencies (user and firestore)
+ * to be ready before handing off to the next stage of logic. This prevents all race conditions.
+ */
+function ApprovalFormStateController() {
+    const { firestore } = useFirebase();
+    const { user, isLoading: isUserLoading } = useUser();
+
+    // STAGE 1: Wait for user and firestore to be definitely ready.
+    if (isUserLoading || !firestore || !user || user.id === 'anonymous') {
+        return <PendingApprovalSkeleton />;
+    }
+
+    // STAGE 2: Core dependencies are ready. Render the component that handles the business logic.
+    return <AdminSetupOrApprovalChoice user={user} firestore={firestore} />;
 }
 
 
