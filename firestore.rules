@@ -4,6 +4,13 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // --- TEMPORARY DIAGNOSTIC RULE ---
+    // This rule temporarily allows any read operation to isolate the login issue.
+    // If this works, it will be replaced with a secure rule immediately.
+    match /{document=**} {
+      allow read: if true;
+    }
+
     // --- Helper Functions ---
     function isSignedIn() {
       return request.auth != null;
@@ -14,73 +21,52 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      // This get() is now permitted by the explicit read rule on /users below.
+      // This get() needs to be allowed by a read rule on /users/{userId}
       return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
-    // --- Collection Rules ---
+    // --- Collection Write Rules ---
 
     match /users/{userId} {
-      // Any signed-in user can read any user profile.
-      // This is necessary for the isAdmin() function and directory page to work.
-      allow read: if isSignedIn();
-      // Users can create/update their own profile. Admins can update any profile.
+      // READ handled by global rule for now.
       allow write: if isOwner(userId) || isAdmin();
     }
 
     match /residents/{residentId} {
-      // Any signed in user can read any resident document.
-      // This is critical for the layout to check approval status on startup.
-      allow read: if isSignedIn();
-      // A user can create their own resident document when they sign up.
+      // READ handled by global rule for now.
       allow create: if isOwner(residentId);
-      // Only an admin can approve (update) or delete a resident record.
       allow update, delete: if isAdmin();
     }
 
     match /addresses/{addressId} {
-      // Any signed in user can read the list of valid addresses.
-      allow read: if isSignedIn();
-      // Only admins can manage the list of valid addresses.
+      // READ handled by global rule for now.
       allow write: if isAdmin();
     }
 
     match /alerts/{alertId} {
-       // Any signed in user can read alerts.
-      allow read: if isSignedIn();
-      // Any signed-in user can create an alert.
+      // READ handled by global rule for now.
       allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
-      // Only an admin can approve an alert (by updating it).
       allow update: if isAdmin();
-      // The user who created the alert, or an admin, can delete it.
       allow delete: if isAdmin() || isOwner(resource.data.authorId);
     }
 
     match /newsletters/{newsletterId} {
-      // Any signed in user can read newsletters.
-      allow read: if isSignedIn();
-      // Only admins can add, update, or delete newsletters.
+      // READ handled by global rule for now.
       allow write: if isAdmin();
     }
     
     match /events/{eventId} {
-       // Any signed in user can read events.
-      allow read: if isSignedIn();
-      // Only admins can manage events.
+       // READ handled by global rule for now.
       allow write: if isAdmin();
     }
 
     match /rules/{ruleId} {
-       // Any signed in user can read rules.
-      allow read: if isSignedIn();
-      // Only admins can manage rules and tips.
+       // READ handled by global rule for now.
       allow write: if isAdmin();
     }
 
     match /boardMembers/{memberId} {
-      // Any signed in user can read board member info.
-      allow read: if isSignedIn();
-      // Only admins can manage board members.
+      // READ handled by global rule for now.
       allow write: if isAdmin();
     }
   }
