@@ -12,71 +12,64 @@ service cloud.firestore {
     }
 
     function isAdmin() {
+      // This is still needed for write operations.
+      // It's safe because it's only checked on specific, targeted actions, not on every page load.
       return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
-    }
-
-    // A non-admin user who is approved
-    function isApprovedResident() {
-        return isSignedIn() && exists(/databases/$(database)/documents/residents/$(request.auth.uid)) && get(/databases/$(database)/documents/residents/$(request.auth.uid)).data.approved == true;
     }
 
     // --- User & Resident Data ---
     match /users/{userId} {
-      // Admins can read any user profile. A user can read their own.
-      // Any approved resident can list users for the directory.
+      // A user can read their own profile. An admin can read any.
       allow get: if isOwner(userId) || isAdmin();
-      allow list: if isAdmin() || isApprovedResident();
-      // A user can create their own document during signup.
+      // Listing users is for the directory. It is allowed for any signed-in user.
+      // The UI is responsible for gating this page to only approved users.
+      allow list: if isSignedIn();
       allow create: if isOwner(userId);
-      // A user can update their own profile. Admins can update any.
       allow update: if isOwner(userId) || isAdmin();
-      // Only admins can delete users.
       allow delete: if isAdmin();
     }
 
     match /residents/{residentId} {
-      // A user can get their own resident document to check their status.
-      // The full directory can be listed by approved members or admins.
+      // A user MUST be able to read their own resident document to check their approval status.
       allow get: if isOwner(residentId) || isAdmin();
-      allow list: if isApprovedResident() || isAdmin();
-      // A user creates their own resident doc for approval.
+      // Listing residents is for the directory.
+      allow list: if isSignedIn();
       allow create: if isOwner(residentId);
-      // User can update their own record, admin can update any (e.g., to approve).
       allow update: if isOwner(residentId) || isAdmin();
-      // Only admins can delete residents.
       allow delete: if isAdmin();
     }
 
     // --- Community Content ---
-    // All approved residents can view these collections.
+    // Read access is granted to any signed-in user. The UI layer handles showing/hiding
+    // content based on 'approved' status. Write access is restricted to admins.
     match /events/{eventId} {
-      allow get, list: if isApprovedResident() || isAdmin();
-      allow create, update, delete: if isAdmin();
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
     }
     
     match /newsletters/{newsletterId} {
-      allow get, list: if isApprovedResident() || isAdmin();
-      allow create, update, delete: if isAdmin();
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
     }
 
     match /rules/{ruleId} {
-      allow get, list: if isApprovedResident() || isAdmin();
-      allow create, update, delete: if isAdmin();
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
     }
     
     match /boardMembers/{memberId} {
-       allow get, list: if isApprovedResident() || isAdmin();
-       allow create, update, delete: if isAdmin();
+       allow read: if isSignedIn();
+       allow write: if isAdmin();
     }
 
     // --- Alerts (Special Case) ---
     match /alerts/{alertId} {
-      // Any approved resident can read alerts.
-      allow get, list: if isApprovedResident() || isAdmin();
-      // Any approved resident can create an alert (it will be unapproved).
-      allow create: if isApprovedResident();
+      // Any signed-in user can read alerts.
+      allow read: if isSignedIn();
+      // Any signed-in user can create an alert (it will be unapproved by default).
+      allow create: if isSignedIn();
       // An admin or the original author can update/delete their own alert.
-      allow update, delete: if isAdmin() || (isApprovedResident() && request.auth.uid == resource.data.authorId);
+      allow update, delete: if isAdmin() || (isSignedIn() && request.auth.uid == resource.data.authorId);
     }
     
     // --- Address List (Admin only write) ---

@@ -57,29 +57,35 @@ function AppLayoutClient({ children }: { children: React.ReactNode }) {
   const isLoading = isAuthLoading || isAppUserLoading;
 
   useEffect(() => {
-    if (!isLoading && !authUser) {
+    // Wait until all loading is finished before making any routing decisions.
+    if (isLoading) {
+      return;
+    }
+
+    // Case 1: No authenticated user found. Redirect to the login page.
+    if (!authUser) {
       router.replace("/");
+      return;
     }
     
-    // If the user is loaded and not approved, redirect them to the pending approval page.
-    // This creates a single gateway for all new/unapproved users.
-    if (!isLoading && authUser && !appUser.approved && pathname !== '/pending-approval') {
+    // After loading, we have the final user state (`appUser`). Now we can check the approval status.
+    // Case 2: The user is authenticated but not approved. They should be on the pending page.
+    if (!appUser.approved && pathname !== '/pending-approval') {
         router.replace('/pending-approval');
+        return;
     }
     
-    // If the user IS approved but they are on the pending page, move them to the dashboard.
-    if (!isLoading && appUser.approved && pathname === '/pending-approval') {
+    // Case 3: The user IS approved but somehow landed on the pending page. Move them to the dashboard.
+    if (appUser.approved && pathname === '/pending-approval') {
         router.replace('/dashboard');
+        return;
     }
 
   }, [isLoading, authUser, appUser, router, pathname]);
 
-  if (isLoading || (authUser && !appUser.approved && pathname !== '/pending-approval')) {
-    return <FullPageLoader />;
-  }
-
-  // If a user is not logged in, we show a loader while the effect redirects them.
-  if (!authUser) {
+  // Show a loader if data is still loading, if there's no auth user (while redirecting),
+  // or if the user is not approved and not on the one page they are allowed to see.
+  if (isLoading || !authUser || (!appUser.approved && pathname !== '/pending-approval')) {
     return <FullPageLoader />;
   }
   
@@ -92,6 +98,8 @@ function AppLayoutClient({ children }: { children: React.ReactNode }) {
     );
   }
 
+  // If we've passed all checks, the user is loaded, authenticated, and approved.
+  // Render the full application layout.
   return (
     <div className="grid min-h-screen w-full md:grid-cols-[220px_1fr] lg:grid-cols-[280px_1fr]">
       <div className="hidden border-r bg-sidebar md:block">
