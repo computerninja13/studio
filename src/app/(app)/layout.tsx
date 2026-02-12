@@ -59,7 +59,7 @@ function AppLayoutClient({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     // This effect handles redirects, but only *after* all loading is complete.
     if (isLoading) {
-      return; // Do nothing while data is loading.
+      return; // Do nothing while data is loading. This is the key fix.
     }
 
     // After loading, if there's no authenticated user, they must go to the login page.
