@@ -330,6 +330,8 @@ function DirectoryPageContents() {
 export default function DirectoryPage() {
     const { user, isLoading: isUserLoading } = useUser();
 
+    // The main layout now acts as a gatekeeper, so we only need to handle the loading state here.
+    // If this page renders, the user is guaranteed to be approved.
     if (isUserLoading) {
         return (
             <>
@@ -339,27 +341,6 @@ export default function DirectoryPage() {
                  <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                      {Array.from({ length: 8 }).map((_, i) => <ResidentCardSkeleton key={i} />)}
                  </div>
-            </>
-        )
-    }
-
-    if (!user || !user.approved) {
-        return (
-             <>
-                <div className="flex items-center justify-between gap-4">
-                    <h1 className="text-lg font-semibold md:text-2xl font-headline">Resident Directory</h1>
-                </div>
-                 <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed shadow-sm">
-                    <div className="flex flex-col items-center gap-1 text-center p-4">
-                        <h3 className="text-2xl font-bold tracking-tight">
-                        Access Denied
-                        </h3>
-                        <p className="text-sm text-muted-foreground">
-                        You must be an approved resident to view the directory.
-                        </p>
-                        {user && user.id !== 'anonymous' && !user.approved && <p className="text-xs text-muted-foreground mt-2">Your request to join is still pending approval.</p>}
-                    </div>
-                </div>
             </>
         )
     }

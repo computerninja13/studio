@@ -4,7 +4,6 @@
 import React, { createContext, useContext, useMemo, useState, useEffect } from "react";
 import { doc, setDoc } from 'firebase/firestore';
 import { useUser as useFirebaseAuth, useDoc, useFirebase, useMemoFirebase } from '@/firebase';
-import type { Resident } from "./residents-context";
 
 export type User = {
   id: string;
@@ -13,7 +12,6 @@ export type User = {
   avatar: string | null;
   role: 'admin' | 'user';
   phone?: string;
-  approved: boolean;
   notifications: {
     emailNotifications: boolean;
     notificationFrequency: 'immediately' | 'daily' | 'weekly' | 'never';
@@ -45,24 +43,17 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     if (!authUser?.uid || !firestore) return null;
     return doc(firestore, 'users', authUser.uid);
   }, [authUser?.uid, firestore]);
-  
-  const residentDocRef = useMemoFirebase(() => {
-    if (!authUser?.uid || !firestore) return null;
-    return doc(firestore, 'residents', authUser.uid);
-  }, [authUser?.uid, firestore]);
 
   const { data: profileData, isLoading: profileLoading } = useDoc<any>(userDocRef);
-  const { data: residentData, isLoading: residentLoading } = useDoc<Resident>(residentDocRef);
 
-  const isLoading = authLoading || profileLoading || residentLoading || !hasFinishedInitialLoad;
+  const isLoading = authLoading || profileLoading || !hasFinishedInitialLoad;
 
   useEffect(() => {
-    if (!authLoading && !profileLoading && !residentLoading) {
-      // This effect marks that the first wave of loading (auth, profile, resident) is complete.
-      // The main isLoading flag will stay true until this happens at least once.
+    if (!authLoading && !profileLoading) {
+      // This effect marks that the first wave of loading (auth, profile) is complete.
       setHasFinishedInitialLoad(true);
     }
-  }, [authLoading, profileLoading, residentLoading]);
+  }, [authLoading, profileLoading]);
 
   const user = useMemo<User | null>(() => {
     // Don't try to construct a user object until auth is resolved.
@@ -78,7 +69,6 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         avatar: authUser.photoURL || `https://picsum.photos/seed/${authUser.uid}/100/100`,
         role: 'user', 
         phone: authUser.phoneNumber || "",
-        approved: false, 
         notifications: { 
             emailNotifications: true,
             notificationFrequency: 'immediately',
@@ -100,14 +90,9 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         if (profileData.notifications) safeUser.notifications = { ...safeUser.notifications, ...profileData.notifications };
         if (profileData.subscriptions) safeUser.subscriptions = { ...safeUser.subscriptions, ...profileData.subscriptions };
     }
-    
-    // If resident data from Firestore is available, merge it.
-    if(residentData) {
-        if(typeof residentData.approved === 'boolean') safeUser.approved = residentData.approved;
-    }
 
     return safeUser;
-  }, [authUser, authLoading, profileData, residentData]);
+  }, [authUser, authLoading, profileData]);
 
   const updateProfile = (payload: Partial<User>) => {
     if (!userDocRef) return;

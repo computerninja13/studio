@@ -64,7 +64,7 @@ function AlertSkeleton() {
 
 function AlertsPageContents() {
   const { firestore } = useFirebase();
-  const { user } = useUser(); // We know user is valid here
+  const { user } = useUser();
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   
@@ -107,7 +107,7 @@ function AlertsPageContents() {
       });
       return;
     }
-     if (!firestore || !user || user.id === 'anonymous') {
+     if (!firestore || !user) {
       toast({
         title: "Authentication Error",
         description: "You must be logged in to create an alert.",
@@ -266,7 +266,7 @@ function AlertsPageContents() {
       </div>
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {alertsLoading && Array.from({length: 3}).map((_, i) => <AlertSkeleton key={i} />)}
-        {!alertsLoading && alerts && alerts.length > 0 ? alerts.map((alert) => (
+        {!alertsLoading && alerts && user && alerts.length > 0 ? alerts.map((alert) => (
           <Card
             key={alert.id}
             className="overflow-hidden transform transition-all duration-300 hover:shadow-xl hover:scale-105 flex flex-col"
@@ -356,8 +356,10 @@ function AlertsPageContents() {
 
 
 export default function AlertsPage() {
-  const { user, isLoading: isUserLoading } = useUser();
+  const { isLoading: isUserLoading } = useUser();
   
+  // The main layout now acts as a gatekeeper. We just need to show a loading state
+  // while the user context and approval status are being resolved.
   if (isUserLoading) {
       return (
         <>
@@ -372,29 +374,7 @@ export default function AlertsPage() {
         </>
       )
   }
-  
-  if (!user || !user.approved) {
-      return (
-        <>
-            <div className="flex items-center justify-between">
-                <h1 className="text-lg font-semibold md:text-2xl font-headline">
-                Neighborhood Alerts
-                </h1>
-            </div>
-            <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed shadow-sm">
-            <div className="flex flex-col items-center gap-1 text-center p-4">
-                <h3 className="text-2xl font-bold tracking-tight">
-                Access Denied
-                </h3>
-                <p className="text-sm text-muted-foreground">
-                You must be an approved resident to view neighborhood alerts.
-                </p>
-                {user && user.id !== 'anonymous' && !user.approved && <p className="text-xs text-muted-foreground mt-2">Your request to join is still pending approval.</p>}
-            </div>
-            </div>
-        </>
-      )
-  }
 
+  // If this page renders, the user is guaranteed to be approved.
   return <AlertsPageContents />;
 }
