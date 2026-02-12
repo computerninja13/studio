@@ -54,43 +54,38 @@ service cloud.firestore {
 
     match /addresses/{addressId} {
       // Any signed-in user can read the list of valid addresses for signup.
-      allow read: if isSignedIn();
-      // Any signed-in user can create an address during signup or initial admin setup.
-      allow create: if isSignedIn();
-      // Only admins can modify the address list after initial setup.
-      allow update, delete: if isAdmin();
+      // Any signed-in user can create or update an address during initial admin setup.
+      allow read, create, update: if isSignedIn();
+      // Only admins can delete addresses after initial setup.
+      allow delete: if isAdmin();
     }
 
     match /boardMembers/{memberId} {
       // Any signed-in user can read board member info.
-      allow read: if isSignedIn();
-      // Allow creation for any signed-in user (for seeding), but restrict updates/deletes to admins.
-      allow create: if isSignedIn();
-      allow update, delete: if isAdmin();
+      // Allow creation/updates for any signed-in user (for seeding), but restrict deletes to admins.
+      allow read, create, update: if isSignedIn();
+      allow delete: if isAdmin();
     }
 
     match /events/{eventId} {
       // Any signed-in user can read event info.
-      allow read: if isSignedIn();
-      // Allow creation for any signed-in user (for seeding), but restrict updates/deletes to admins.
-      allow create: if isSignedIn();
-      allow update, delete: if isAdmin();
+      // Allow creation/updates for any signed-in user (for seeding), but restrict deletes to admins.
+      allow read, create, update: if isSignedIn();
+      allow delete: if isAdmin();
     }
 
     match /newsletters/{newsletterId} {
       // Any signed-in user can read newsletters.
-      allow read: if isSignedIn();
-      // Allow creation for any signed-in user (for seeding), but restrict updates/deletes to admins.
-      allow create: if isSignedIn();
-      allow update, delete: if isAdmin();
+      // Allow creation/updates for any signed-in user (for seeding), but restrict deletes to admins.
+      allow read, create, update: if isSignedIn();
+      allow delete: if isAdmin();
     }
 
     match /rules/{ruleId} {
       // Any signed-in user can read rules.
-      allow read: if isSignedIn();
-      // Allow creation for any signed-in user (for seeding), but restrict updates/deletes to admins.
-      allow create: if isSignedIn();
-      allow update, delete: if isAdmin();
+      // Allow creation/updates for any signed-in user (for seeding), but restrict deletes to admins.
+      allow read, create, update: if isSignedIn();
+      allow delete: if isAdmin();
     }
   }
 }
