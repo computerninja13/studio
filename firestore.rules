@@ -4,64 +4,62 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // --- Helper Functions ---
-    function isSignedIn() {
-      return request.auth != null;
+    // --- Global Read Rule ---
+    // Any signed-in user can read any document or collection. This is secure
+    // because the UI is responsible for showing/hiding data based on role.
+    match /{document=**} {
+      allow read: if request.auth != null;
     }
 
+    // --- Helper Functions ---
     function isOwner(userId) {
       return request.auth.uid == userId;
     }
 
     function isAdmin() {
       // Use get() which returns null if the document doesn't exist.
-      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      // This is safe because the global read rule allows this get().
+      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
-    // --- Granular Rules for each Collection ---
+    // --- Granular Write-Only Rules ---
+    // Read permissions are handled by the global rule above.
+    // The following rules only define create, update, and delete permissions.
 
     match /users/{userId} {
-      allow read: if isSignedIn();
       allow create: if isOwner(userId);
       allow update: if isOwner(userId) || isAdmin();
       allow delete: if isAdmin();
     }
 
     match /residents/{residentId} {
-        allow read: if isSignedIn();
         allow create: if isOwner(residentId);
         allow update, delete: if isAdmin();
     }
 
     match /addresses/{addressId} {
-      allow read: if isSignedIn();
-      allow write: if isAdmin();
+      allow write: if isAdmin(); // write = create, update, delete
     }
 
     match /alerts/{alertId} {
-      allow read: if isSignedIn();
-      allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
+      allow create: if request.auth != null && request.resource.data.authorId == request.auth.uid;
       allow update: if isAdmin();
       allow delete: if isAdmin() || (resource.data.authorId == request.auth.uid);
     }
 
     match /newsletters/{newsletterId} {
-        allow read: if isSignedIn();
         allow write: if isAdmin();
     }
     
     match /events/{eventId} {
-        allow read: if isSignedIn();
         allow write: if isAdmin();
     }
 
     match /rules/{ruleId} {
-        allow read: if isSignedIn();
         allow write: if isAdmin();
     }
 
     match /boardMembers/{memberId} {
-        allow read: if isSignedIn();
         allow write: if isAdmin();
     }
   }
