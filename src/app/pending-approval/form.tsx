@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -27,7 +26,7 @@ import {
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { useToast } from '@/hooks/use-toast';
-import { useCollection, useFirebase } from '@/firebase';
+import { useCollection, useFirebase, useMemoFirebase, FirestorePermissionError, errorEmitter } from '@/firebase';
 import { useUser } from '@/context/user-context';
 import {
   doc,
@@ -35,7 +34,6 @@ import {
   collection,
   serverTimestamp,
 } from 'firebase/firestore';
-import { FirestorePermissionError, errorEmitter } from '@/firebase';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { Resident } from '@/context/residents-context';
 
@@ -51,10 +49,10 @@ export function PendingApprovalForm() {
     const [openAddressSelect, setOpenAddressSelect] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
-    const addressesQuery = useFirebase(firestore ? collection(firestore, 'addresses') : null);
+    const addressesQuery = useMemoFirebase(() => firestore ? collection(firestore, 'addresses') : null, [firestore]);
     const { data: addressDocs, isLoading: addressesLoading } = useCollection(addressesQuery);
     
-    const residentsQuery = useFirebase(firestore ? collection(firestore, 'residents') : null);
+    const residentsQuery = useMemoFirebase(() => firestore ? collection(firestore, 'residents') : null, [firestore]);
     const { data: residentDocs, isLoading: residentsLoading } = useCollection<Resident>(residentsQuery);
 
     const availableAddresses = (addressDocs && residentDocs)
