@@ -28,7 +28,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useToast } from '@/hooks/use-toast';
 import { useFirebase, useUser, useCollection, useMemoFirebase, FirestorePermissionError, errorEmitter } from '@/firebase';
-import { doc, setDoc, writeBatch, collection, query, where, getDocs, serverTimestamp, limit, updateDoc } from 'firebase/firestore';
+import { doc, setDoc, writeBatch, collection, query, where, getDocs, serverTimestamp, limit } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { User } from '@/context/user-context';
 
@@ -57,28 +57,25 @@ function PendingApprovalSkeleton() {
 function SuperAdminSetupView({ user }: { user: User }) {
     const { firestore } = useFirebase();
     const { toast } = useToast();
-    const router = useRouter();
+    const router = useRouter(); // Although we won't use it for redirection, it's good practice to have it available if needed.
 
     useEffect(() => {
-        if (!user || !user.id || user.id === 'anonymous') {
+        // Ensure user and firestore objects are fully loaded and valid before proceeding.
+        if (!user || user.id === 'anonymous' || !firestore) {
             return;
         }
         
         const prepareAdminAccount = async () => {
-            if (!firestore) {
-                 toast({ title: "Database Error", description: "Could not connect to the database.", variant: "destructive" });
-                 return;
-            }
-
-            const batch = writeBatch(firestore);
-
             const userDocRef = doc(firestore, 'users', user.id);
             const residentRef = doc(firestore, 'residents', user.id);
             const address = "7252 Wilkinson Drive NE";
             const addressRef = doc(firestore, 'addresses', address);
 
-            // Update user role to admin
-            batch.update(userDocRef, { role: 'admin' });
+            const batch = writeBatch(firestore);
+
+            // Use `set` with `merge: true` to robustly update or create the user role.
+            // This prevents errors if the document doesn't exist yet.
+            batch.set(userDocRef, { role: 'admin' }, { merge: true });
             
             // Create the resident document as approved
             const residentData = {
@@ -99,10 +96,13 @@ function SuperAdminSetupView({ user }: { user: User }) {
                 await batch.commit();
                 toast({
                     title: "Admin Account Created!",
-                    description: "Your account is set up. Redirecting to the dashboard...",
+                    description: "Your account has been set up. Redirecting...",
                 });
-                router.replace('/dashboard');
+                // DO NOT REDIRECT HERE. The AppLayout's useEffect will handle it
+                // reactively when it sees the `approved` status change in the UserContext.
+                // This prevents a navigation race condition.
             } catch (serverError) {
+                console.error("Admin setup batch write failed:", serverError);
                 const permissionError = new FirestorePermissionError({
                     path: 'BATCH_WRITE_ADMIN_SETUP',
                     operation: 'write',
@@ -112,15 +112,22 @@ function SuperAdminSetupView({ user }: { user: User }) {
                     },
                 });
                 errorEmitter.emit('permission-error', permissionError);
+                 toast({
+                    title: "Setup Failed",
+                    description: "Could not create the admin account due to a database error.",
+                    variant: "destructive"
+                });
             }
         };
 
+        // Use a short timeout to ensure the component has mounted and data is stable.
         const timer = setTimeout(() => {
             prepareAdminAccount();
         }, 500);
 
         return () => clearTimeout(timer);
-    }, [user, firestore, router, toast]);
+    // Add all dependencies to ensure the effect re-runs if any of them change.
+    }, [user, firestore, toast]);
 
     return (
       <Card className="w-full max-w-lg shadow-2xl">
