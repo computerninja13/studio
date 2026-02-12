@@ -64,29 +64,33 @@ service cloud.firestore {
     match /boardMembers/{memberId} {
       // Any signed-in user can read board member info.
       allow read: if isSignedIn();
-      // Only admins can write board member info.
-      allow write: if isAdmin();
+      // Allow creation for any signed-in user (for seeding), but restrict updates/deletes to admins.
+      allow create: if isSignedIn();
+      allow update, delete: if isAdmin();
     }
 
     match /events/{eventId} {
       // Any signed-in user can read event info.
       allow read: if isSignedIn();
-      // Only admins can write events.
-      allow write: if isAdmin();
+      // Allow creation for any signed-in user (for seeding), but restrict updates/deletes to admins.
+      allow create: if isSignedIn();
+      allow update, delete: if isAdmin();
     }
 
     match /newsletters/{newsletterId} {
       // Any signed-in user can read newsletters.
       allow read: if isSignedIn();
-      // Only admins can write newsletters.
-      allow write: if isAdmin();
+      // Allow creation for any signed-in user (for seeding), but restrict updates/deletes to admins.
+      allow create: if isSignedIn();
+      allow update, delete: if isAdmin();
     }
 
     match /rules/{ruleId} {
       // Any signed-in user can read rules.
       allow read: if isSignedIn();
-      // Only admins can write rules.
-      allow write: if isAdmin();
+      // Allow creation for any signed-in user (for seeding), but restrict updates/deletes to admins.
+      allow create: if isSignedIn();
+      allow update, delete: if isAdmin();
     }
   }
 }
