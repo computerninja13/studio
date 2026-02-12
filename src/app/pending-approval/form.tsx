@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { useToast } from '@/hooks/use-toast';
-import { useFirebase, useUser as useAuthUser } from '@/firebase';
+import { useFirebase, useUser as useAuthUser, FirestorePermissionError, errorEmitter } from '@/firebase';
 import {
   doc,
   writeBatch,
@@ -39,7 +39,6 @@ import {
   type Query,
   type DocumentReference,
 } from 'firebase/firestore';
-import { FirestorePermissionError, errorEmitter } from '@/firebase/errors';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Skeleton } from '@/components/ui/skeleton';
 import seedData from '@/lib/seed-data.json';
