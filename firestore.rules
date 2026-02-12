@@ -1,6 +1,9 @@
+
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
+
     // --- Helper Functions ---
     function isSignedIn() {
       return request.auth != null;
@@ -11,63 +14,60 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      // Use exists() for safety before accessing .data
-      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      // Use get() which returns null if the document doesn't exist.
+      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
-    // --- Collection-Specific Rules ---
+    // --- Global Read Rule ---
+    // Any signed-in user can read any document.
+    // The UI is responsible for showing/hiding data based on user role.
+    match /{document=**} {
+      allow read: if isSignedIn();
+    }
+
+    // --- Collection-Specific Write Rules ---
 
     match /users/{userId} {
-      // Let users read their own profile, let admins read any profile
-      allow get: if isSignedIn() && (isOwner(userId) || isAdmin());
-      // Let admins list all users for management
-      allow list: if isAdmin();
-      allow create: if isOwner(userId); // For signup
+      // Users can create their own account record.
+      allow create: if isOwner(userId);
+      // Users can update their own profile, admins can update any.
       allow update: if isOwner(userId) || isAdmin();
+      // Only admins can delete users.
       allow delete: if isAdmin();
     }
 
     match /residents/{residentId} {
-        // Any signed-in user can check their own resident doc or see others in the directory
-        allow read: if isSignedIn();
-        // Users can create their own resident request
+        // Users can create their own resident request.
         allow create: if isOwner(residentId);
-        // Only admins can approve (update) or delete residents
+        // Only admins can approve (update) or delete residents.
         allow update, delete: if isAdmin();
     }
 
-    // Addresses are readable by anyone signing up, but only writable by admins
     match /addresses/{addressId} {
-      allow read: if isSignedIn();
+      // Only admins can add/remove valid addresses.
       allow write: if isAdmin();
     }
-    
-    // Alerts are readable by any signed in user.
+
     match /alerts/{alertId} {
-      allow read: if isSignedIn();
-      // Users can create their own alerts
+      // Users can create their own alerts.
       allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
-      // Admins approve alerts (update), users can't.
-      // Admins or authors can delete.
+      // Admins approve alerts (update).
       allow update: if isAdmin();
+      // Admins or the original author can delete.
       allow delete: if isAdmin() || (resource.data.authorId == request.auth.uid);
     }
 
-    // All other content collections are readable by any signed-in user, but only writable by admins.
+    // All other content collections are only writable by admins.
     match /newsletters/{newsletterId} {
-        allow read: if isSignedIn();
         allow write: if isAdmin();
     }
     match /events/{eventId} {
-        allow read: if isSignedIn();
         allow write: if isAdmin();
     }
     match /rules/{ruleId} {
-        allow read: if isSignedIn();
         allow write: if isAdmin();
     }
     match /boardMembers/{memberId} {
-        allow read: if isSignedIn();
         allow write: if isAdmin();
     }
   }
