@@ -48,7 +48,7 @@ service cloud.firestore {
     // --- Public/Semi-Public Collections ---
     match /alerts/{alertId} {
       // Any signed-in user can read alerts. They are approved by admins before being public.
-      allow read: if isSignedIn();
+      allow get, list: if isSignedIn();
       // Any signed-in user can create an alert (it will be unapproved).
       allow create: if isSignedIn();
       // An admin or the original author can update/delete their own alert.
