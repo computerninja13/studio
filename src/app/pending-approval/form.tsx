@@ -28,7 +28,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useToast } from '@/hooks/use-toast';
 import { useFirebase, useUser, useCollection, useMemoFirebase, FirestorePermissionError, errorEmitter } from '@/firebase';
-import { doc, setDoc, writeBatch, collection, query, where, getDocs, limit, serverTimestamp } from 'firebase/firestore';
+import { doc, setDoc, writeBatch, collection, query, where, getDocs, serverTimestamp, limit } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { User } from '@/context/user-context';
 
@@ -60,11 +60,12 @@ function SuperAdminSetupView({ user }: { user: User }) {
     const router = useRouter();
 
     useEffect(() => {
+        // This effect should only run when we have a valid user to process.
+        if (!user || !user.id || user.id === 'anonymous') {
+            return; // Wait for a valid user prop. The effect will re-run when it changes.
+        }
+        
         const prepareAdminAccount = async () => {
-            if (!user || !user.id || user.id === 'anonymous') {
-                console.error("Attempted to prepare admin account without a valid user.");
-                return;
-            }
             if (!firestore) {
                  toast({ title: "Database Error", description: "Could not connect to the database.", variant: "destructive" });
                  return;
@@ -84,7 +85,7 @@ function SuperAdminSetupView({ user }: { user: User }) {
                 avatar: user.avatar,
                 phone: user.phone || "",
                 role: 'admin',
-                createdAt: new Date().toISOString(),
+                createdAt: serverTimestamp(),
                 notifications: { emailNotifications: true, notificationFrequency: "immediately" },
                 subscriptions: { newsletters: true, events: true, alerts: true },
             };
@@ -95,7 +96,7 @@ function SuperAdminSetupView({ user }: { user: User }) {
                 userId: user.id,
                 email: user.email,
                 name: user.name,
-                requestDate: new Date().toISOString(),
+                requestDate: serverTimestamp(),
             };
             
             batch.set(addressRef, {}, { merge: true });
@@ -126,10 +127,9 @@ function SuperAdminSetupView({ user }: { user: User }) {
         // Delay execution slightly to ensure all Firebase services are ready.
         const timer = setTimeout(() => {
             prepareAdminAccount();
-        }, 1000);
+        }, 500);
 
         return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [user, firestore, router, toast]);
 
     return (
@@ -284,6 +284,7 @@ function ApprovalFormStateController() {
     
     const approvedResidentsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
+        // We only need to know if the collection is empty or not
         return query(collection(firestore, 'residents'), where('approved', '==', true), limit(1));
     }, [firestore]);
     
@@ -330,5 +331,3 @@ export function PendingApprovalForm() {
     // This component now acts as a controller, deciding which view to show.
     return <ApprovalFormStateController />;
 }
-
-    
