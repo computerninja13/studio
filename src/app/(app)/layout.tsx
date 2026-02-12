@@ -64,7 +64,7 @@ function AppLayoutClient({ children }: { children: React.ReactNode }) {
     } else if (!user.approved && !isPendingPage) {
       router.replace('/pending-approval');
     } else if (user.approved && isPendingPage) {
-      router.replace('/dashboard');
+      router.replace('/profile');
     }
   }, [isLoading, user, pathname, router]);
 

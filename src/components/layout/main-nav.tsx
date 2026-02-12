@@ -13,12 +13,14 @@ import {
   Shield,
   Gavel,
   Users,
+  User,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { useUser } from "@/context/user-context";
 
 const navItems = [
+  { href: "/profile", icon: User, label: "Profile" },
   { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
   { href: "/directory", icon: BookUser, label: "Directory" },
   { href: "/board", icon: Users, label: "Board" },
