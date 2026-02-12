@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, ChevronsUpDown, Home, Shield, Loader2 } from "lucide-react";
+import { Check, ChevronsUpDown, Home, Loader2, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -27,10 +27,15 @@ import {
 import { cn } from "@/lib/utils";
 import { useToast } from '@/hooks/use-toast';
 import { useFirebase, useUser } from '@/firebase';
-import { doc, setDoc, writeBatch, collection, query, where, getDocs, serverTimestamp, limit, getDoc } from 'firebase/firestore';
+import { doc, setDoc, writeBatch, collection, query, where, getDocs, serverTimestamp, limit, getDoc, type Firestore } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
+import seedData from '@/lib/seed-data.json';
+import type { User } from '@/context/user-context';
 
-function PendingApprovalSkeleton() {
+
+// --- Sub-components for different states ---
+
+function LoadingView() {
     return (
         <Card className="w-full max-w-lg shadow-2xl">
             <CardHeader className="text-center">
@@ -48,65 +53,152 @@ function PendingApprovalSkeleton() {
                 </div>
             </CardContent>
         </Card>
-    )
+    );
 }
 
+function PendingMessageView() {
+     return (
+        <Card className="w-full max-w-lg shadow-2xl">
+          <CardHeader className="text-center">
+            <Home className="mx-auto h-12 w-12 text-primary" />
+            <CardTitle className="mt-4 text-2xl font-bold font-headline tracking-tight">
+              Request Sent!
+            </CardTitle>
+            <CardDescription>
+              Your request to join has been sent. You will be notified once an admin has approved your account.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="text-center">
+            <p className="text-muted-foreground mb-4">You can now close this page. We'll email you upon approval.</p>
+          </CardContent>
+        </Card>
+    );
+}
 
-export function PendingApprovalForm() {
-    const { firestore } = useFirebase();
-    const { user, isLoading: isUserLoading } = useUser();
+function SeedDatabaseView({ firestore, user }: { firestore: Firestore, user: User }) {
+    const [status, setStatus] = useState<'seeding' | 'done' | 'error'>('seeding');
     const { toast } = useToast();
     const router = useRouter();
 
-    const [view, setView] = useState('loading'); // 'loading', 'request_form', 'pending_message'
+    useEffect(() => {
+        const seedDatabase = async () => {
+            const batch = writeBatch(firestore);
+
+            // --- Seed Users ---
+            seedData.users.forEach((u) => {
+                const userData: Partial<typeof u> & {id: string, email: string} = { ...u, id: u.id, email: u.email };
+                if (userData.id === 'REPLACE_WITH_ADMIN_UID') {
+                    userData.id = user.id;
+                }
+                if (userData.email === 'REPLACE_WITH_ADMIN_EMAIL') {
+                    userData.email = user.email!;
+                }
+                const userRef = doc(firestore, 'users', userData.id);
+                batch.set(userRef, { ...userData, createdAt: serverTimestamp() }, { merge: true });
+            });
+
+            // --- Seed Residents ---
+            seedData.residents.forEach((r) => {
+                const residentData: Partial<typeof r> & {id: string, userId: string, name: string, email: string} = { ...r, id: r.id, userId: r.userId, name: r.name, email: r.email };
+                if (residentData.id === 'REPLACE_WITH_ADMIN_UID') {
+                    residentData.id = user.id;
+                    residentData.userId = user.id;
+                }
+                 if (residentData.email === 'REPLACE_WITH_ADMIN_EMAIL') {
+                    residentData.email = user.email!;
+                }
+                 if (residentData.name === 'Admin User') {
+                    residentData.name = user.name!;
+                }
+                const residentRef = doc(firestore, 'residents', residentData.id);
+                batch.set(residentRef, { ...residentData, requestDate: serverTimestamp() });
+            });
+
+            // --- Seed Other Collections ---
+            seedData.addresses.forEach(address => {
+                batch.set(doc(firestore, 'addresses', address), {});
+            });
+
+            seedData.rules.forEach(rule => {
+                batch.set(doc(firestore, 'rules', rule.id), rule);
+            });
+
+            seedData.events.forEach(event => {
+                batch.set(doc(firestore, 'events', event.id), event);
+            });
+            
+            seedData.newsletters.forEach(newsletter => {
+                batch.set(doc(firestore, 'newsletters', newsletter.id), newsletter);
+            });
+
+            try {
+                await batch.commit();
+                setStatus('done');
+            } catch (e) {
+                console.error("Database seeding failed:", e);
+                toast({title: "Setup Failed", description: "Could not initialize the database.", variant: "destructive"});
+                setStatus('error');
+            }
+        };
+
+        if (status === 'seeding') {
+            seedDatabase();
+        }
+    }, [firestore, user, status, toast]);
+
+    useEffect(() => {
+        if (status === 'done') {
+            router.refresh();
+        }
+    }, [status, router]);
+
+    return (
+        <Card className="w-full max-w-lg shadow-2xl">
+            <CardHeader className="text-center">
+                <Shield className="mx-auto h-12 w-12 text-primary" />
+                <CardTitle className="mt-4 text-2xl font-bold font-headline tracking-tight">
+                    Finalizing Admin Setup
+                </CardTitle>
+                <CardDescription>
+                    Please wait while we prepare your account and seed the database. This should only take a moment.
+                </CardDescription>
+            </CardHeader>
+            <CardContent className="text-center">
+                <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
+            </CardContent>
+        </Card>
+    );
+}
+
+function RequestAddressView({ firestore, user }: { firestore: Firestore, user: User }) {
+    const { toast } = useToast();
+    const [view, setView] = useState<'request_form' | 'pending_message'>('request_form');
     const [availableAddresses, setAvailableAddresses] = useState<string[]>([]);
     const [addressesLoading, setAddressesLoading] = useState(true);
     const [selectedAddress, setSelectedAddress] = useState("");
     const [openAddressSelect, setOpenAddressSelect] = useState(false);
 
-
-    useEffect(() => {
-        if (isUserLoading || !firestore || !user || user.id === 'anonymous') {
-            setView('loading');
-            return;
-        }
-
-        const determineState = async () => {
-            const residentDocRef = doc(firestore, 'residents', user.id);
-            const residentDocSnap = await getDoc(residentDocRef);
-
-            if (residentDocSnap.exists()) {
-                if (residentDocSnap.data().approved) {
-                    router.replace('/dashboard');
-                } else {
-                    setView('pending_message');
-                }
-            } else {
-                // User does not have a resident document, show the form to create one.
-                setView('request_form');
-                try {
-                    const addressesCollection = collection(firestore, 'addresses');
-                    const addressDocs = await getDocs(addressesCollection);
-                    setAvailableAddresses(addressDocs.docs.map(doc => doc.id).sort());
-                } catch (e) {
-                    console.error("Failed to fetch addresses:", e);
-                    toast({ title: "Error", description: "Could not load available addresses."});
-                } finally {
-                    setAddressesLoading(false);
-                }
+     useEffect(() => {
+        const fetchAddresses = async () => {
+            try {
+                const addressesCollection = collection(firestore, 'addresses');
+                const addressDocs = await getDocs(addressesCollection);
+                setAvailableAddresses(addressDocs.docs.map(doc => doc.id).sort());
+            } catch (e) {
+                console.error("Failed to fetch addresses:", e);
+                toast({ title: "Error", description: "Could not load available addresses."});
+            } finally {
+                setAddressesLoading(false);
             }
         };
-
-        determineState();
-
-    }, [isUserLoading, user, firestore, router, toast]);
+        fetchAddresses();
+    }, [firestore, toast]);
 
     const handleSubmitAddress = async () => {
         if (!selectedAddress) {
             toast({ title: "No Address Selected", description: "Please select your address.", variant: "destructive" });
             return;
         }
-        if (!firestore || !user) return;
 
         try {
             const q = query(collection(firestore, 'residents'), where("address", "==", selectedAddress));
@@ -135,77 +227,111 @@ export function PendingApprovalForm() {
              toast({ title: "Submission Failed", description: "Could not submit your request. Please try again.", variant: "destructive" });
         }
     }
-    
-    if (view === 'loading') {
-        return <PendingApprovalSkeleton />;
-    }
 
     if (view === 'pending_message') {
-         return (
-            <Card className="w-full max-w-lg shadow-2xl">
-              <CardHeader className="text-center">
-                <Home className="mx-auto h-12 w-12 text-primary" />
-                <CardTitle className="mt-4 text-2xl font-bold font-headline tracking-tight">
-                  Request Sent!
-                </CardTitle>
-                <CardDescription>
-                  Your request to join has been sent. You will be notified once an admin has approved your account.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="text-center">
-                <p className="text-muted-foreground mb-4">You can now close this page. We'll email you upon approval.</p>
-              </CardContent>
-            </Card>
-        );
-    }
-
-    if (view === 'request_form') {
-        return (
-            <Card className="w-full max-w-lg shadow-2xl">
-              <CardHeader className="text-center">
-                <Home className="mx-auto h-12 w-12 text-primary" />
-                <CardTitle className="mt-4 text-2xl font-bold font-headline tracking-tight">
-                  One Last Step!
-                </CardTitle>
-                <CardDescription>
-                  {`Welcome, ${user?.name}! To complete your registration, please select your address to request access.`}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                  <>
-                    <Popover open={openAddressSelect} onOpenChange={setOpenAddressSelect}>
-                      <PopoverTrigger asChild>
-                        <Button variant="outline" role="combobox" className="w-full justify-between" disabled={addressesLoading}>
-                          {selectedAddress ? selectedAddress : "Select address..."}
-                          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0">
-                        <Command>
-                          <CommandInput placeholder="Search address..." />
-                          <CommandList>
-                            <CommandEmpty>No address found.</CommandEmpty>
-                            <CommandGroup>
-                              {availableAddresses.map((address) => (
-                                <CommandItem key={address} value={address} onSelect={(currentValue) => { setSelectedAddress(currentValue); setOpenAddressSelect(false); }}>
-                                  <Check className={cn("mr-2 h-4 w-4", selectedAddress === address ? "opacity-100" : "opacity-0")}/>
-                                  {address}
-                                </CommandItem>
-                              ))}
-                            </CommandGroup>
-                          </CommandList>
-                        </Command>
-                      </PopoverContent>
-                    </Popover>
-                    <Button onClick={handleSubmitAddress} disabled={addressesLoading} className="w-full">
-                      {addressesLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Request to Join"}
-                    </Button>
-                  </>
-              </CardContent>
-            </Card>
-        );
+        return <PendingMessageView />;
     }
     
-    // Default fallback
-    return <PendingApprovalSkeleton />;
+    return (
+        <Card className="w-full max-w-lg shadow-2xl">
+            <CardHeader className="text-center">
+            <Home className="mx-auto h-12 w-12 text-primary" />
+            <CardTitle className="mt-4 text-2xl font-bold font-headline tracking-tight">
+                One Last Step!
+            </CardTitle>
+            <CardDescription>
+                {`Welcome, ${user?.name}! To complete your registration, please select your address to request access.`}
+            </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+                <Popover open={openAddressSelect} onOpenChange={setOpenAddressSelect}>
+                    <PopoverTrigger asChild>
+                    <Button variant="outline" role="combobox" className="w-full justify-between" disabled={addressesLoading}>
+                        {selectedAddress ? selectedAddress : "Select address..."}
+                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                    </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0">
+                    <Command>
+                        <CommandInput placeholder="Search address..." />
+                        <CommandList>
+                        <CommandEmpty>No address found.</CommandEmpty>
+                        <CommandGroup>
+                            {availableAddresses.map((address) => (
+                            <CommandItem key={address} value={address} onSelect={(currentValue) => { setSelectedAddress(currentValue); setOpenAddressSelect(false); }}>
+                                <Check className={cn("mr-2 h-4 w-4", selectedAddress === address ? "opacity-100" : "opacity-0")}/>
+                                {address}
+                            </CommandItem>
+                            ))}
+                        </CommandGroup>
+                        </CommandList>
+                    </Command>
+                    </PopoverContent>
+                </Popover>
+                <Button onClick={handleSubmitAddress} disabled={addressesLoading || !selectedAddress} className="w-full">
+                    {addressesLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Request to Join"}
+                </Button>
+            </CardContent>
+        </Card>
+    );
+}
+
+// --- Main Controller Component ---
+
+export function PendingApprovalForm() {
+    const { firestore, isUserLoading: isFirebaseLoading } = useFirebase();
+    const { user, isLoading: isAppUserLoading } = useUser();
+    const router = useRouter();
+    const [view, setView] = useState<'loading' | 'seed_database' | 'request_address' | 'pending_message'>('loading');
+
+    useEffect(() => {
+        const isLoading = isFirebaseLoading || isAppUserLoading;
+        if (isLoading || !firestore || !user || user.id === 'anonymous') {
+            setView('loading');
+            return;
+        }
+
+        const checkSystemState = async () => {
+            if (user.approved) {
+                router.replace('/dashboard');
+                return;
+            }
+
+            const residentDocRef = doc(firestore, 'residents', user.id);
+            const residentDocSnap = await getDoc(residentDocRef).catch(() => null);
+
+            if (residentDocSnap && residentDocSnap.exists()) {
+                setView('pending_message');
+                return;
+            }
+            
+            const anyResidentQuery = query(collection(firestore, 'residents'), limit(1));
+            const anyResidentSnap = await getDocs(anyResidentQuery);
+
+            if (anyResidentSnap.empty) {
+                setView('seed_database');
+            } else {
+                setView('request_address');
+            }
+        };
+
+        checkSystemState();
+
+    }, [isFirebaseLoading, isAppUserLoading, firestore, user, router]);
+
+
+    if (view === 'loading') {
+        return <LoadingView />;
+    }
+    if (view === 'seed_database' && firestore && user) {
+        return <SeedDatabaseView firestore={firestore} user={user} />;
+    }
+    if (view === 'request_address' && firestore && user) {
+        return <RequestAddressView firestore={firestore} user={user} />;
+    }
+    if (view === 'pending_message') {
+        return <PendingMessageView />;
+    }
+
+    return <LoadingView />;
 }
