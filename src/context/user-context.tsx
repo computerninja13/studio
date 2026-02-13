@@ -4,6 +4,7 @@
 import React, { createContext, useContext, useMemo, useState, useEffect } from "react";
 import { doc, setDoc } from 'firebase/firestore';
 import { useUser as useFirebaseAuth, useDoc, useFirebase, useMemoFirebase } from '@/firebase';
+import type { Resident } from "@/context/residents-context";
 
 export type User = {
   id: string;
@@ -12,6 +13,8 @@ export type User = {
   avatar: string | null;
   role: 'admin' | 'user';
   phone?: string;
+  isApproved: boolean;
+  isPending: boolean;
   notifications: {
     emailNotifications: boolean;
     notificationFrequency: 'immediately' | 'daily' | 'weekly' | 'never';
@@ -39,8 +42,11 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
 
   const userDocRef = useMemoFirebase(() => authUser?.uid && firestore ? doc(firestore, 'users', authUser.uid) : null, [authUser?.uid, firestore]);
   const { data: profileData, isLoading: profileLoading } = useDoc<any>(userDocRef);
+
+  const residentDocRef = useMemoFirebase(() => authUser?.uid && firestore ? doc(firestore, 'residents', authUser.uid) : null, [authUser?.uid, firestore]);
+  const { data: residentData, isLoading: residentLoading } = useDoc<Resident>(residentDocRef);
   
-  const isLoading = authLoading || (!!authUser && profileLoading);
+  const isLoading = authLoading || (!!authUser && (profileLoading || residentLoading));
 
   const user = useMemo<User | null>(() => {
     if (!authUser || isLoading) {
@@ -54,6 +60,8 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         avatar: authUser.photoURL || `https://picsum.photos/seed/${authUser.uid}/100/100`,
         role: 'user', 
         phone: authUser.phoneNumber || "",
+        isApproved: residentData?.approved === true,
+        isPending: residentData !== null && residentData?.approved === false,
         notifications: { 
             emailNotifications: true,
             notificationFrequency: 'immediately',
@@ -76,7 +84,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     }
 
     return safeUser;
-  }, [authUser, isLoading, profileData]);
+  }, [authUser, isLoading, profileData, residentData]);
 
   const updateProfile = (payload: Partial<User>) => {
     if (!userDocRef) return;

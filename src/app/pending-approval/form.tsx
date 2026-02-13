@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, ChevronsUpDown, Home, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -27,7 +27,7 @@ import {
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { useToast } from '@/hooks/use-toast';
-import { useCollection, useDoc, useFirebase, useMemoFirebase, FirestorePermissionError, errorEmitter } from '@/firebase';
+import { useCollection, useFirebase, FirestorePermissionError, errorEmitter, useMemoFirebase } from '@/firebase';
 import { useUser } from '@/context/user-context';
 import {
   doc,
@@ -60,19 +60,21 @@ function PendingApprovalSkeleton() {
 
 export function PendingApprovalForm() {
     const { firestore } = useFirebase();
-    const { user, isLoading: isUserLoading } = useUser();
+    const { user, isLoading } = useUser();
     const { toast } = useToast();
+    const router = useRouter();
 
     // State for the address selection form
     const [selectedAddress, setSelectedAddress] = useState("");
     const [openAddressSelect, setOpenAddressSelect] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
-    
-    // Check for an existing resident document for the current user.
-    const residentDocRef = useMemoFirebase(() => 
-        (firestore && user?.id) ? doc(firestore, 'residents', user.id) : null,
-    [firestore, user?.id]);
-    const { data: residentData, isLoading: isResidentLoading } = useDoc(residentDocRef);
+
+    // This effect handles redirecting an already approved user
+    useEffect(() => {
+        if (!isLoading && user?.isApproved) {
+            router.replace('/dashboard');
+        }
+    }, [isLoading, user, router]);
 
     // Fetch all addresses and all existing residents to determine which addresses are available.
     const addressesQuery = useMemoFirebase(() => firestore ? collection(firestore, 'addresses') : null, [firestore]);
@@ -132,8 +134,8 @@ export function PendingApprovalForm() {
                     title: "Request Sent!",
                     description: "Your request to join has been sent. You will be notified by email upon approval.",
                 });
-                // The onSnapshot listener in `useDoc` will automatically pick up the new `residentData`,
-                // causing this component to re-render and show the "Request Sent!" message.
+                // The useUser hook will automatically update its state, causing this component to re-render
+                // and show the "Request Sent!" message.
             })
             .catch((error) => {
                 if (error.code === 'permission-denied') {
@@ -153,13 +155,18 @@ export function PendingApprovalForm() {
             });
     };
     
-    const isLoading = isUserLoading || isResidentLoading || addressesLoading || residentsLoading;
-    if (isLoading) {
+    const isDataLoading = isLoading || addressesLoading || residentsLoading;
+    if (isDataLoading) {
         return <PendingApprovalSkeleton />
     }
 
-    // If a resident document already exists for this user, it means their request is pending.
-    if (residentData) {
+    if (!user) {
+        // This case should be handled by the main layout redirecting to login, but as a fallback:
+        return <PendingApprovalSkeleton />
+    }
+    
+    // User has submitted a request and is waiting for approval
+    if (user.isPending) {
       return (
           <Card className="w-full max-w-lg shadow-2xl text-center">
               <CardHeader>
@@ -177,47 +184,52 @@ export function PendingApprovalForm() {
       );
     }
     
-    // If no resident document exists, the user needs to select their address.
-    return (
-      <Card className="w-full max-w-lg shadow-2xl">
-          <CardHeader className="text-center">
-              <Home className="mx-auto h-12 w-12 text-primary" />
-              <CardTitle className="mt-4 text-2xl font-bold font-headline tracking-tight">
-                  One Last Step!
-              </CardTitle>
-              <CardDescription>
-                  {`Welcome, ${user?.name || 'New User'}! To complete your registration, please select your address to request access.`}
-              </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6">
-              <Popover open={openAddressSelect} onOpenChange={setOpenAddressSelect}>
-                  <PopoverTrigger asChild>
-                  <Button variant="outline" role="combobox" className="w-full justify-between">
-                      {selectedAddress ? selectedAddress : "Select address..."}
-                      <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+    // New user who needs to select their address
+    if (!user.isApproved && !user.isPending) {
+        return (
+          <Card className="w-full max-w-lg shadow-2xl">
+              <CardHeader className="text-center">
+                  <Home className="mx-auto h-12 w-12 text-primary" />
+                  <CardTitle className="mt-4 text-2xl font-bold font-headline tracking-tight">
+                      One Last Step!
+                  </CardTitle>
+                  <CardDescription>
+                      {`Welcome, ${user?.name || 'New User'}! To complete your registration, please select your address to request access.`}
+                  </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                  <Popover open={openAddressSelect} onOpenChange={setOpenAddressSelect}>
+                      <PopoverTrigger asChild>
+                      <Button variant="outline" role="combobox" className="w-full justify-between">
+                          {selectedAddress ? selectedAddress : "Select address..."}
+                          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                      </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0">
+                      <Command>
+                          <CommandInput placeholder="Search address..." />
+                          <CommandList>
+                          <CommandEmpty>No available addresses found.</CommandEmpty>
+                          <CommandGroup>
+                              {availableAddresses.map((address) => (
+                              <CommandItem key={address} value={address} onSelect={(currentValue) => { setSelectedAddress(currentValue); setOpenAddressSelect(false); }}>
+                                  <Check className={cn("mr-2 h-4 w-4", selectedAddress === address ? "opacity-100" : "opacity-0")}/>
+                                  {address}
+                              </CommandItem>
+                              ))}
+                          </CommandGroup>
+                          </CommandList>
+                      </Command>
+                      </PopoverContent>
+                  </Popover>
+                  <Button onClick={handleSubmitAddress} disabled={!selectedAddress || isSubmitting} className="w-full">
+                      {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Request to Join"}
                   </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0">
-                  <Command>
-                      <CommandInput placeholder="Search address..." />
-                      <CommandList>
-                      <CommandEmpty>No available addresses found.</CommandEmpty>
-                      <CommandGroup>
-                          {availableAddresses.map((address) => (
-                          <CommandItem key={address} value={address} onSelect={(currentValue) => { setSelectedAddress(currentValue); setOpenAddressSelect(false); }}>
-                              <Check className={cn("mr-2 h-4 w-4", selectedAddress === address ? "opacity-100" : "opacity-0")}/>
-                              {address}
-                          </CommandItem>
-                          ))}
-                      </CommandGroup>
-                      </CommandList>
-                  </Command>
-                  </PopoverContent>
-              </Popover>
-              <Button onClick={handleSubmitAddress} disabled={!selectedAddress || isSubmitting} className="w-full">
-                  {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Request to Join"}
-              </Button>
-          </CardContent>
-      </Card>
-    );
+              </CardContent>
+          </Card>
+        );
+    }
+    
+    // Fallback for the approved user case before the redirect effect kicks in
+    return <PendingApprovalSkeleton />;
 }
