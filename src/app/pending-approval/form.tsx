@@ -1,6 +1,7 @@
+
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, ChevronsUpDown, Home, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -26,7 +27,7 @@ import {
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { useToast } from '@/hooks/use-toast';
-import { useCollection, useFirebase, useMemoFirebase, FirestorePermissionError, errorEmitter } from '@/firebase';
+import { useCollection, useDoc, useFirebase, useMemoFirebase, FirestorePermissionError, errorEmitter } from '@/firebase';
 import { useUser } from '@/context/user-context';
 import {
   doc,
@@ -59,28 +60,31 @@ function PendingApprovalSkeleton() {
 
 export function PendingApprovalForm() {
     const { firestore } = useFirebase();
-    const { user, isLoading } = useUser();
-    const router = useRouter();
+    const { user, isLoading: isUserLoading } = useUser();
     const { toast } = useToast();
 
+    // State for the address selection form
     const [selectedAddress, setSelectedAddress] = useState("");
     const [openAddressSelect, setOpenAddressSelect] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    
+    // Check for an existing resident document for the current user.
+    const residentDocRef = useMemoFirebase(() => 
+        (firestore && user?.id) ? doc(firestore, 'residents', user.id) : null,
+    [firestore, user?.id]);
+    const { data: residentData, isLoading: isResidentLoading } = useDoc(residentDocRef);
 
-    // This data is for the address dropdown only
+    // Fetch all addresses and all existing residents to determine which addresses are available.
     const addressesQuery = useMemoFirebase(() => firestore ? collection(firestore, 'addresses') : null, [firestore]);
     const { data: addressDocs, isLoading: addressesLoading } = useCollection(addressesQuery);
     
-    // We get resident info from the useUser hook now, so we don't need to query the whole collection
     const residentsQuery = useMemoFirebase(() => firestore ? collection(firestore, 'residents') : null, [firestore]);
-    const { data: residentDocs, isLoading: residentsLoading } = useCollection(residentsQuery);
-
-    const availableAddresses = (addressDocs && residentDocs)
-      ? addressDocs.map(doc => doc.id).filter(address => !residentDocs.some(res => res.address === address)).sort()
-      : [];
+    const { data: allResidentDocs, isLoading: residentsLoading } = useCollection(residentsQuery);
     
-    // The main app layout is the gatekeeper and handles all redirects.
-    // This component no longer needs its own redirect logic.
+    // An address is available if it's in the addresses collection but not in use by any resident.
+    const availableAddresses = (addressDocs && allResidentDocs)
+      ? addressDocs.map(doc => doc.id).filter(address => !allResidentDocs.some(res => res.address === address)).sort()
+      : [];
     
     const handleSubmitAddress = () => {
         if (!selectedAddress) {
@@ -93,19 +97,21 @@ export function PendingApprovalForm() {
         
         const batch = writeBatch(firestore);
     
+        // 1. Create the new resident document
         const newResidentData = {
             id: user.id,
             name: user.name,
             email: user.email,
             phone: user.phone || null,
             address: selectedAddress,
-            approved: false,
+            approved: false, // New residents are not approved by default
             userId: user.id,
             requestDate: serverTimestamp(),
         };
         const newResidentDocRef = doc(firestore, 'residents', user.id);
         batch.set(newResidentDocRef, newResidentData);
     
+        // 2. Create/update the corresponding user document
         const userData = {
             id: user.id,
             name: user.name,
@@ -126,7 +132,8 @@ export function PendingApprovalForm() {
                     title: "Request Sent!",
                     description: "Your request to join has been sent. You will be notified by email upon approval.",
                 });
-                // The user object will update automatically via the context, showing the pending state.
+                // The onSnapshot listener in `useDoc` will automatically pick up the new `residentData`,
+                // causing this component to re-render and show the "Request Sent!" message.
             })
             .catch((error) => {
                 if (error.code === 'permission-denied') {
@@ -146,79 +153,71 @@ export function PendingApprovalForm() {
             });
     };
     
-    // isLoading now correctly waits for auth, user profile, and resident status
-    if (isLoading || addressesLoading || residentsLoading) {
+    const isLoading = isUserLoading || isResidentLoading || addressesLoading || residentsLoading;
+    if (isLoading) {
         return <PendingApprovalSkeleton />
     }
 
-    if (!user) {
-        // This case should be handled by the main layout redirecting to login, but as a fallback:
-        return <PendingApprovalSkeleton />
-    }
-
-    // If the user is somehow here but approved, the main layout will redirect them.
-    // We only need to handle the two non-approved states.
-
-    // STATE: User exists, but no resident record has been created for them yet.
-    if (!user.residentDocExists) {
+    // If a resident document already exists for this user, it means their request is pending.
+    if (residentData) {
       return (
-        <Card className="w-full max-w-lg shadow-2xl">
-            <CardHeader className="text-center">
-                <Home className="mx-auto h-12 w-12 text-primary" />
-                <CardTitle className="mt-4 text-2xl font-bold font-headline tracking-tight">
-                    One Last Step!
-                </CardTitle>
-                <CardDescription>
-                    {`Welcome, ${user.name}! To complete your registration, please select your address to request access.`}
-                </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-6">
-                <Popover open={openAddressSelect} onOpenChange={setOpenAddressSelect}>
-                    <PopoverTrigger asChild>
-                    <Button variant="outline" role="combobox" className="w-full justify-between">
-                        {selectedAddress ? selectedAddress : "Select address..."}
-                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                    </Button>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0">
-                    <Command>
-                        <CommandInput placeholder="Search address..." />
-                        <CommandList>
-                        <CommandEmpty>No available addresses found.</CommandEmpty>
-                        <CommandGroup>
-                            {availableAddresses.map((address) => (
-                            <CommandItem key={address} value={address} onSelect={(currentValue) => { setSelectedAddress(currentValue); setOpenAddressSelect(false); }}>
-                                <Check className={cn("mr-2 h-4 w-4", selectedAddress === address ? "opacity-100" : "opacity-0")}/>
-                                {address}
-                            </CommandItem>
-                            ))}
-                        </CommandGroup>
-                        </CommandList>
-                    </Command>
-                    </PopoverContent>
-                </Popover>
-                <Button onClick={handleSubmitAddress} disabled={!selectedAddress || isSubmitting} className="w-full">
-                    {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Request to Join"}
-                </Button>
-            </CardContent>
-        </Card>
+          <Card className="w-full max-w-lg shadow-2xl text-center">
+              <CardHeader>
+                  <Home className="mx-auto h-12 w-12 text-primary" />
+                  <CardTitle className="mt-4 text-2xl font-bold font-headline tracking-tight">
+                      Request Sent!
+                  </CardTitle>
+              </CardHeader>
+              <CardContent>
+                  <CardDescription>
+                      Your request to join has been sent. You will be notified by email once an admin has approved your account.
+                  </CardDescription>
+              </CardContent>
+          </Card>
       );
     }
     
-    // STATE: Resident record exists, but they are still pending approval.
+    // If no resident document exists, the user needs to select their address.
     return (
-        <Card className="w-full max-w-lg shadow-2xl text-center">
-            <CardHeader>
-                <Home className="mx-auto h-12 w-12 text-primary" />
-                <CardTitle className="mt-4 text-2xl font-bold font-headline tracking-tight">
-                    Request Sent!
-                </CardTitle>
-            </CardHeader>
-            <CardContent>
-                <CardDescription>
-                    Your request to join has been sent. You will be notified by email once an admin has approved your account.
-                </CardDescription>
-            </CardContent>
-        </Card>
+      <Card className="w-full max-w-lg shadow-2xl">
+          <CardHeader className="text-center">
+              <Home className="mx-auto h-12 w-12 text-primary" />
+              <CardTitle className="mt-4 text-2xl font-bold font-headline tracking-tight">
+                  One Last Step!
+              </CardTitle>
+              <CardDescription>
+                  {`Welcome, ${user?.name || 'New User'}! To complete your registration, please select your address to request access.`}
+              </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+              <Popover open={openAddressSelect} onOpenChange={setOpenAddressSelect}>
+                  <PopoverTrigger asChild>
+                  <Button variant="outline" role="combobox" className="w-full justify-between">
+                      {selectedAddress ? selectedAddress : "Select address..."}
+                      <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                  </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0">
+                  <Command>
+                      <CommandInput placeholder="Search address..." />
+                      <CommandList>
+                      <CommandEmpty>No available addresses found.</CommandEmpty>
+                      <CommandGroup>
+                          {availableAddresses.map((address) => (
+                          <CommandItem key={address} value={address} onSelect={(currentValue) => { setSelectedAddress(currentValue); setOpenAddressSelect(false); }}>
+                              <Check className={cn("mr-2 h-4 w-4", selectedAddress === address ? "opacity-100" : "opacity-0")}/>
+                              {address}
+                          </CommandItem>
+                          ))}
+                      </CommandGroup>
+                      </CommandList>
+                  </Command>
+                  </PopoverContent>
+              </Popover>
+              <Button onClick={handleSubmitAddress} disabled={!selectedAddress || isSubmitting} className="w-full">
+                  {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Request to Join"}
+              </Button>
+          </CardContent>
+      </Card>
     );
 }

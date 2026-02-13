@@ -12,6 +12,9 @@ import { Menu } from "lucide-react";
 import { useUser } from "@/context/user-context";
 import { useRouter, usePathname } from "next/navigation";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useDoc, useFirebase, useMemoFirebase } from "@/firebase";
+import { doc } from "firebase/firestore";
+import type { Resident } from "@/context/residents-context";
 
 function FullPageLoader() {
   return (
@@ -47,36 +50,50 @@ function FullPageLoader() {
 }
 
 function AppLayoutClient({ children }: { children: React.ReactNode }) {
-  const { user, isLoading } = useUser();
+  const { user, isLoading: isUserLoading } = useUser();
   const router = useRouter();
   const pathname = usePathname();
+  const { firestore } = useFirebase();
+
+  // Fetch the resident document to check for approval status.
+  const residentDocRef = useMemoFirebase(() => 
+    (firestore && user?.id) ? doc(firestore, 'residents', user.id) : null,
+  [firestore, user?.id]);
+  const { data: residentData, isLoading: isResidentLoading } = useDoc<Resident>(residentDocRef);
   
+  // The user is approved if the resident document exists and has `approved: true`.
+  const isApproved = residentData?.approved === true;
+
+  // The overall loading state is true until both the user and their resident status are fully loaded.
+  const isLoading = isUserLoading || (user && isResidentLoading);
+
   React.useEffect(() => {
+    // Wait until all data is fully loaded before making any routing decisions.
     if (isLoading) {
       return; 
     }
 
     const isPendingPage = pathname === '/pending-approval';
-    const isApproved = user?.approved === true;
 
     if (!user) {
+      // If there's no authenticated user, redirect to the login page.
       router.replace('/');
     } else if (!isApproved && !isPendingPage) {
+      // If the user is not approved and not already on the pending page, send them there.
       router.replace('/pending-approval');
     } else if (isApproved && isPendingPage) {
+      // If an approved user somehow lands on the pending page, send them to the dashboard.
       router.replace('/dashboard');
     }
-  }, [isLoading, user, pathname, router]);
+  }, [isLoading, user, isApproved, pathname, router]);
 
   // --- RENDER LOGIC ---
   if (isLoading) {
     return <FullPageLoader />;
   }
-
-  const isPendingPage = pathname === '/pending-approval';
-  const isApproved = user?.approved === true;
-
-  if (user && isApproved && !isPendingPage) {
+  
+  // Check if the user is approved. If they are, render the full app layout.
+  if (user && isApproved) {
     return (
       <div className="grid min-h-screen w-full md:grid-cols-[220px_1fr] lg:grid-cols-[280px_1fr]">
         <div className="hidden border-r bg-sidebar md:block">
@@ -127,7 +144,9 @@ function AppLayoutClient({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (user && !isApproved && isPendingPage) {
+  // If the user is not approved, they must be on the pending approval page.
+  // Render a minimal layout for that page.
+  if (user && !isApproved && pathname === '/pending-approval') {
     return (
       <div className="flex min-h-screen items-center justify-center p-4 bg-muted/40">
         {children}
@@ -135,6 +154,7 @@ function AppLayoutClient({ children }: { children: React.ReactNode }) {
     );
   }
   
+  // Fallback to the full page loader if none of the above conditions are met.
   return <FullPageLoader />;
 }
 
