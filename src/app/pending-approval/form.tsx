@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -98,6 +99,9 @@ export function PendingApprovalForm() {
         setIsSubmitting(true);
         
         const batch = writeBatch(firestore);
+
+        // This is the bootstrap logic for the first admin user.
+        const isAdmin = user.email === 'kari.hady13@gmail.com';
     
         // 1. Create the new resident document
         const newResidentData = {
@@ -106,7 +110,7 @@ export function PendingApprovalForm() {
             email: user.email,
             phone: user.phone || null,
             address: selectedAddress,
-            approved: false, // New residents are not approved by default
+            approved: isAdmin, // New residents are not approved by default, unless it's the admin.
             userId: user.id,
             requestDate: serverTimestamp(),
         };
@@ -120,7 +124,7 @@ export function PendingApprovalForm() {
             email: user.email,
             phone: user.phone || "",
             avatar: user.avatar || `https://picsum.photos/seed/${user.id}/100/100`,
-            role: 'user',
+            role: isAdmin ? 'admin' : 'user', // Set role to admin if email matches.
             notifications: { emailNotifications: true, notificationFrequency: "immediately" },
             subscriptions: { newsletters: true, events: true, alerts: true },
             createdAt: serverTimestamp(),
@@ -135,7 +139,8 @@ export function PendingApprovalForm() {
                     description: "Your request to join has been sent. You will be notified by email upon approval.",
                 });
                 // The useUser hook will automatically update its state, causing this component to re-render
-                // and show the "Request Sent!" message.
+                // and show the "Request Sent!" message. If the user is the admin, isApproved will be true
+                // and the useEffect will redirect to the dashboard.
             })
             .catch((error) => {
                 if (error.code === 'permission-denied') {
