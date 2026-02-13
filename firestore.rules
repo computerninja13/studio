@@ -11,57 +11,70 @@ service cloud.firestore {
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
-
-    function isAdmin() {
-      // This get() needs an explicit read rule on /users/{userId} to work.
-      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    
+    function getRole(userId) {
+      return get(/databases/$(database)/documents/users/$(userId)).data.role;
     }
 
-    // Explicitly grant read access to signed-in users for each collection.
-    // Write rules will be more specific.
+    function isAdmin() {
+      // This requires a user to be able to read their own user document.
+      return isSignedIn() && getRole(request.auth.uid) == 'admin';
+    }
+    
+    function isApprovedResident() {
+      // This requires that a user can read their own resident document to check their status.
+      return isSignedIn() && get(/databases/$(database)/documents/residents/$(request.auth.uid)).data.approved == true;
+    }
 
     match /users/{userId} {
-      allow read: if isSignedIn();
+      // A user can read their own doc. An approved resident can read other user docs (for the directory).
+      allow read: if isOwner(userId) || isApprovedResident();
+      // A user can update their own profile. An admin can update any profile.
       allow write: if isOwner(userId) || isAdmin();
     }
 
     match /addresses/{addressId} {
+      // Any signed-in user can read the list of valid addresses for signup.
       allow read: if isSignedIn();
       allow write: if isAdmin();
     }
 
     match /residents/{residentId} {
-      allow read: if isSignedIn();
-      // Only admins can approve or deny residents. Users can create their own resident doc.
+      // A user can create their own resident document to request approval.
       allow create: if isOwner(residentId);
+      // A user can read their own resident doc to check their status. Approved residents can read other resident docs (for the directory).
+      allow read: if isOwner(residentId) || isApprovedResident();
+      // Only an admin can approve/update a resident document.
       allow update: if isAdmin();
+      // Only an admin can delete a resident.
       allow delete: if isAdmin();
     }
 
     match /newsletters/{newsletterId} {
-      allow read: if isSignedIn();
+      allow read: if isApprovedResident();
       allow write: if isAdmin();
     }
 
     match /events/{eventId} {
-      allow read: if isSignedIn();
+      allow read: if isApprovedResident();
       allow write: if isAdmin();
     }
 
     match /alerts/{alertId} {
-      allow read: if isSignedIn();
+      allow read: if isApprovedResident();
       // Users can create alerts, but only admins can approve (update) or delete them.
+      // Users who created an alert should also be able to delete their own.
       allow create: if isSignedIn();
       allow update, delete: if isAdmin() || isOwner(request.resource.data.authorId);
     }
 
     match /rules/{ruleId} {
-      allow read: if isSignedIn();
+      allow read: if isApprovedResident();
       allow write: if isAdmin();
     }
 
     match /boardMembers/{residentId} {
-      allow read: if isSignedIn();
+      allow read: if isApprovedResident();
       allow write: if isAdmin();
     }
   }
