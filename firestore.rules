@@ -13,23 +13,28 @@ service cloud.firestore {
     }
     
     function getRole(userId) {
+      // This requires that a user can GET their OWN user document.
       return get(/databases/$(database)/documents/users/$(userId)).data.role;
     }
 
     function isAdmin() {
-      // This requires a user to be able to read their own user document.
+      // This also requires that a user can GET their OWN user document.
       return isSignedIn() && getRole(request.auth.uid) == 'admin';
     }
     
     function isApprovedResident() {
-      // This requires that a user can read their own resident document to check their status.
+      // This function depends on the GET rule for a user's OWN resident document.
+      // That rule MUST NOT be recursive.
       return isSignedIn() && get(/databases/$(database)/documents/residents/$(request.auth.uid)).data.approved == true;
     }
 
     match /users/{userId} {
-      // A user can read their own doc. An approved resident can read other user docs (for the directory).
-      allow read: if isOwner(userId) || isApprovedResident();
-      // A user can update their own profile. An admin can update any profile.
+      // A user can always GET their own user doc (e.g. for isAdmin to work).
+      // An approved resident can GET other user docs for the directory.
+      allow get: if isOwner(userId) || isApprovedResident();
+      // An approved resident can LIST all users for the directory.
+      allow list: if isApprovedResident();
+      // A user can update their own doc, or an admin can update any.
       allow write: if isOwner(userId) || isAdmin();
     }
 
@@ -42,8 +47,14 @@ service cloud.firestore {
     match /residents/{residentId} {
       // A user can create their own resident document to request approval.
       allow create: if isOwner(residentId);
-      // A user can read their own resident doc to check their status. Approved residents can read other resident docs (for the directory).
-      allow read: if isOwner(residentId) || isApprovedResident();
+
+      // A user can ALWAYS get their own resident document. This is the key to breaking the recursive loop.
+      // Admins can also get any resident document.
+      allow get: if isOwner(residentId) || isAdmin();
+      
+      // Approved residents can list the entire directory.
+      allow list: if isApprovedResident();
+
       // Only an admin can approve/update a resident document.
       allow update: if isAdmin();
       // Only an admin can delete a resident.
@@ -65,7 +76,8 @@ service cloud.firestore {
       // Users can create alerts, but only admins can approve (update) or delete them.
       // Users who created an alert should also be able to delete their own.
       allow create: if isSignedIn();
-      allow update, delete: if isAdmin() || isOwner(request.resource.data.authorId);
+      allow update: if isAdmin() || (isOwner(request.resource.data.authorId) && resource.data.approved == false);
+      allow delete: if isAdmin() || isOwner(request.resource.data.authorId);
     }
 
     match /rules/{ruleId} {
