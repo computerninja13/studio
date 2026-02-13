@@ -62,12 +62,12 @@ function AppLayoutClient({ children }: { children: React.ReactNode }) {
     if (!user && !isAuthPage) {
       // If no user and we're not on an auth page, go to login.
       router.replace('/');
-    } else if (user && !user.isApproved) {
+    } else if (user && !user.approved) {
         // If user exists but is not approved, go to pending page.
         if (pathname !== '/pending-approval') {
              router.replace('/pending-approval');
         }
-    } else if (user && user.isApproved && (pathname === '/pending-approval' || pathname === '/')) {
+    } else if (user && user.approved && (pathname === '/pending-approval' || pathname === '/')) {
         // If an approved user lands on the pending page or login page, send them to the dashboard.
         router.replace('/dashboard');
     }
@@ -80,7 +80,7 @@ function AppLayoutClient({ children }: { children: React.ReactNode }) {
   }
   
   // Render the full app layout for an approved user.
-  if (user && user.isApproved) {
+  if (user && user.approved) {
     return (
       <div className="grid min-h-screen w-full md:grid-cols-[220px_1fr] lg:grid-cols-[280px_1fr]">
         <div className="hidden border-r bg-sidebar md:block">
@@ -132,7 +132,7 @@ function AppLayoutClient({ children }: { children: React.ReactNode }) {
   }
 
   // Render a minimal layout for the pending approval page.
-  if (user && !user.isApproved && pathname === '/pending-approval') {
+  if (user && !user.approved && pathname === '/pending-approval') {
     return (
       <div className="flex min-h-screen items-center justify-center p-4 bg-muted/40">
         {children}
