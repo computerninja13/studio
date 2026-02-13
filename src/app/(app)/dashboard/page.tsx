@@ -192,7 +192,7 @@ function DashboardContents() {
     , [firestore]);
   
     const residentsQuery = useMemoFirebase(() => 
-        firestore ? query(collection(firestore, 'residents'), where('approved', '==', true)) : null
+        firestore ? query(collection(firestore, 'users'), where('approved', '==', true)) : null
     , [firestore]);
 
     const { data: recentAlerts, isLoading: recentAlertsLoading } = useCollection<Alert>(recentAlertsQuery);
