@@ -13,77 +13,78 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    function userExists(userId) {
-       return exists(/databases/$(database)/documents/users/$(userId));
-    }
-
-    function getUser(userId) {
-        return get(/databases/$(database)/documents/users/$(userId));
+    function getUserData() {
+        // This function is safe to call within other rules because the `users` collection
+        // has a rule "allow get: if isOwner(userId);" which guarantees a user can always read their own document.
+        return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
 
     function isApprovedUser() {
-      return isSignedIn() &&
-        userExists(request.auth.uid) &&
-        getUser(request.auth.uid).data.approved == true;
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && getUserData().approved == true;
     }
 
     function isAdmin() {
-      return isSignedIn() &&
-        userExists(request.auth.uid) &&
-        getUser(request.auth.uid).data.role == 'admin';
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && getUserData().role == 'admin';
     }
     
     // --- Collection Rules ---
 
     match /users/{userId} {
-      // A user can create their own user document during signup/address selection.
+      // CREATE: A user can create their own user document during signup.
       allow create: if isOwner(userId);
 
-      // A user can always get their own document. Admins can get any.
+      // READ (GET): A user can always read their own document. This is the crucial, non-recursive rule.
+      // An admin can also read any other user's document.
       allow get: if isOwner(userId) || isAdmin();
-      
-      // Admins and approved users can list all users for the directory.
+
+      // READ (LIST): Approved users and admins can list all users for the resident directory.
       allow list: if isApprovedUser() || isAdmin();
-      
-      // A user can update their own doc (for profile changes).
-      // An admin can update any doc (to approve users, change roles).
+
+      // UPDATE: A user can update their own profile. An admin can update any user's profile.
       allow update: if isOwner(userId) || isAdmin();
 
-      // Only admins can delete users.
+      // DELETE: Only an admin can delete users.
       allow delete: if isAdmin();
     }
 
     match /addresses/{addressId} {
-      // Any signed-in user can read the list of valid addresses for signup.
+      // Any signed-in user can read the list of valid addresses for signup. Admins can manage the list.
       allow read: if isSignedIn();
       allow write: if isAdmin();
     }
 
     match /newsletters/{newsletterId} {
+      // Approved users and admins can read newsletters.
       allow read: if isApprovedUser() || isAdmin();
       allow write: if isAdmin();
     }
 
     match /events/{eventId} {
+      // Approved users and admins can read events.
       allow read: if isApprovedUser() || isAdmin();
       allow write: if isAdmin();
     }
 
     match /alerts/{alertId} {
+      // Approved users and admins can read alerts.
       allow read: if isApprovedUser() || isAdmin();
-      // Users can create alerts, but only admins can approve (update) or delete them.
-      // Users who created an alert should also be able to delete their own.
+      
+      // Any signed-in user can create an alert (which is then unapproved).
       allow create: if isSignedIn();
+      
+      // An admin or the author of an alert can update or delete it.
       allow update: if isAdmin() || (request.auth.uid == resource.data.authorId);
       allow delete: if isAdmin() || (request.auth.uid == resource.data.authorId);
     }
 
     match /rules/{ruleId} {
+      // Approved users and admins can read rules.
       allow read: if isApprovedUser() || isAdmin();
       allow write: if isAdmin();
     }
 
     match /boardMembers/{userId} {
+      // Approved users and admins can read board member info.
       allow read: if isApprovedUser() || isAdmin();
       allow write: if isAdmin();
     }
