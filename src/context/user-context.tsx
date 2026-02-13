@@ -40,34 +40,23 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
   const { user: authUser, isUserLoading: authLoading } = useFirebaseAuth();
   const { firestore } = useFirebase();
 
-  const [hasFinishedInitialLoad, setHasFinishedInitialLoad] = useState(false);
-
-  const userDocRef = useMemoFirebase(() => {
-    if (!authUser?.uid || !firestore) return null;
-    return doc(firestore, 'users', authUser.uid);
-  }, [authUser?.uid, firestore]);
-
-  const residentDocRef = useMemoFirebase(() => {
-    if (!authUser?.uid || !firestore) return null;
-    return doc(firestore, 'residents', authUser.uid);
-  }, [authUser?.uid, firestore]);
+  const userDocRef = useMemoFirebase(() => authUser?.uid && firestore ? doc(firestore, 'users', authUser.uid) : null, [authUser?.uid, firestore]);
+  const residentDocRef = useMemoFirebase(() => authUser?.uid && firestore ? doc(firestore, 'residents', authUser.uid) : null, [authUser?.uid, firestore]);
 
   const { data: profileData, isLoading: profileLoading } = useDoc<any>(userDocRef);
   const { data: residentData, isLoading: residentLoading } = useDoc<Resident>(residentDocRef);
-
-  const isLoading = authLoading || profileLoading || residentLoading || !hasFinishedInitialLoad;
-
-  useEffect(() => {
-    if (!authLoading && !profileLoading && !residentLoading) {
-      setHasFinishedInitialLoad(true);
-    }
-  }, [authLoading, profileLoading, residentLoading]);
+  
+  // Overall loading is true if auth is loading, or if we have an auth user but are still waiting on their DB records.
+  const isLoading = authLoading || (!!authUser && (profileLoading || residentLoading));
 
   const user = useMemo<User | null>(() => {
-    if (authLoading || !authUser) {
+    // Don't construct the user object if authUser is missing OR if we are still loading the associated documents.
+    // This prevents a partial user object from ever being created.
+    if (!authUser || isLoading) {
       return null;
     }
-    
+
+    // Now we know all data sources are settled. We can safely build the complete user object.
     const safeUser: User = {
         id: authUser.uid,
         email: authUser.email || "",
@@ -99,7 +88,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     }
 
     return safeUser;
-  }, [authUser, authLoading, profileData, residentData]);
+  }, [authUser, isLoading, profileLoading, residentLoading, profileData, residentData]);
 
   const updateProfile = (payload: Partial<User>) => {
     if (!userDocRef) return;
@@ -111,9 +100,11 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
       setDoc(userDocRef, { [key]: payload }, { merge: true });
   }
 
+  // The context value. The `isLoading` flag is now the single source of truth for the loading state.
+  // The `user` object will be null until `isLoading` is false.
   const value = {
     user,
-    isLoading,
+    isLoading: isLoading || (!!authUser && !user),
     updateProfile,
     updateNotificationSettings: (payload: Partial<User['notifications']>) => updateSettings(payload, 'notifications'),
     updateSubscriptionSettings: (payload: Partial<User['subscriptions']>) => updateSettings(payload, 'subscriptions')
