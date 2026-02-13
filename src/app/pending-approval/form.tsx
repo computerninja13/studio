@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { useToast } from '@/hooks/use-toast';
-import { useCollection, useFirebase, useMemoFirebase, FirestorePermissionError, errorEmitter } from '@/firebase';
+import { useCollection, useFirebase, useMemoFirebase, FirestorePermissionError, errorEmitter, useDoc } from '@/firebase';
 import { useUser } from '@/context/user-context';
 import {
   doc,
@@ -43,8 +43,21 @@ export function PendingApprovalForm() {
     const router = useRouter();
     const { toast } = useToast();
 
-    // This form is now only for new users selecting an address.
-    // The main layout handles all routing and status checks.
+    // Directly check the current user's resident status on this page to handle any state.
+    const residentDocRef = useMemoFirebase(() => {
+        if (!user?.id || !firestore) return null;
+        return doc(firestore, 'residents', user.id);
+    }, [user?.id, firestore]);
+    const { data: residentData, isLoading: isResidentLoading } = useDoc<Resident>(residentDocRef);
+
+    useEffect(() => {
+        // If the resident document shows they are approved, the user should not be here.
+        // Redirect them to the dashboard immediately to break any potential redirect loops.
+        if (residentData && residentData.approved) {
+            router.replace('/dashboard');
+        }
+    }, [residentData, router]);
+
     const [selectedAddress, setSelectedAddress] = useState("");
     const [openAddressSelect, setOpenAddressSelect] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -59,7 +72,7 @@ export function PendingApprovalForm() {
       ? addressDocs.map(doc => doc.id).filter(address => !residentDocs.some(res => res.address === address)).sort()
       : [];
 
-    const isLoading = isUserLoading || addressesLoading || residentsLoading;
+    const isLoading = isUserLoading || isResidentLoading || addressesLoading || residentsLoading;
     
     const handleSubmitAddress = () => {
         if (!selectedAddress) {
@@ -72,7 +85,7 @@ export function PendingApprovalForm() {
         
         const batch = writeBatch(firestore);
     
-        const residentData = {
+        const newResidentData = {
             id: user.id,
             name: user.name,
             email: user.email,
@@ -82,11 +95,9 @@ export function PendingApprovalForm() {
             userId: user.id,
             requestDate: serverTimestamp(),
         };
-        const residentDocRef = doc(firestore, 'residents', user.id);
-        batch.set(residentDocRef, residentData);
+        const newResidentDocRef = doc(firestore, 'residents', user.id);
+        batch.set(newResidentDocRef, newResidentData);
     
-        // Only create the user document if it doesn't exist.
-        // In a normal flow, the user might already have an auth record but no DB record.
         const userData = {
             id: user.id,
             name: user.name,
@@ -99,18 +110,14 @@ export function PendingApprovalForm() {
             createdAt: serverTimestamp(),
         };
         const userDocRef = doc(firestore, 'users', user.id);
-        batch.set(userDocRef, userData, { merge: true }); // Merge to avoid overwriting existing data if any
+        batch.set(userDocRef, userData, { merge: true });
     
         batch.commit()
             .then(() => {
-                // After successful submission, the user will be in a "pending" state.
-                // The main layout's logic will now correctly handle this state on the next load,
-                // showing the pending message until an admin approves them.
                 toast({
                     title: "Request Sent!",
                     description: "Your request to join has been sent. You will be notified by email upon approval.",
                 });
-                // We can't just switch view here anymore. A reload will trigger the layout's gatekeeper.
                 window.location.reload();
             })
             .catch((error) => {
@@ -118,7 +125,7 @@ export function PendingApprovalForm() {
                     const fsError = new FirestorePermissionError({
                         operation: 'write',
                         path: `batch write to users/${user.id} and residents/${user.id}`,
-                        requestResourceData: { user: userData, resident: residentData }
+                        requestResourceData: { user: userData, resident: newResidentData }
                     });
                     errorEmitter.emit('permission-error', fsError);
                 } else {
@@ -131,7 +138,8 @@ export function PendingApprovalForm() {
             });
     };
     
-    if (isLoading) {
+    // While loading any data or if the user is approved (and redirecting), show a skeleton loader.
+    if (isLoading || (residentData && residentData.approved)) {
         return (
              <Card className="w-full max-w-lg shadow-2xl">
                 <CardHeader className="text-center">
@@ -152,7 +160,9 @@ export function PendingApprovalForm() {
         )
     }
 
-    return (
+    // STATE: New User. If no resident data exists, they need to pick an address.
+    if (!residentData) {
+      return (
         <Card className="w-full max-w-lg shadow-2xl">
             <CardHeader className="text-center">
                 <Home className="mx-auto h-12 w-12 text-primary" />
@@ -191,6 +201,24 @@ export function PendingApprovalForm() {
                 <Button onClick={handleSubmitAddress} disabled={!selectedAddress || isSubmitting} className="w-full">
                     {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Request to Join"}
                 </Button>
+            </CardContent>
+        </Card>
+      );
+    }
+    
+    // STATE: Pending User. If resident data exists but is not approved, show a "pending" message.
+    return (
+        <Card className="w-full max-w-lg shadow-2xl text-center">
+            <CardHeader>
+                <Home className="mx-auto h-12 w-12 text-primary" />
+                <CardTitle className="mt-4 text-2xl font-bold font-headline tracking-tight">
+                    Request Sent!
+                </CardTitle>
+            </CardHeader>
+            <CardContent>
+                <CardDescription>
+                    Your request to join has been sent. You will be notified by email once an admin has approved your account.
+                </CardDescription>
             </CardContent>
         </Card>
     );
