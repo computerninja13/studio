@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -26,7 +27,7 @@ import {
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { useToast } from '@/hooks/use-toast';
-import { useCollection, useFirebase, useMemoFirebase, FirestorePermissionError, errorEmitter, useDoc } from '@/firebase';
+import { useCollection, useFirebase, useMemoFirebase, FirestorePermissionError, errorEmitter } from '@/firebase';
 import { useUser } from '@/context/user-context';
 import {
   doc,
@@ -37,42 +38,52 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import type { Resident } from '@/context/residents-context';
 
+function PendingApprovalSkeleton() {
+    return (
+         <Card className="w-full max-w-lg shadow-2xl">
+            <CardHeader className="text-center">
+                <Home className="mx-auto h-12 w-12 text-primary" />
+                <Skeleton className="h-8 w-48 mx-auto mt-4" />
+                <Skeleton className="h-4 w-full max-w-sm mx-auto mt-2" />
+            </CardHeader>
+            <CardContent>
+                <div className="space-y-6">
+                    <div className="space-y-2">
+                        <Skeleton className="h-4 w-32" />
+                        <Skeleton className="h-10 w-full" />
+                    </div>
+                    <Skeleton className="h-10 w-full" />
+                </div>
+            </CardContent>
+        </Card>
+    )
+}
+
 export function PendingApprovalForm() {
     const { firestore } = useFirebase();
-    const { user, isLoading: isUserLoading } = useUser();
+    const { user, isLoading } = useUser();
     const router = useRouter();
     const { toast } = useToast();
-
-    // Directly check the current user's resident status on this page to handle any state.
-    const residentDocRef = useMemoFirebase(() => {
-        if (!user?.id || !firestore) return null;
-        return doc(firestore, 'residents', user.id);
-    }, [user?.id, firestore]);
-    const { data: residentData, isLoading: isResidentLoading } = useDoc<Resident>(residentDocRef);
-
-    useEffect(() => {
-        // If the resident document shows they are approved, the user should not be here.
-        // Redirect them to the dashboard immediately to break any potential redirect loops.
-        if (residentData && residentData.approved) {
-            router.replace('/dashboard');
-        }
-    }, [residentData, router]);
 
     const [selectedAddress, setSelectedAddress] = useState("");
     const [openAddressSelect, setOpenAddressSelect] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
+    // This data is for the address dropdown only
     const addressesQuery = useMemoFirebase(() => firestore ? collection(firestore, 'addresses') : null, [firestore]);
     const { data: addressDocs, isLoading: addressesLoading } = useCollection(addressesQuery);
-    
     const residentsQuery = useMemoFirebase(() => firestore ? collection(firestore, 'residents') : null, [firestore]);
     const { data: residentDocs, isLoading: residentsLoading } = useCollection<Resident>(residentsQuery);
 
     const availableAddresses = (addressDocs && residentDocs)
       ? addressDocs.map(doc => doc.id).filter(address => !residentDocs.some(res => res.address === address)).sort()
       : [];
-
-    const isLoading = isUserLoading || isResidentLoading || addressesLoading || residentsLoading;
+    
+    useEffect(() => {
+        if (user && user.approved) {
+            router.replace('/dashboard');
+        }
+    }, [user, router]);
     
     const handleSubmitAddress = () => {
         if (!selectedAddress) {
@@ -118,7 +129,7 @@ export function PendingApprovalForm() {
                     title: "Request Sent!",
                     description: "Your request to join has been sent. You will be notified by email upon approval.",
                 });
-                window.location.reload();
+                // The user object will update automatically via the context, showing the pending state.
             })
             .catch((error) => {
                 if (error.code === 'permission-denied') {
@@ -138,30 +149,17 @@ export function PendingApprovalForm() {
             });
     };
     
-    // While loading any data or if the user is approved (and redirecting), show a skeleton loader.
-    if (isLoading || (residentData && residentData.approved)) {
-        return (
-             <Card className="w-full max-w-lg shadow-2xl">
-                <CardHeader className="text-center">
-                    <Home className="mx-auto h-12 w-12 text-primary" />
-                    <Skeleton className="h-8 w-48 mx-auto mt-4" />
-                    <Skeleton className="h-4 w-full max-w-sm mx-auto mt-2" />
-                </CardHeader>
-                <CardContent>
-                    <div className="space-y-6">
-                        <div className="space-y-2">
-                            <Skeleton className="h-4 w-32" />
-                            <Skeleton className="h-10 w-full" />
-                        </div>
-                        <Skeleton className="h-10 w-full" />
-                    </div>
-                </CardContent>
-            </Card>
-        )
+    if (isLoading || addressesLoading || residentsLoading) {
+        return <PendingApprovalSkeleton />
     }
 
-    // STATE: New User. If no resident data exists, they need to pick an address.
-    if (!residentData) {
+    if (!user) {
+        // This case should be handled by the main layout redirecting to login, but as a fallback:
+        return <PendingApprovalSkeleton />
+    }
+
+    // STATE: User exists, but no resident record has been created for them yet.
+    if (!user.residentDocExists) {
       return (
         <Card className="w-full max-w-lg shadow-2xl">
             <CardHeader className="text-center">
@@ -170,7 +168,7 @@ export function PendingApprovalForm() {
                     One Last Step!
                 </CardTitle>
                 <CardDescription>
-                    {`Welcome, ${user?.name || 'Guest'}! To complete your registration, please select your address to request access.`}
+                    {`Welcome, ${user.name}! To complete your registration, please select your address to request access.`}
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
@@ -206,7 +204,7 @@ export function PendingApprovalForm() {
       );
     }
     
-    // STATE: Pending User. If resident data exists but is not approved, show a "pending" message.
+    // STATE: Resident record exists, but they are still pending approval.
     return (
         <Card className="w-full max-w-lg shadow-2xl text-center">
             <CardHeader>

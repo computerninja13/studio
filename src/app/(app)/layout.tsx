@@ -12,9 +12,6 @@ import { Menu } from "lucide-react";
 import { useUser } from "@/context/user-context";
 import { useRouter, usePathname } from "next/navigation";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useDoc, useFirebase, useMemoFirebase } from "@/firebase";
-import type { Resident } from "@/context/residents-context";
-import { doc } from "firebase/firestore";
 
 function FullPageLoader() {
   return (
@@ -50,56 +47,35 @@ function FullPageLoader() {
 }
 
 function AppLayoutClient({ children }: { children: React.ReactNode }) {
-  const { user, isLoading: isUserLoading } = useUser();
-  const { firestore } = useFirebase();
+  const { user, isLoading } = useUser();
   const router = useRouter();
   const pathname = usePathname();
-
-  // This layout is now the gatekeeper. It fetches the resident document itself.
-  const residentDocRef = useMemoFirebase(() => {
-    if (!user?.id || !firestore) return null;
-    return doc(firestore, 'residents', user.id);
-  }, [user?.id, firestore]);
-
-  const { data: residentData, isLoading: isResidentLoading } = useDoc<Resident>(residentDocRef);
-
-  // The overall loading state depends on the user identity AND their resident status.
-  const isLoading = isUserLoading || isResidentLoading;
   
   React.useEffect(() => {
-    // Wait until all authentication and authorization data has been loaded.
     if (isLoading) {
       return; 
     }
 
     const isPendingPage = pathname === '/pending-approval';
-    const isApproved = residentData?.approved === true;
+    const isApproved = user?.approved === true;
 
-    if (!user || user.id === 'anonymous') {
-      // If there's no authenticated user at all, send them to the public login page.
+    if (!user) {
       router.replace('/');
     } else if (!isApproved && !isPendingPage) {
-      // If the user is logged in but NOT approved, they must be on the pending page.
       router.replace('/pending-approval');
     } else if (isApproved && isPendingPage) {
-      // If an approved user somehow lands on the pending page, send them to the dashboard.
       router.replace('/dashboard');
     }
-  }, [isLoading, user, residentData, pathname, router]);
+  }, [isLoading, user, pathname, router]);
 
   // --- RENDER LOGIC ---
-  // This logic is now conservative. It only shows content when it's certain the user
-  // should be there. In all other cases, it shows a loader while the useEffect handles redirection.
-
-  // 1. While any data is loading, always show a full page loader.
   if (isLoading) {
     return <FullPageLoader />;
   }
 
   const isPendingPage = pathname === '/pending-approval';
-  const isApproved = residentData?.approved === true;
+  const isApproved = user?.approved === true;
 
-  // 2. If user is approved AND they are on a valid, protected page, show the full app.
   if (user && isApproved && !isPendingPage) {
     return (
       <div className="grid min-h-screen w-full md:grid-cols-[220px_1fr] lg:grid-cols-[280px_1fr]">
@@ -151,7 +127,6 @@ function AppLayoutClient({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // 3. If user is not approved AND they are on the correct pending page, show that page.
   if (user && !isApproved && isPendingPage) {
     return (
       <div className="flex min-h-screen items-center justify-center p-4 bg-muted/40">
@@ -160,8 +135,6 @@ function AppLayoutClient({ children }: { children: React.ReactNode }) {
     );
   }
   
-  // 4. For all other cases (e.g., login transition, redirecting),
-  // show a loader to prevent any content flash. The useEffect is handling the redirect.
   return <FullPageLoader />;
 }
 

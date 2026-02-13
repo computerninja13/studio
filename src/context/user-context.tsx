@@ -4,6 +4,7 @@
 import React, { createContext, useContext, useMemo, useState, useEffect } from "react";
 import { doc, setDoc } from 'firebase/firestore';
 import { useUser as useFirebaseAuth, useDoc, useFirebase, useMemoFirebase } from '@/firebase';
+import type { Resident } from "@/context/residents-context";
 
 export type User = {
   id: string;
@@ -12,6 +13,8 @@ export type User = {
   avatar: string | null;
   role: 'admin' | 'user';
   phone?: string;
+  approved: boolean;
+  residentDocExists: boolean;
   notifications: {
     emailNotifications: boolean;
     notificationFrequency: 'immediately' | 'daily' | 'weekly' | 'never';
@@ -44,24 +47,27 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     return doc(firestore, 'users', authUser.uid);
   }, [authUser?.uid, firestore]);
 
-  const { data: profileData, isLoading: profileLoading } = useDoc<any>(userDocRef);
+  const residentDocRef = useMemoFirebase(() => {
+    if (!authUser?.uid || !firestore) return null;
+    return doc(firestore, 'residents', authUser.uid);
+  }, [authUser?.uid, firestore]);
 
-  const isLoading = authLoading || profileLoading || !hasFinishedInitialLoad;
+  const { data: profileData, isLoading: profileLoading } = useDoc<any>(userDocRef);
+  const { data: residentData, isLoading: residentLoading } = useDoc<Resident>(residentDocRef);
+
+  const isLoading = authLoading || profileLoading || residentLoading || !hasFinishedInitialLoad;
 
   useEffect(() => {
-    if (!authLoading && !profileLoading) {
-      // This effect marks that the first wave of loading (auth, profile) is complete.
+    if (!authLoading && !profileLoading && !residentLoading) {
       setHasFinishedInitialLoad(true);
     }
-  }, [authLoading, profileLoading]);
+  }, [authLoading, profileLoading, residentLoading]);
 
   const user = useMemo<User | null>(() => {
-    // Don't try to construct a user object until auth is resolved.
     if (authLoading || !authUser) {
       return null;
     }
     
-    // Start with a safe default user object based on auth data.
     const safeUser: User = {
         id: authUser.uid,
         email: authUser.email || "",
@@ -69,6 +75,8 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         avatar: authUser.photoURL || `https://picsum.photos/seed/${authUser.uid}/100/100`,
         role: 'user', 
         phone: authUser.phoneNumber || "",
+        approved: residentData?.approved ?? false,
+        residentDocExists: !!residentData,
         notifications: { 
             emailNotifications: true,
             notificationFrequency: 'immediately',
@@ -80,7 +88,6 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         },
     };
 
-    // If profile data from Firestore is available, merge it.
     if (profileData) {
         if (typeof profileData.name === 'string') safeUser.name = profileData.name;
         if (typeof profileData.email === 'string') safeUser.email = profileData.email;
@@ -92,7 +99,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     }
 
     return safeUser;
-  }, [authUser, authLoading, profileData]);
+  }, [authUser, authLoading, profileData, residentData]);
 
   const updateProfile = (payload: Partial<User>) => {
     if (!userDocRef) return;
