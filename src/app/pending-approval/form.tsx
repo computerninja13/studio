@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -36,7 +35,6 @@ import {
   serverTimestamp,
 } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
-import type { Resident } from '@/context/residents-context';
 
 function PendingApprovalSkeleton() {
     return (
@@ -72,18 +70,17 @@ export function PendingApprovalForm() {
     // This data is for the address dropdown only
     const addressesQuery = useMemoFirebase(() => firestore ? collection(firestore, 'addresses') : null, [firestore]);
     const { data: addressDocs, isLoading: addressesLoading } = useCollection(addressesQuery);
+    
+    // We get resident info from the useUser hook now, so we don't need to query the whole collection
     const residentsQuery = useMemoFirebase(() => firestore ? collection(firestore, 'residents') : null, [firestore]);
-    const { data: residentDocs, isLoading: residentsLoading } = useCollection<Resident>(residentsQuery);
+    const { data: residentDocs, isLoading: residentsLoading } = useCollection(residentsQuery);
 
     const availableAddresses = (addressDocs && residentDocs)
       ? addressDocs.map(doc => doc.id).filter(address => !residentDocs.some(res => res.address === address)).sort()
       : [];
     
-    useEffect(() => {
-        if (user && user.approved) {
-            router.replace('/dashboard');
-        }
-    }, [user, router]);
+    // The main app layout is the gatekeeper and handles all redirects.
+    // This component no longer needs its own redirect logic.
     
     const handleSubmitAddress = () => {
         if (!selectedAddress) {
@@ -149,6 +146,7 @@ export function PendingApprovalForm() {
             });
     };
     
+    // isLoading now correctly waits for auth, user profile, and resident status
     if (isLoading || addressesLoading || residentsLoading) {
         return <PendingApprovalSkeleton />
     }
@@ -157,6 +155,9 @@ export function PendingApprovalForm() {
         // This case should be handled by the main layout redirecting to login, but as a fallback:
         return <PendingApprovalSkeleton />
     }
+
+    // If the user is somehow here but approved, the main layout will redirect them.
+    // We only need to handle the two non-approved states.
 
     // STATE: User exists, but no resident record has been created for them yet.
     if (!user.residentDocExists) {

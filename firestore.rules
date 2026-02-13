@@ -8,64 +8,58 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // --- READ Rule ---
-    // Allow any signed-in user to read any document.
-    // This resolves the permission errors by providing a clear, global read access rule.
-    match /{document=**} {
-      allow read: if isSignedIn();
-    }
-
-    // --- WRITE Rules ---
-
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
 
     function isAdmin() {
-      // This get() needs to be allowed by a read rule, which is now handled globally.
+      // This get() needs an explicit read rule on /users/{userId} to work.
       return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
     match /users/{userId} {
-      // Read is handled globally. Only define write permissions here.
+      // Explicitly allow reads for signed-in users to fetch profile data.
+      allow read: if isSignedIn();
       allow write: if isOwner(userId) || isAdmin();
     }
 
     match /residents/{residentId} {
-      // Read is handled globally. Only define write permissions here.
+      // Explicitly allow reads for signed-in users to fetch their own approval status.
+      allow read: if isSignedIn();
       allow create: if isOwner(residentId);
       allow update, delete: if isAdmin();
     }
 
     match /addresses/{addressId} {
-      // Read is handled globally. Only define write permissions here.
+      // Allow anyone (even unauthenticated users) to read the list of valid addresses for the signup form.
+      allow read: if true;
       allow write: if isAdmin();
     }
 
     match /alerts/{alertId} {
-      // Read is handled globally. Only define write permissions here.
+      allow read: if isSignedIn();
       allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
       allow update: if isAdmin();
       allow delete: if isAdmin() || isOwner(resource.data.authorId);
     }
 
     match /newsletters/{newsletterId} {
-      // Read is handled globally. Only define write permissions here.
+      allow read: if isSignedIn();
       allow write: if isAdmin();
     }
     
     match /events/{eventId} {
-      // Read is handled globally. Only define write permissions here.
+      allow read: if isSignedIn();
       allow write: if isAdmin();
     }
 
     match /rules/{ruleId} {
-      // Read is handled globally. Only define write permissions here.
+      allow read: if isSignedIn();
       allow write: if isAdmin();
     }
 
     match /boardMembers/{memberId} {
-      // Read is handled globally. Only define write permissions here.
+      allow read: if isSignedIn();
       allow write: if isAdmin();
     }
   }
