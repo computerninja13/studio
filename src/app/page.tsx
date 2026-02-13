@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -96,9 +97,10 @@ export default function LoginPage() {
         const provider = new GoogleAuthProvider();
         await signInWithPopup(auth, provider);
         
-        // After any sign-in/sign-up, redirect to the central approval page.
-        // This page is the single source of truth for creating database records and checking status.
-        router.push('/pending-approval');
+        // After any sign-in, redirect to the dashboard.
+        // The main AppLayout is the single source of truth for checking approval status
+        // and will redirect to /pending-approval if necessary.
+        router.push('/dashboard');
 
     } catch (error: any) {
         console.error("Google Sign-In Error:", error);

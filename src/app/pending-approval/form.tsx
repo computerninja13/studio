@@ -64,17 +64,17 @@ export function PendingApprovalForm() {
     const { toast } = useToast();
     const router = useRouter();
 
-    // State for the address selection form
-    const [selectedAddress, setSelectedAddress] = useState("");
-    const [openAddressSelect, setOpenAddressSelect] = useState(false);
-    const [isSubmitting, setIsSubmitting] = useState(false);
-
-    // This effect handles redirecting an already approved user
+    // This effect is a safeguard. The layout should handle the primary redirect.
     useEffect(() => {
         if (!isLoading && user?.isApproved) {
             router.replace('/dashboard');
         }
     }, [isLoading, user, router]);
+
+    // State for the address selection form
+    const [selectedAddress, setSelectedAddress] = useState("");
+    const [openAddressSelect, setOpenAddressSelect] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     // Fetch all addresses and all existing residents to determine which addresses are available.
     const addressesQuery = useMemoFirebase(() => firestore ? collection(firestore, 'addresses') : null, [firestore]);

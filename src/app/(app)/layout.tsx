@@ -52,7 +52,7 @@ function AppLayoutClient({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
   React.useEffect(() => {
-    // Wait until all data is fully loaded before making any routing decisions.
+    // Wait until loading is fully complete before making any routing decisions.
     if (isLoading) {
       return; 
     }
@@ -60,16 +60,15 @@ function AppLayoutClient({ children }: { children: React.ReactNode }) {
     const isAuthPage = pathname === '/' || pathname === '/signup' || pathname === '/forgot-password';
 
     if (!user && !isAuthPage) {
-      // If there's no authenticated user and we are not on an auth page, redirect to the login page.
+      // If no user and we're not on an auth page, go to login.
       router.replace('/');
     } else if (user && !user.isApproved) {
-        // If the user is not approved, send them to the pending page.
-        // The pending page itself will handle redirecting if they are already approved.
+        // If user exists but is not approved, go to pending page.
         if (pathname !== '/pending-approval') {
              router.replace('/pending-approval');
         }
-    } else if (user && user.isApproved && pathname === '/pending-approval') {
-        // If an approved user somehow lands on the pending page, send them to the dashboard.
+    } else if (user && user.isApproved && (pathname === '/pending-approval' || pathname === '/')) {
+        // If an approved user lands on the pending page or login page, send them to the dashboard.
         router.replace('/dashboard');
     }
 
@@ -80,9 +79,8 @@ function AppLayoutClient({ children }: { children: React.ReactNode }) {
     return <FullPageLoader />;
   }
   
-  // Check if the user is approved. If they are, render the full app layout.
-  // We also check if we are not on the pending approval page to avoid flashing content.
-  if (user && user.isApproved && pathname !== '/pending-approval') {
+  // Render the full app layout for an approved user.
+  if (user && user.isApproved) {
     return (
       <div className="grid min-h-screen w-full md:grid-cols-[220px_1fr] lg:grid-cols-[280px_1fr]">
         <div className="hidden border-r bg-sidebar md:block">
@@ -133,14 +131,19 @@ function AppLayoutClient({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // If the user is not approved, they must be on the pending approval page.
-  // Render a minimal layout for that page.
+  // Render a minimal layout for the pending approval page.
   if (user && !user.isApproved && pathname === '/pending-approval') {
     return (
       <div className="flex min-h-screen items-center justify-center p-4 bg-muted/40">
         {children}
       </div>
     );
+  }
+  
+  // Render the auth pages (login, signup) for a logged-out user.
+  const isAuthPage = pathname === '/' || pathname === '/signup' || pathname === '/forgot-password';
+  if (!user && isAuthPage) {
+      return <>{children}</>;
   }
   
   // Fallback to the full page loader if none of the above conditions are met.

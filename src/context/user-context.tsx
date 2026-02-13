@@ -53,6 +53,9 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
       return null;
     }
 
+    const isApproved = residentData?.approved === true;
+    const isPending = residentData !== null && residentData?.approved === false;
+
     const safeUser: User = {
         id: authUser.uid,
         email: authUser.email || "",
@@ -60,8 +63,8 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         avatar: authUser.photoURL || `https://picsum.photos/seed/${authUser.uid}/100/100`,
         role: 'user', 
         phone: authUser.phoneNumber || "",
-        isApproved: residentData?.approved === true,
-        isPending: residentData !== null && residentData?.approved === false,
+        isApproved,
+        isPending,
         notifications: { 
             emailNotifications: true,
             notificationFrequency: 'immediately',
