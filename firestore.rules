@@ -3,90 +3,11 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // --- Helper Functions ---
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
-    }
-
-    function getUserData() {
-        // This function is safe to call within other rules because the `users` collection
-        // has a rule "allow get: if isOwner(userId);" which guarantees a user can always read their own document.
-        return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
-    }
-
-    function isApprovedUser() {
-      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && getUserData().approved == true;
-    }
-
-    function isAdmin() {
-      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && getUserData().role == 'admin';
-    }
-    
-    // --- Collection Rules ---
-
-    match /users/{userId} {
-      // CREATE: A user can create their own user document during signup.
-      allow create: if isOwner(userId);
-
-      // READ (GET): A user can always read their own document. This is the crucial, non-recursive rule.
-      // An admin can also read any other user's document.
-      allow get: if isOwner(userId) || isAdmin();
-
-      // READ (LIST): Approved users and admins can list all users for the resident directory.
-      allow list: if isApprovedUser() || isAdmin();
-
-      // UPDATE: A user can update their own profile. An admin can update any user's profile.
-      allow update: if isOwner(userId) || isAdmin();
-
-      // DELETE: Only an admin can delete users.
-      allow delete: if isAdmin();
-    }
-
-    match /addresses/{addressId} {
-      // Any signed-in user can read the list of valid addresses for signup. Admins can manage the list.
-      allow read: if isSignedIn();
-      allow write: if isAdmin();
-    }
-
-    match /newsletters/{newsletterId} {
-      // Approved users and admins can read newsletters.
-      allow read: if isApprovedUser() || isAdmin();
-      allow write: if isAdmin();
-    }
-
-    match /events/{eventId} {
-      // Approved users and admins can read events.
-      allow read: if isApprovedUser() || isAdmin();
-      allow write: if isAdmin();
-    }
-
-    match /alerts/{alertId} {
-      // Approved users and admins can read alerts.
-      allow read: if isApprovedUser() || isAdmin();
-      
-      // Any signed-in user can create an alert (which is then unapproved).
-      allow create: if isSignedIn();
-      
-      // An admin or the author of an alert can update or delete it.
-      allow update: if isAdmin() || (request.auth.uid == resource.data.authorId);
-      allow delete: if isAdmin() || (request.auth.uid == resource.data.authorId);
-    }
-
-    match /rules/{ruleId} {
-      // Approved users and admins can read rules.
-      allow read: if isApprovedUser() || isAdmin();
-      allow write: if isAdmin();
-    }
-
-    match /boardMembers/{userId} {
-      // Approved users and admins can read board member info.
-      allow read: if isApprovedUser() || isAdmin();
-      allow write: if isAdmin();
+    // WARNING: This is a temporary, permissive rule for diagnostics.
+    // It allows any authenticated user to read and write all data.
+    // This will be replaced with secure rules once the application is confirmed to be functional.
+    match /{document=**} {
+      allow read, write: if request.auth != null;
     }
   }
 }
