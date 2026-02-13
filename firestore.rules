@@ -4,13 +4,6 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // --- TEMPORARY DIAGNOSTIC RULE ---
-    // This rule temporarily allows any read operation to isolate the login issue.
-    // If this works, it will be replaced with a secure rule immediately.
-    match /{document=**} {
-      allow read: if true;
-    }
-
     // --- Helper Functions ---
     function isSignedIn() {
       return request.auth != null;
@@ -25,48 +18,49 @@ service cloud.firestore {
       return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
-    // --- Collection Write Rules ---
+    // --- Collection Rules ---
 
     match /users/{userId} {
-      // READ handled by global rule for now.
+      allow read: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
       allow write: if isOwner(userId) || isAdmin();
     }
 
     match /residents/{residentId} {
-      // READ handled by global rule for now.
+      allow read: if isSignedIn();
       allow create: if isOwner(residentId);
       allow update, delete: if isAdmin();
     }
 
     match /addresses/{addressId} {
-      // READ handled by global rule for now.
+      allow read: if isSignedIn();
       allow write: if isAdmin();
     }
 
     match /alerts/{alertId} {
-      // READ handled by global rule for now.
+      allow read: if isSignedIn();
       allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
       allow update: if isAdmin();
       allow delete: if isAdmin() || isOwner(resource.data.authorId);
     }
 
     match /newsletters/{newsletterId} {
-      // READ handled by global rule for now.
+      allow read: if isSignedIn();
       allow write: if isAdmin();
     }
     
     match /events/{eventId} {
-       // READ handled by global rule for now.
+      allow read: if isSignedIn();
       allow write: if isAdmin();
     }
 
     match /rules/{ruleId} {
-       // READ handled by global rule for now.
+      allow read: if isSignedIn();
       allow write: if isAdmin();
     }
 
     match /boardMembers/{memberId} {
-      // READ handled by global rule for now.
+      allow read: if isSignedIn();
       allow write: if isAdmin();
     }
   }
