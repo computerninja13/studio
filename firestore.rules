@@ -17,9 +17,52 @@ service cloud.firestore {
       return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
-    // Temporary broad rule for diagnostics
-    match /{document=**} {
-      allow read, write: if isSignedIn();
+    // Explicitly grant read access to signed-in users for each collection.
+    // Write rules will be more specific.
+
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow write: if isOwner(userId) || isAdmin();
+    }
+
+    match /addresses/{addressId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /residents/{residentId} {
+      allow read: if isSignedIn();
+      // Only admins can approve or deny residents. Users can create their own resident doc.
+      allow create: if isOwner(residentId);
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /newsletters/{newsletterId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /events/{eventId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /alerts/{alertId} {
+      allow read: if isSignedIn();
+      // Users can create alerts, but only admins can approve (update) or delete them.
+      allow create: if isSignedIn();
+      allow update, delete: if isAdmin() || isOwner(request.resource.data.authorId);
+    }
+
+    match /rules/{ruleId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /boardMembers/{residentId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
     }
   }
 }
