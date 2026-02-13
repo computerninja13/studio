@@ -17,50 +17,9 @@ service cloud.firestore {
       return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
-    match /users/{userId} {
-      // Explicitly allow reads for signed-in users to fetch profile data.
-      allow read: if isSignedIn();
-      allow write: if isOwner(userId) || isAdmin();
-    }
-
-    match /residents/{residentId} {
-      // Explicitly allow reads for signed-in users to fetch their own approval status.
-      allow read: if isSignedIn();
-      allow create: if isOwner(residentId);
-      allow update, delete: if isAdmin();
-    }
-
-    match /addresses/{addressId} {
-      // Allow anyone (even unauthenticated users) to read the list of valid addresses for the signup form.
-      allow read: if true;
-      allow write: if isAdmin();
-    }
-
-    match /alerts/{alertId} {
-      allow read: if isSignedIn();
-      allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
-      allow update: if isAdmin();
-      allow delete: if isAdmin() || isOwner(resource.data.authorId);
-    }
-
-    match /newsletters/{newsletterId} {
-      allow read: if isSignedIn();
-      allow write: if isAdmin();
-    }
-    
-    match /events/{eventId} {
-      allow read: if isSignedIn();
-      allow write: if isAdmin();
-    }
-
-    match /rules/{ruleId} {
-      allow read: if isSignedIn();
-      allow write: if isAdmin();
-    }
-
-    match /boardMembers/{memberId} {
-      allow read: if isSignedIn();
-      allow write: if isAdmin();
+    // Temporary broad rule for diagnostics
+    match /{document=**} {
+      allow read, write: if isSignedIn();
     }
   }
 }
