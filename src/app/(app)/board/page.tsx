@@ -7,8 +7,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from '@/components/ui/badge';
 import { Briefcase, Map, Mail } from 'lucide-react';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
-import { collection } from 'firebase/firestore';
-import type { Resident, BoardMember as BoardMemberType } from '@/context/residents-context';
+import { collection, query, where } from 'firebase/firestore';
+import type { BoardMember as BoardMemberType } from '@/context/residents-context';
 import type { User } from '@/context/user-context';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -58,34 +58,27 @@ export default function BoardPage() {
   const boardMembersQuery = useMemoFirebase(() => firestore ? collection(firestore, 'boardMembers') : null, [firestore]);
   const { data: boardMemberData, isLoading: boardMembersLoading } = useCollection<BoardMemberType>(boardMembersQuery);
 
-  const residentsQuery = useMemoFirebase(() => firestore ? collection(firestore, 'residents') : null, [firestore]);
-  const { data: residentData, isLoading: residentsLoading } = useCollection<Resident>(residentsQuery);
-
-  const usersQuery = useMemoFirebase(() => firestore ? collection(firestore, 'users') : null, [firestore]);
+  const usersQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'users'), where('approved', '==', true)) : null, [firestore]);
   const { data: userData, isLoading: usersLoading } = useCollection<User>(usersQuery);
 
   const boardMembers = useMemo(() => {
-    if (!boardMemberData || !residentData || !userData) return [];
+    if (!boardMemberData || !userData) return [];
 
-    const residentsMap = new Map(residentData.map(r => [r.id, r]));
     const usersMap = new Map(userData.map(u => [u.id, u]));
 
     return boardMemberData.map(boardMember => {
-      const resident = residentsMap.get(boardMember.residentId);
-      if (!resident) return null;
-
-      const user = usersMap.get(resident.userId);
+      const user = usersMap.get(boardMember.userId);
       if (!user) return null;
 
       return {
         ...boardMember,
-        address: resident.address,
+        address: user.address,
         user,
       };
     }).filter((member): member is NonNullable<typeof member> => member !== null);
-  }, [boardMemberData, residentData, userData]);
+  }, [boardMemberData, userData]);
 
-  const isLoading = boardMembersLoading || residentsLoading || usersLoading;
+  const isLoading = boardMembersLoading || usersLoading;
 
   return (
     <>
@@ -95,7 +88,7 @@ export default function BoardPage() {
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {isLoading && Array.from({ length: 3 }).map((_, i) => <BoardMemberSkeleton key={i} />)}
         {!isLoading && boardMembers.map(member => (
-          <Card key={member.residentId} className="flex flex-col">
+          <Card key={member.userId} className="flex flex-col">
             <CardHeader className="flex flex-row items-center gap-4 pb-4">
               <Avatar className="h-20 w-20">
                 <AvatarImage src={member.user.avatar || undefined} data-ai-hint="person portrait" />
@@ -144,5 +137,3 @@ export default function BoardPage() {
     </>
   );
 }
-
-    

@@ -30,7 +30,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import Image from "next/image";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import type { RuleAndTip, BoardMember, Resident, Alert as PendingAlertType, PendingApproval } from "@/context/residents-context";
+import type { RuleAndTip, BoardMember, Alert as PendingAlertType } from "@/context/residents-context";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
@@ -71,7 +71,7 @@ export default function AdminPage() {
   const [editingBoardMember, setEditingBoardMember] = useState<BoardMember | null>(null);
   
   const initialNewBoardMemberState: Omit<BoardMember, 'primaryMember'> = {
-    residentId: '',
+    userId: '',
     district: '',
     responsibilities: [],
   };
@@ -111,14 +111,11 @@ export default function AdminPage() {
   const pendingAlertsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, "alerts"), where("approved", "==", false)) : null, [firestore]);
   const { data: pendingAlerts, isLoading: pendingAlertsLoading } = useCollection<PendingAlertType>(pendingAlertsQuery);
   
-  const pendingApprovalsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, "residents"), where("approved", "==", false)) : null, [firestore]);
-  const { data: pendingApprovals, isLoading: pendingApprovalsLoading } = useCollection<PendingApproval>(pendingApprovalsQuery);
+  const pendingApprovalsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, "users"), where("approved", "==", false)) : null, [firestore]);
+  const { data: pendingApprovals, isLoading: pendingApprovalsLoading } = useCollection<User>(pendingApprovalsQuery);
 
-  const liveResidentsQuery = useMemoFirebase(() => firestore ? collection(firestore, 'residents') : null, [firestore]);
-  const { data: liveResidents } = useCollection<Resident>(liveResidentsQuery);
-  
   const liveUsersQuery = useMemoFirebase(() => firestore ? collection(firestore, 'users') : null, [firestore]);
-  const { data: liveUsers } = useCollection<User>(liveUsersQuery);
+  const { data: liveUsers, isLoading: usersLoading } = useCollection<User>(liveUsersQuery);
   
   const liveBoardMembersQuery = useMemoFirebase(() => firestore ? collection(firestore, 'boardMembers') : null, [firestore]);
   const { data: liveBoardMembers, isLoading: boardMembersLoading } = useCollection<BoardMember>(liveBoardMembersQuery);
@@ -136,46 +133,29 @@ export default function AdminPage() {
   const { data: addressDocs, isLoading: addressesLoading } = useCollection(addressesQuery);
   const addresses = useMemo(() => addressDocs?.map(doc => doc.id).sort() || [], [addressDocs]);
 
-
-  // Memoized data for Board Management
-  const approvedResidentsForDropdown = useMemo(() => {
-    if (!liveResidents || !liveUsers) return [];
-    
-    const usersMap = new Map(liveUsers.map(u => [u.id, u]));
-
-    return liveResidents
-        .filter(resident => resident.approved)
-        .map(resident => {
-            const user = usersMap.get(resident.userId);
-            return {
-                id: resident.id,
-                address: resident.address,
-                name: user?.name || "Unknown",
-            };
-        });
-  }, [liveResidents, liveUsers]);
+  const approvedUsersForDropdown = useMemo(() => {
+    if (!liveUsers) return [];
+    return liveUsers.filter(user => user.approved);
+  }, [liveUsers]);
 
   const boardMembersForDisplay = useMemo(() => {
-    if (!liveBoardMembers || !liveResidents || !liveUsers) return [];
-
-    const residentsMap = new Map(liveResidents.map(r => [r.id, r]));
+    if (!liveBoardMembers || !liveUsers) return [];
     const usersMap = new Map(liveUsers.map(u => [u.id, u]));
 
     return liveBoardMembers.map(member => {
-        const resident = residentsMap.get(member.residentId);
-        const user = resident ? usersMap.get(resident.userId) : null;
+        const user = usersMap.get(member.userId);
         return {
             ...member,
             primaryMember: user?.name || member.primaryMember,
-            address: resident?.address || "Unknown Address",
+            address: user?.address || "Unknown Address",
         };
     });
-  }, [liveBoardMembers, liveResidents, liveUsers]);
+  }, [liveBoardMembers, liveUsers]);
 
-  const handleApprove = async (approval: PendingApproval) => {
+  const handleApprove = async (approval: User) => {
     if (!firestore) return;
-    const residentRef = doc(firestore, 'residents', approval.id);
-    await updateDoc(residentRef, { approved: true });
+    const userRef = doc(firestore, 'users', approval.id);
+    await updateDoc(userRef, { approved: true });
 
     setApprovedUserInfo({ name: approval.name, email: approval.email });
     setIsApprovalDialogOpen(true);
@@ -206,12 +186,9 @@ export default function AdminPage() {
     setApprovedUserInfo(null);
   };
 
-  const handleDeny = async (approval: PendingApproval) => {
+  const handleDeny = async (approval: User) => {
     if (!firestore) return;
-    const residentRef = doc(firestore, 'residents', approval.id);
-    const userRef = doc(firestore, 'users', approval.userId);
-    
-    await deleteDoc(residentRef);
+    const userRef = doc(firestore, 'users', approval.id);
     await deleteDoc(userRef);
 
     toast({
@@ -335,24 +312,14 @@ export default function AdminPage() {
   };
   
   const handleDeleteAddress = async (address: string) => {
-    const isAddressInUseByResident = liveResidents?.some(resident => resident.address === address);
-    if (isAddressInUseByResident) {
+    const isAddressInUse = liveUsers?.some(user => user.address === address);
+    if (isAddressInUse) {
       toast({
         title: "Cannot Delete Address",
-        description: "This address is currently in use by a resident in the directory.",
+        description: "This address is currently in use by a resident.",
         variant: "destructive",
       });
       return;
-    }
-
-    const isAddressInUseByPending = pendingApprovals?.some(pending => pending.address === address);
-    if (isAddressInUseByPending) {
-        toast({
-            title: "Cannot Delete Address",
-            description: "This address is in use by a resident pending approval.",
-            variant: "destructive",
-        });
-        return;
     }
 
     if (firestore) {
@@ -429,28 +396,28 @@ export default function AdminPage() {
   const handleSaveBoardMember = async () => {
       if (!firestore) return;
       const currentData = editingBoardMember || newBoardMember;
-      const residentId = currentData.residentId;
+      const userId = currentData.userId;
       const district = editingBoardMember ? editingBoardMember.district : newBoardMember.district;
   
-      if (!residentId || !district) {
+      if (!userId || !district) {
           toast({ title: "Missing Information", description: "Please select a resident and enter a district.", variant: "destructive" });
           return;
       }
   
-      const resident = approvedResidentsForDropdown.find(r => r.id === residentId);
-      if (!resident) {
-        toast({ title: "Invalid Resident", description: "The selected resident could not be found.", variant: "destructive" });
+      const user = approvedUsersForDropdown.find(u => u.id === userId);
+      if (!user) {
+        toast({ title: "Invalid User", description: "The selected user could not be found.", variant: "destructive" });
         return;
       }
 
       const payload: BoardMember = {
-          residentId,
-          primaryMember: resident.name,
+          userId,
+          primaryMember: user.name,
           district,
           responsibilities: responsibilitiesInput.split(',').map(r => r.trim()).filter(Boolean),
       };
   
-      const boardMemberRef = doc(firestore, 'boardMembers', payload.residentId);
+      const boardMemberRef = doc(firestore, 'boardMembers', payload.userId);
       await setDoc(boardMemberRef, payload);
 
       toast({
@@ -461,9 +428,9 @@ export default function AdminPage() {
       closeBoardMemberDialog();
   };
 
-  const handleDeleteBoardMember = async (residentId: string) => {
+  const handleDeleteBoardMember = async (userId: string) => {
     if (!firestore) return;
-    const boardMemberRef = doc(firestore, 'boardMembers', residentId);
+    const boardMemberRef = doc(firestore, 'boardMembers', userId);
     await deleteDoc(boardMemberRef);
     toast({ title: "Board Member Removed", description: "The member has been removed from the board.", variant: 'destructive' });
   };
@@ -679,11 +646,10 @@ export default function AdminPage() {
   const currentEventData = editingEvent || newEvent;
   const setCurrentEventData = (editingEvent ? setEditingEvent : setNewEvent) as React.Dispatch<React.SetStateAction<any>>;
 
-  // Logic for board member dialog
   const isEditingBoardMember = !!editingBoardMember;
   const boardMemberData = isEditingBoardMember ? editingBoardMember : newBoardMember;
   const setBoardMemberData = isEditingBoardMember ? setEditingBoardMember : setNewBoardMember as any;
-  const getResidentAddress = (residentId: string) => approvedResidentsForDropdown.find(r => r.id === residentId)?.address || 'Unknown Address';
+  const getUserAddress = (userId: string) => approvedUsersForDropdown.find(u => u.id === userId)?.address || 'Unknown Address';
 
   return (
     <div className="flex flex-col flex-1">
@@ -1288,7 +1254,7 @@ export default function AdminPage() {
                                   <Popover open={openResidentSelect} onOpenChange={setOpenResidentSelect}>
                                       <PopoverTrigger asChild>
                                           <Button variant="outline" role="combobox" className="w-full justify-between" disabled={isEditingBoardMember}>
-                                              {boardMemberData.residentId ? getResidentAddress(boardMemberData.residentId) : "Select a resident..."}
+                                              {boardMemberData.userId ? getUserAddress(boardMemberData.userId) : "Select a resident..."}
                                               <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                           </Button>
                                       </PopoverTrigger>
@@ -1298,17 +1264,17 @@ export default function AdminPage() {
                                               <CommandList>
                                               <CommandEmpty>No residents found.</CommandEmpty>
                                               <CommandGroup>
-                                                  {approvedResidentsForDropdown.map((resident) => (
+                                                  {approvedUsersForDropdown.map((user) => (
                                                       <CommandItem
-                                                          key={resident.id}
-                                                          value={resident.id}
+                                                          key={user.id}
+                                                          value={user.id}
                                                           onSelect={(currentValue) => {
-                                                              setBoardMemberData({ ...boardMemberData, residentId: currentValue });
+                                                              setBoardMemberData({ ...boardMemberData, userId: currentValue });
                                                               setOpenResidentSelect(false);
                                                           }}
                                                       >
-                                                          <Check className={cn("mr-2 h-4 w-4", boardMemberData.residentId === resident.id ? "opacity-100" : "opacity-0")} />
-                                                          {resident.address} ({resident.name})
+                                                          <Check className={cn("mr-2 h-4 w-4", boardMemberData.userId === user.id ? "opacity-100" : "opacity-0")} />
+                                                          {user.address} ({user.name})
                                                       </CommandItem>
                                                   ))}
                                               </CommandGroup>
@@ -1343,12 +1309,12 @@ export default function AdminPage() {
                           </TableRow>
                       </TableHeader>
                       <TableBody>
-                          {boardMembersLoading && (
+                          {(boardMembersLoading || usersLoading) && (
                             <TableRow><TableCell colSpan={4} className="h-24 text-center">Loading board members...</TableCell></TableRow>
                           )}
-                          {!boardMembersLoading && boardMembersForDisplay.length > 0 ? (
+                          {!(boardMembersLoading || usersLoading) && boardMembersForDisplay.length > 0 ? (
                               boardMembersForDisplay.map((member) => (
-                                  <TableRow key={member.residentId}>
+                                  <TableRow key={member.userId}>
                                       <TableCell className="font-medium">{member.primaryMember} ({member.address})</TableCell>
                                       <TableCell>{member.district}</TableCell>
                                       <TableCell>
@@ -1373,7 +1339,7 @@ export default function AdminPage() {
                                                   </AlertDialogHeader>
                                                   <AlertDialogFooter>
                                                       <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                                      <AlertDialogAction onClick={() => handleDeleteBoardMember(member.residentId)}>Continue</AlertDialogAction>
+                                                      <AlertDialogAction onClick={() => handleDeleteBoardMember(member.userId)}>Continue</AlertDialogAction>
                                                   </AlertDialogFooter>
                                               </AlertDialogContent>
                                           </AlertDialog>
@@ -1381,7 +1347,7 @@ export default function AdminPage() {
                                   </TableRow>
                               ))
                           ) : (
-                             !boardMembersLoading && (
+                             !(boardMembersLoading || usersLoading) && (
                                 <TableRow>
                                     <TableCell colSpan={4} className="h-24 text-center">No board members assigned.</TableCell>
                                 </TableRow>
@@ -1465,5 +1431,3 @@ export default function AdminPage() {
     </div>
   );
 }
-
-    

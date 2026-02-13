@@ -6,36 +6,6 @@ import React, { createContext, useContext, useReducer, ReactNode } from "react";
 // NOTE: This context is deprecated and being phased out.
 // Data is now being fetched directly from Firebase in components.
 
-export type ResidentMember = {
-    name: string;
-    email: string;
-    phone?: string;
-    role: 'admin' | 'user';
-    avatar: string;
-    subscriptions: {
-        newsletters: boolean;
-        events: boolean;
-        alerts: boolean;
-    }
-};
-
-export type Resident = {
-  id: string;
-  address: string;
-  userId: string;
-  approved: boolean;
-};
-
-export type PendingApproval = {
-    id: string;
-    userId: string;
-    name: string;
-    email: string;
-    phone?: string;
-    address: string;
-    requestDate: string;
-};
-
 export type Alert = {
     id: string;
     authorId: string;
@@ -48,20 +18,10 @@ export type Alert = {
     description: string;
     image?: string | null;
     imageHint?: string;
+    approved: boolean;
 };
 
-export type PendingAlert = {
-    id: string;
-    authorId: string;
-    author: string;
-    authorEmail?: string;
-    authorPhone?: string;
-    title: string;
-    category: string;
-    description: string;
-    image?: string | null;
-    imageHint?: string;
-};
+export type PendingAlert = Alert;
 
 export type RuleAndTip = {
     id: string;
@@ -90,36 +50,25 @@ export type Event = {
 };
 
 export type BoardMember = {
-    residentId: string;
+    userId: string;
     primaryMember: string;
     district: string;
     responsibilities: string[];
 };
 
-type ResidentsState = {
-  // These are now empty as data is fetched from Firestore directly.
-  residents: [];
-  addresses: [];
-  boardMembers: [];
-};
-
+// All state is now derived from Firestore hooks in components.
+type ResidentsState = {};
 type Action = { type: string; payload?: any };
-
 type Dispatch = (action: Action) => void;
 
 const ResidentsStateContext = createContext<ResidentsState | undefined>(undefined);
 const ResidentsDispatchContext = createContext<Dispatch | undefined>(undefined);
 
 function residentsReducer(state: ResidentsState, action: Action): ResidentsState {
-  // All reducer logic is now a no-op as we move to Firebase.
   return state;
 }
 
-const initialState: ResidentsState = {
-    residents: [],
-    addresses: [],
-    boardMembers: [],
-};
+const initialState: ResidentsState = {};
 
 export function ResidentsProvider({ children }: { children: ReactNode }) {
     const [state, dispatch] = useReducer(residentsReducer, initialState);
@@ -148,5 +97,3 @@ export function useResidentsDispatch() {
   }
   return context;
 }
-
-    

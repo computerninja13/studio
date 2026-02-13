@@ -2,9 +2,8 @@
 "use client";
 
 import React, { createContext, useContext, useMemo, useState, useEffect } from "react";
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { useUser as useFirebaseAuth, useDoc, useFirebase, useMemoFirebase } from '@/firebase';
-import type { Resident } from "@/context/residents-context";
 
 export type User = {
   id: string;
@@ -13,8 +12,11 @@ export type User = {
   avatar: string | null;
   role: 'admin' | 'user';
   phone?: string;
-  isApproved: boolean;
-  isPending: boolean;
+  address?: string;
+  approved: boolean;
+  isPending: boolean; // Derived state, true if user has address but is not approved
+  requestDate?: string;
+  createdAt?: string;
   notifications: {
     emailNotifications: boolean;
     notificationFrequency: 'immediately' | 'daily' | 'weekly' | 'never';
@@ -41,21 +43,19 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
   const { firestore } = useFirebase();
 
   const userDocRef = useMemoFirebase(() => authUser?.uid && firestore ? doc(firestore, 'users', authUser.uid) : null, [authUser?.uid, firestore]);
-  const { data: profileData, isLoading: profileLoading } = useDoc<any>(userDocRef);
-
-  const residentDocRef = useMemoFirebase(() => authUser?.uid && firestore ? doc(firestore, 'residents', authUser.uid) : null, [authUser?.uid, firestore]);
-  const { data: residentData, isLoading: residentLoading } = useDoc<Resident>(residentDocRef);
+  const { data: userDoc, isLoading: profileLoading } = useDoc<any>(userDocRef);
   
-  const isLoading = authLoading || (!!authUser && (profileLoading || residentLoading));
+  const isLoading = authLoading || (!!authUser && profileLoading);
 
   const user = useMemo<User | null>(() => {
     if (!authUser || isLoading) {
       return null;
     }
 
-    const isApproved = residentData?.approved === true;
-    const isPending = residentData !== null && residentData?.approved === false;
+    const isApproved = userDoc?.approved === true;
+    const isPending = userDoc?.address && userDoc?.approved === false;
 
+    // Base user object from auth state
     const safeUser: User = {
         id: authUser.uid,
         email: authUser.email || "",
@@ -63,8 +63,8 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         avatar: authUser.photoURL || `https://picsum.photos/seed/${authUser.uid}/100/100`,
         role: 'user', 
         phone: authUser.phoneNumber || "",
-        isApproved,
-        isPending,
+        approved: false, // Default to false
+        isPending: false, // Default to false
         notifications: { 
             emailNotifications: true,
             notificationFrequency: 'immediately',
@@ -76,18 +76,24 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         },
     };
 
-    if (profileData) {
-        if (typeof profileData.name === 'string') safeUser.name = profileData.name;
-        if (typeof profileData.email === 'string') safeUser.email = profileData.email;
-        if (typeof profileData.avatar === 'string') safeUser.avatar = profileData.avatar;
-        if (profileData.role === 'admin' || profileData.role === 'user') safeUser.role = profileData.role;
-        if (typeof profileData.phone === 'string') safeUser.phone = profileData.phone;
-        if (profileData.notifications) safeUser.notifications = { ...safeUser.notifications, ...profileData.notifications };
-        if (profileData.subscriptions) safeUser.subscriptions = { ...safeUser.subscriptions, ...profileData.subscriptions };
+    // If a user document exists in Firestore, merge its data
+    if (userDoc) {
+        safeUser.name = userDoc.name ?? safeUser.name;
+        safeUser.email = userDoc.email ?? safeUser.email;
+        safeUser.avatar = userDoc.avatar ?? safeUser.avatar;
+        safeUser.role = userDoc.role ?? 'user';
+        safeUser.phone = userDoc.phone ?? "";
+        safeUser.address = userDoc.address;
+        safeUser.approved = isApproved;
+        safeUser.isPending = isPending;
+        safeUser.requestDate = userDoc.requestDate;
+        safeUser.createdAt = userDoc.createdAt;
+        if (userDoc.notifications) safeUser.notifications = { ...safeUser.notifications, ...userDoc.notifications };
+        if (userDoc.subscriptions) safeUser.subscriptions = { ...safeUser.subscriptions, ...userDoc.subscriptions };
     }
 
     return safeUser;
-  }, [authUser, isLoading, profileData, residentData]);
+  }, [authUser, isLoading, userDoc]);
 
   const updateProfile = (payload: Partial<User>) => {
     if (!userDocRef) return;

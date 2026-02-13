@@ -14,43 +14,30 @@ import { Badge } from '@/components/ui/badge';
 import { useUser } from '@/context/user-context';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
-import { collection, doc, deleteDoc, setDoc, writeBatch, query, where } from 'firebase/firestore';
+import { collection, doc, deleteDoc, setDoc, query, where } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { User } from '@/context/user-context';
-import type { Resident } from '@/context/residents-context';
 
-type DisplayResident = {
-    residentId: string;
-    userId: string;
-    address: string;
-    name: string;
-    email: string;
-    phone?: string;
-    avatar: string | null;
-    role: 'admin' | 'user';
-}
-
-function ManageResidentDialog({ resident }: { resident: DisplayResident }) {
+function ManageUserDialog({ userToManage }: { userToManage: User }) {
     const { firestore } = useFirebase();
     const { toast } = useToast();
-    // This state is just to optimistically update the UI, the source of truth is from the parent component's props.
-    const [currentRole, setCurrentRole] = useState(resident.role);
+    const [currentRole, setCurrentRole] = useState(userToManage.role);
 
     const handleRoleChange = async (newRole: 'admin' | 'user') => {
         if (!firestore) return;
-        setCurrentRole(newRole); // Optimistic UI update
+        setCurrentRole(newRole);
 
-        const userDocRef = doc(firestore, 'users', resident.userId);
+        const userDocRef = doc(firestore, 'users', userToManage.id);
         
         try {
             await setDoc(userDocRef, { role: newRole }, { merge: true });
 
             toast({
                 title: "Role Updated",
-                description: `${resident.name}'s role has been changed to ${newRole}.`
+                description: `${userToManage.name}'s role has been changed to ${newRole}.`
             });
         } catch (error) {
-            setCurrentRole(resident.role); // Revert on error
+            setCurrentRole(userToManage.role);
             toast({ title: "Error", description: "Could not update user role.", variant: "destructive" });
             console.error("Error updating role:", error);
         }
@@ -59,7 +46,7 @@ function ManageResidentDialog({ resident }: { resident: DisplayResident }) {
     return (
         <DialogContent>
             <DialogHeader>
-                <DialogTitle>Manage Resident: {resident.address}</DialogTitle>
+                <DialogTitle>Manage Resident: {userToManage.address}</DialogTitle>
                 <DialogDescription>
                     Update the role for this resident.
                 </DialogDescription>
@@ -68,15 +55,15 @@ function ManageResidentDialog({ resident }: { resident: DisplayResident }) {
                 <div className="flex items-center justify-between p-2 border rounded-md">
                     <div className="flex items-center gap-3">
                          <Avatar className="h-10 w-10">
-                             <AvatarImage src={resident.avatar || undefined} data-ai-hint="person portrait" />
-                             <AvatarFallback>{resident.name.charAt(0)}</AvatarFallback>
+                             <AvatarImage src={userToManage.avatar || undefined} data-ai-hint="person portrait" />
+                             <AvatarFallback>{userToManage.name.charAt(0)}</AvatarFallback>
                          </Avatar>
                          <div className="flex flex-col">
                             <div className="flex items-center gap-2">
-                              <span className="font-medium">{resident.name}</span>
+                              <span className="font-medium">{userToManage.name}</span>
                               {currentRole === 'admin' && <Badge variant="secondary"><Shield className="h-3 w-3 mr-1"/>Admin</Badge>}
                             </div>
-                            <span className="text-xs text-muted-foreground">{resident.email}</span>
+                            <span className="text-xs text-muted-foreground">{userToManage.email}</span>
                          </div>
                     </div>
                     <div className="flex items-center gap-1">
@@ -128,63 +115,34 @@ function DirectoryPageContents() {
     const { user } = useUser();
     const { toast } = useToast();
 
-    const residentsQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return query(collection(firestore, 'residents'), where('approved', '==', true));
-    }, [firestore]);
-    
-    const { data: residentDocs, isLoading: residentsLoading } = useCollection<Resident>(residentsQuery);
-    
     const usersQuery = useMemoFirebase(() => {
         if (!firestore) return null;
-        return collection(firestore, 'users');
+        return query(collection(firestore, 'users'), where('approved', '==', true));
     }, [firestore]);
 
-    const { data: userDocs, isLoading: usersLoading } = useCollection<User>(usersQuery);
+    const { data: approvedUsers, isLoading } = useCollection<User>(usersQuery);
 
-    const displayResidents: DisplayResident[] = useMemo(() => {
-        if (!residentDocs || !userDocs) return [];
-        
-        const usersMap = new Map(userDocs.map(u => [u.id, u]));
+    const filteredUsers = useMemo(() => {
+        if (!approvedUsers) return [];
+        const sortedUsers = [...approvedUsers].sort((a, b) => (a.address || "").localeCompare(b.address || ""));
+        if (!searchTerm) return sortedUsers;
 
-        return residentDocs
-            .map((resident: any) => {
-                const residentUser = usersMap.get(resident.userId);
-                if (!residentUser) return null;
-                return {
-                    residentId: resident.id,
-                    userId: resident.userId,
-                    address: resident.address,
-                    name: residentUser?.name || 'Unknown',
-                    email: residentUser?.email || 'Unknown',
-                    phone: residentUser?.phone,
-                    avatar: residentUser?.avatar,
-                    role: residentUser?.role || 'user'
-                };
-            })
-            .filter((r): r is DisplayResident => r !== null)
-            .sort((a, b) => a.address.localeCompare(b.address));
-    }, [residentDocs, userDocs]);
-
-
-    const filteredResidents = useMemo(() => {
-        if (!searchTerm) return displayResidents;
         const lowercasedTerm = searchTerm.toLowerCase();
-        return displayResidents.filter(resident => 
-            resident.address.toLowerCase().includes(lowercasedTerm) ||
-            resident.name.toLowerCase().includes(lowercasedTerm) || 
-            resident.email.toLowerCase().includes(lowercasedTerm) ||
-            (resident.phone && resident.phone.toLowerCase().includes(lowercasedTerm))
+        return sortedUsers.filter(user => 
+            user.address?.toLowerCase().includes(lowercasedTerm) ||
+            user.name.toLowerCase().includes(lowercasedTerm) || 
+            user.email.toLowerCase().includes(lowercasedTerm) ||
+            (user.phone && user.phone.toLowerCase().includes(lowercasedTerm))
         );
-    }, [searchTerm, displayResidents]);
+    }, [searchTerm, approvedUsers]);
     
     const handleDownloadCsv = () => {
         const headers = ["Name", "Email", "Phone", "Address", "Role"];
-        const rows = displayResidents.map(res => [
+        const rows = (approvedUsers || []).map(res => [
                 `"${res.name}"`,
                 `"${res.email}"`,
                 `"${res.phone || ''}"`,
-                `"${res.address}"`,
+                `"${res.address || ''}"`,
                 `"${res.role}"`
             ].join(',')
         );
@@ -203,31 +161,24 @@ function DirectoryPageContents() {
         document.body.removeChild(link);
     };
 
-    const handleDeleteResident = async (resident: DisplayResident) => {
+    const handleDeleteUser = async (userToDelete: User) => {
         if (!firestore) return;
         
-        const batch = writeBatch(firestore);
-        const residentDocRef = doc(firestore, 'residents', resident.residentId);
-        const userDocRef = doc(firestore, 'users', resident.userId);
+        const userDocRef = doc(firestore, 'users', userToDelete.id);
         
-        batch.delete(residentDocRef);
-        batch.delete(userDocRef);
-
         try {
-            await batch.commit();
+            await deleteDoc(userDocRef);
             toast({
                 title: "Household Deleted",
-                description: `The household at ${resident.address} has been removed.`,
+                description: `The household at ${userToDelete.address} has been removed.`,
                 variant: "destructive"
             });
         } catch (error) {
-            console.error("Error deleting resident:", error);
+            console.error("Error deleting user:", error);
             toast({ title: "Error", description: "Could not delete household.", variant: "destructive" });
         }
     };
     
-    const isLoading = residentsLoading || usersLoading;
-
     return (
         <>
           <div className="flex items-center justify-between gap-4">
@@ -256,8 +207,8 @@ function DirectoryPageContents() {
           >
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {isLoading && Array.from({ length: 8 }).map((_, i) => <ResidentCardSkeleton key={i} />)}
-                {!isLoading && filteredResidents.map(resident => (
-                    <Dialog key={resident.residentId}>
+                {!isLoading && filteredUsers.map(resident => (
+                    <Dialog key={resident.id}>
                         <Card className="transform transition-all duration-300 hover:scale-105 hover:shadow-xl flex flex-col">
                             <CardHeader>
                                 <div className="flex justify-between items-start">
@@ -304,7 +255,7 @@ function DirectoryPageContents() {
                                             </AlertDialogHeader>
                                             <AlertDialogFooter>
                                                 <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                                <AlertDialogAction onClick={() => handleDeleteResident(resident)}>
+                                                <AlertDialogAction onClick={() => handleDeleteUser(resident)}>
                                                     Continue
                                                 </AlertDialogAction>
                                             </AlertDialogFooter>
@@ -313,10 +264,10 @@ function DirectoryPageContents() {
                                 </CardFooter>
                             )}
                         </Card>
-                        {user && user.role === 'admin' && <ManageResidentDialog resident={resident} />}
+                        {user && user.role === 'admin' && <ManageUserDialog userToManage={resident} />}
                     </Dialog>
                 ))}
-                {!isLoading && filteredResidents.length === 0 && (
+                {!isLoading && filteredUsers.length === 0 && (
                     <div className="md:col-span-2 lg:col-span-3 xl:col-span-4 text-center py-16">
                         <p className="text-muted-foreground">{searchTerm ? "No residents found matching your search." : "There are no approved residents in the directory yet."}</p>
                     </div>
@@ -328,10 +279,8 @@ function DirectoryPageContents() {
 }
 
 export default function DirectoryPage() {
-    const { user, isLoading: isUserLoading } = useUser();
+    const { isLoading: isUserLoading } = useUser();
 
-    // The main layout now acts as a gatekeeper, so we only need to handle the loading state here.
-    // If this page renders, the user is guaranteed to be approved.
     if (isUserLoading) {
         return (
             <>

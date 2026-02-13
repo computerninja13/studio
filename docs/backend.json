@@ -1,155 +1,21 @@
 
 {
   "entities": {
-    "Resident": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Resident",
-      "type": "object",
-      "description": "Represents a resident in the neighborhood association.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Resident entity."
-        },
-        "name": {
-          "type": "string",
-          "description": "The full name of the primary resident."
-        },
-        "email": {
-          "type": "string",
-          "description": "The email address of the primary resident.",
-          "format": "email"
-        },
-        "phone": {
-          "type": "string",
-          "description": "The phone number of the primary resident."
-        },
-        "address": {
-          "type": "string",
-          "description": "The street address of the resident."
-        },
-        "approved": {
-          "type": "boolean",
-          "description": "Indicates whether the resident has been approved by an admin."
-        },
-        "userId": {
-          "type": "string",
-          "description": "Reference to User. (Relationship: User 1:1 Resident)"
-        },
-        "requestDate": {
-            "type": "string",
-            "format": "date-time",
-            "description": "The date the resident requested to join."
-        }
-      },
-      "required": [
-        "id",
-        "address",
-        "approved",
-        "userId"
-      ]
-    },
-    "Address": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Address",
-      "type": "object",
-      "description": "Represents a physical address in the neighborhood. The document ID is the address string.",
-      "properties": {
-      },
-      "required": []
-    },
-    "Newsletter": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Newsletter",
-      "type": "object",
-      "description": "Represents a neighborhood newsletter as a PDF document.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Newsletter entity."
-        },
-        "name": {
-          "type": "string",
-          "description": "The name of the newsletter, typically the month and year (e.g., 'August 2024')."
-        },
-        "pdfUrl": {
-          "type": "string",
-          "description": "The URL to the uploaded PDF file."
-        },
-        "publishedDate": {
-          "type": "string",
-          "description": "The date the newsletter was published.",
-          "format": "date-time"
-        }
-      },
-      "required": [
-        "id",
-        "name",
-        "pdfUrl",
-        "publishedDate"
-      ]
-    },
-    "Event": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Event",
-      "type": "object",
-      "description": "Represents a neighborhood event.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Event entity."
-        },
-        "title": {
-          "type": "string",
-          "description": "The title of the event."
-        },
-        "description": {
-          "type": "string",
-          "description": "The description of the event."
-        },
-        "date": {
-            "type": "string",
-            "description": "The date of the event."
-        },
-        "time": {
-            "type": "string",
-            "description": "The time of the event."
-        },
-        "location": {
-          "type": "string",
-          "description": "Where the event is located."
-        },
-        "image": {
-            "type": "string",
-            "description": "URL for an optional event image.",
-            "format": "uri"
-        },
-        "imageHint": {
-            "type": "string",
-            "description": "AI hint for the event image."
-        }
-      },
-      "required": [
-        "id",
-        "title",
-        "description",
-        "date",
-        "time",
-        "location"
-      ]
-    },
     "User": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "User",
       "type": "object",
-      "description": "Represents a user of the application.",
+      "description": "Represents a user of the application, who is also a resident.",
       "properties": {
-        "id": { "type": "string" },
+        "id": { "type": "string", "description": "Unique identifier for the User entity, same as Firebase Auth UID." },
         "name": { "type": "string" },
         "email": { "type": "string", "format": "email" },
         "phone": { "type": "string" },
         "avatar": { "type": "string", "format": "uri" },
         "role": { "type": "string", "enum": ["user", "admin"] },
+        "address": { "type": "string", "description": "The street address of the user." },
+        "approved": { "type": "boolean", "description": "Indicates whether the user has been approved by an admin." },
+        "requestDate": { "type": "string", "format": "date-time", "description": "The date the user requested to join." },
         "createdAt": { "type": "string", "format": "date-time" },
         "notifications": {
           "type": "object",
@@ -167,7 +33,45 @@
           }
         }
       },
-      "required": ["id", "name", "email", "role", "createdAt"]
+      "required": ["id", "name", "email", "role", "createdAt", "approved"]
+    },
+    "Address": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Address",
+      "type": "object",
+      "description": "Represents a physical address in the neighborhood. The document ID is the address string.",
+      "properties": {},
+      "required": []
+    },
+    "Newsletter": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Newsletter",
+      "type": "object",
+      "description": "Represents a neighborhood newsletter as a PDF document.",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "pdfUrl": { "type": "string", "format": "uri" },
+        "publishedDate": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "pdfUrl", "publishedDate"]
+    },
+    "Event": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Event",
+      "type": "object",
+      "description": "Represents a neighborhood event.",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "date": { "type": "string" },
+        "time": { "type": "string" },
+        "location": { "type": "string" },
+        "image": { "type": "string", "format": "uri" },
+        "imageHint": { "type": "string" }
+      },
+      "required": ["id", "title", "description", "date", "time", "location"]
     },
      "Alert": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -179,7 +83,7 @@
         "title": { "type": "string" },
         "description": { "type": "string" },
         "category": { "type": "string" },
-        "authorId": { "type": "string", "description": "The UID of the resident who created the alert." },
+        "authorId": { "type": "string", "description": "The UID of the user who created the alert." },
         "author": { "type": "string" },
         "authorEmail": { "type": "string", "format": "email" },
         "authorPhone": { "type": "string" },
@@ -208,14 +112,14 @@
        "$schema": "http://json-schema.org/draft-07/schema#",
        "title": "BoardMember",
        "type": "object",
-       "description": "Represents a member of the board of directors.",
+       "description": "Represents a member of the board of directors. The document ID is the member's user ID.",
        "properties": {
-         "residentId": { "type": "string" },
+         "userId": { "type": "string" },
          "primaryMember": { "type": "string" },
          "district": { "type": "string" },
          "responsibilities": { "type": "array", "items": { "type": "string" } }
        },
-       "required": ["residentId", "primaryMember", "district"]
+       "required": ["userId", "primaryMember", "district"]
     }
   },
   "auth": {
@@ -234,7 +138,7 @@
           "schema": {
             "$ref": "#/backend/entities/User"
           },
-          "description": "Stores user profile information, preferences, and role."
+          "description": "Stores user profile information, preferences, role, address, and approval status."
         }
       },
       {
@@ -245,16 +149,6 @@
             "$ref": "#/backend/entities/Address"
           },
           "description": "Stores the list of valid addresses for registration. The document ID is the address itself."
-        }
-      },
-      {
-        "path": "/residents/{residentId}",
-        "definition": {
-          "entityName": "Resident",
-          "schema": {
-            "$ref": "#/backend/entities/Resident"
-          },
-          "description": "Stores resident information, including a reference to the User and Address. Includes the 'approved' field for authorization."
         }
       },
       {
@@ -294,7 +188,7 @@
         }
       },
        {
-        "path": "/boardMembers/{residentId}",
+        "path": "/boardMembers/{userId}",
         "definition": {
             "entityName": "BoardMember",
             "schema": { "$ref": "#/backend/entities/BoardMember" },

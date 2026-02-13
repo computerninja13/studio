@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -32,7 +31,7 @@ import { useCollection, useFirebase, FirestorePermissionError, errorEmitter, use
 import { useUser } from '@/context/user-context';
 import {
   doc,
-  writeBatch,
+  setDoc,
   collection,
   serverTimestamp,
 } from 'firebase/firestore';
@@ -65,31 +64,23 @@ export function PendingApprovalForm() {
     const { toast } = useToast();
     const router = useRouter();
 
-    // This effect is a safeguard. The layout should handle the primary redirect.
     useEffect(() => {
-        if (!isLoading && user?.isApproved) {
+        if (!isLoading && user?.approved) {
             router.replace('/dashboard');
         }
     }, [isLoading, user, router]);
 
-    // State for the address selection form
     const [selectedAddress, setSelectedAddress] = useState("");
     const [openAddressSelect, setOpenAddressSelect] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
-    // Fetch all addresses and all existing residents to determine which addresses are available.
     const addressesQuery = useMemoFirebase(() => firestore ? collection(firestore, 'addresses') : null, [firestore]);
     const { data: addressDocs, isLoading: addressesLoading } = useCollection(addressesQuery);
     
-    const residentsQuery = useMemoFirebase(() => firestore ? collection(firestore, 'residents') : null, [firestore]);
-    const { data: allResidentDocs, isLoading: residentsLoading } = useCollection(residentsQuery);
+    // Correctly show all available addresses, don't filter by who has already registered.
+    const availableAddresses = addressDocs?.map(doc => doc.id).sort() || [];
     
-    // An address is available if it's in the addresses collection but not in use by any resident.
-    const availableAddresses = (addressDocs && allResidentDocs)
-      ? addressDocs.map(doc => doc.id).filter(address => !allResidentDocs.some(res => res.address === address)).sort()
-      : [];
-    
-    const handleSubmitAddress = () => {
+    const handleSubmitAddress = async () => {
         if (!selectedAddress) {
             toast({ title: "No Address Selected", description: "Please select your address.", variant: "destructive" });
             return;
@@ -98,75 +89,56 @@ export function PendingApprovalForm() {
     
         setIsSubmitting(true);
         
-        const batch = writeBatch(firestore);
+        const userDocRef = doc(firestore, 'users', user.id);
 
-        // This is the bootstrap logic for the first admin user.
-        const isAdmin = user.email === 'kari.hady13@gmail.com';
-    
-        // 1. Create the new resident document
-        const newResidentData = {
-            id: user.id,
-            name: user.name,
-            email: user.email,
-            phone: user.phone || null,
-            address: selectedAddress,
-            approved: isAdmin, // New residents are not approved by default, unless it's the admin.
-            userId: user.id,
-            requestDate: serverTimestamp(),
-        };
-        const newResidentDocRef = doc(firestore, 'residents', user.id);
-        batch.set(newResidentDocRef, newResidentData);
-    
-        // 2. Create/update the corresponding user document
-        const userData = {
+        const newUserData = {
             id: user.id,
             name: user.name,
             email: user.email,
             phone: user.phone || "",
             avatar: user.avatar || `https://picsum.photos/seed/${user.id}/100/100`,
-            role: isAdmin ? 'admin' : 'user', // Set role to admin if email matches.
+            role: 'user',
             notifications: { emailNotifications: true, notificationFrequency: "immediately" },
             subscriptions: { newsletters: true, events: true, alerts: true },
             createdAt: serverTimestamp(),
+            // New fields from this form
+            address: selectedAddress,
+            approved: false,
+            requestDate: serverTimestamp(),
         };
-        const userDocRef = doc(firestore, 'users', user.id);
-        batch.set(userDocRef, userData, { merge: true });
-    
-        batch.commit()
-            .then(() => {
-                toast({
-                    title: "Request Sent!",
-                    description: "Your request to join has been sent. You will be notified by email upon approval.",
-                });
-                // The useUser hook will automatically update its state, causing this component to re-render
-                // and show the "Request Sent!" message. If the user is the admin, isApproved will be true
-                // and the useEffect will redirect to the dashboard.
-            })
-            .catch((error) => {
-                if (error.code === 'permission-denied') {
-                    const fsError = new FirestorePermissionError({
-                        operation: 'write',
-                        path: `batch write to users/${user.id} and residents/${user.id}`,
-                        requestResourceData: { user: userData, resident: newResidentData }
-                    });
-                    errorEmitter.emit('permission-error', fsError);
-                } else {
-                    console.error("Error creating resident/user records:", error);
-                    toast({ title: "Submission Failed", description: "Could not submit your request. Please try again.", variant: "destructive" });
-                }
-            })
-            .finally(() => {
-                setIsSubmitting(false);
+
+        try {
+            await setDoc(userDocRef, newUserData, { merge: true });
+            toast({
+                title: "Request Sent!",
+                description: "Your request to join has been sent. You will be notified by email upon approval.",
             });
+            // The useUser hook will automatically update its state, causing this component to re-render
+            // and show the "Request Sent!" message.
+        } catch (error) {
+            if ((error as any).code === 'permission-denied') {
+                const fsError = new FirestorePermissionError({
+                    operation: 'create',
+                    path: `users/${user.id}`,
+                    requestResourceData: newUserData
+                });
+                errorEmitter.emit('permission-error', fsError);
+            } else {
+                console.error("Error creating user record:", error);
+                toast({ title: "Submission Failed", description: "Could not submit your request. Please try again.", variant: "destructive" });
+            }
+        } finally {
+            setIsSubmitting(false);
+        }
     };
     
-    const isDataLoading = isLoading || addressesLoading || residentsLoading;
+    const isDataLoading = isLoading || addressesLoading;
     if (isDataLoading) {
         return <PendingApprovalSkeleton />
     }
 
     if (!user) {
-        // This case should be handled by the main layout redirecting to login, but as a fallback:
+        // This case should be handled by the main layout redirecting to login.
         return <PendingApprovalSkeleton />
     }
     
@@ -190,7 +162,7 @@ export function PendingApprovalForm() {
     }
     
     // New user who needs to select their address
-    if (!user.isApproved && !user.isPending) {
+    if (!user.approved && !user.isPending) {
         return (
           <Card className="w-full max-w-lg shadow-2xl">
               <CardHeader className="text-center">

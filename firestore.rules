@@ -13,33 +13,44 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    // This function is now safe. The rule for `get` on a user's own
-    // document does not depend on `isAdmin`, breaking the recursive loop.
-    function isAdmin() {
-      return isSignedIn() &&
-        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
-    }
-    
-    // This function is also safe, as a user can always get their own
-    // resident document.
-    function isApprovedResident() {
-      return isSignedIn() &&
-        exists(/databases/$(database)/documents/residents/$(request.auth.uid)) &&
-        get(/databases/$(database)/documents/residents/$(request.auth.uid)).data.approved == true;
+    function userExists(userId) {
+       return exists(/databases/$(database)/documents/users/$(userId));
     }
 
+    function getUser(userId) {
+        return get(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function isApprovedUser() {
+      return isSignedIn() &&
+        userExists(request.auth.uid) &&
+        getUser(request.auth.uid).data.approved == true;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        userExists(request.auth.uid) &&
+        getUser(request.auth.uid).data.role == 'admin';
+    }
+    
     // --- Collection Rules ---
 
     match /users/{userId} {
-      // A user can always get their own document. This is critical.
-      allow get: if isOwner(userId);
+      // A user can create their own user document during signup/address selection.
+      allow create: if isOwner(userId);
+
+      // A user can always get their own document. Admins can get any.
+      allow get: if isOwner(userId) || isAdmin();
       
-      // Admins and approved residents can list all users for the directory.
-      allow list: if isApprovedResident() || isAdmin();
+      // Admins and approved users can list all users for the directory.
+      allow list: if isApprovedUser() || isAdmin();
       
-      // A user can update their own doc. Admins can update any doc.
-      allow write: if isOwner(userId) || isAdmin();
+      // A user can update their own doc (for profile changes).
+      // An admin can update any doc (to approve users, change roles).
+      allow update: if isOwner(userId) || isAdmin();
+
+      // Only admins can delete users.
+      allow delete: if isAdmin();
     }
 
     match /addresses/{addressId} {
@@ -48,33 +59,18 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    match /residents/{residentId} {
-      // A user can create their own resident document to request approval.
-      allow create: if isOwner(residentId);
-
-      // A user can always get their own resident document.
-      // An admin can get any resident document. This is safe now.
-      allow get: if isOwner(residentId) || isAdmin();
-      
-      // Approved residents and admins can list the entire directory.
-      allow list: if isApprovedResident() || isAdmin();
-
-      // Only an admin can approve/update/delete a resident document.
-      allow update, delete: if isAdmin();
-    }
-
     match /newsletters/{newsletterId} {
-      allow read: if isApprovedResident() || isAdmin();
+      allow read: if isApprovedUser() || isAdmin();
       allow write: if isAdmin();
     }
 
     match /events/{eventId} {
-      allow read: if isApprovedResident() || isAdmin();
+      allow read: if isApprovedUser() || isAdmin();
       allow write: if isAdmin();
     }
 
     match /alerts/{alertId} {
-      allow read: if isApprovedResident() || isAdmin();
+      allow read: if isApprovedUser() || isAdmin();
       // Users can create alerts, but only admins can approve (update) or delete them.
       // Users who created an alert should also be able to delete their own.
       allow create: if isSignedIn();
@@ -83,12 +79,12 @@ service cloud.firestore {
     }
 
     match /rules/{ruleId} {
-      allow read: if isApprovedResident() || isAdmin();
+      allow read: if isApprovedUser() || isAdmin();
       allow write: if isAdmin();
     }
 
-    match /boardMembers/{residentId} {
-      allow read: if isApprovedResident() || isAdmin();
+    match /boardMembers/{userId} {
+      allow read: if isApprovedUser() || isAdmin();
       allow write: if isAdmin();
     }
   }
