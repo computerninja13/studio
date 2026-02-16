@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from 'next/link';
@@ -30,8 +29,6 @@ import {
 } from "@/components/ui/table";
 import { type Alert } from '@/context/residents-context';
 import { useUser } from "@/context/user-context";
-import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
-import { collection, query, where, orderBy, limit } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 
 function DashboardSkeleton() {
@@ -173,47 +170,16 @@ function FullDashboardView({ stats, recentAlerts }: { stats: { residents: number
 }
 
 function DashboardContents() {
-    const { firestore } = useFirebase();
-
-    const recentAlertsQuery = useMemoFirebase(() => 
-        firestore ? query(collection(firestore, 'alerts'), where('approved', '==', true), orderBy('timestamp', 'desc'), limit(3)) : null
-    , [firestore]);
-
-    const allAlertsQuery = useMemoFirebase(() => 
-        firestore ? query(collection(firestore, 'alerts'), where('approved', '==', true)) : null
-    , [firestore]);
-  
-    const newslettersQuery = useMemoFirebase(() => 
-        firestore ? collection(firestore, 'newsletters') : null
-    , [firestore]);
-
-    const eventsQuery = useMemoFirebase(() => 
-        firestore ? collection(firestore, 'events') : null
-    , [firestore]);
-  
-    const residentsQuery = useMemoFirebase(() => 
-        firestore ? query(collection(firestore, 'users'), where('approved', '==', true)) : null
-    , [firestore]);
-
-    const { data: recentAlerts, isLoading: recentAlertsLoading } = useCollection<Alert>(recentAlertsQuery);
-    const { data: allAlertsData, isLoading: allAlertsLoading } = useCollection(allAlertsQuery);
-    const { data: newslettersData, isLoading: newslettersLoading } = useCollection(newslettersQuery);
-    const { data: eventsData, isLoading: eventsLoading } = useCollection(eventsQuery);
-    const { data: residentsData, isLoading: residentsDataLoading } = useCollection(residentsQuery);
-    
-    const isDashboardDataLoading = recentAlertsLoading || allAlertsLoading || newslettersLoading || eventsLoading || residentsDataLoading;
-
-    if (isDashboardDataLoading) {
-        return <DashboardSkeleton />;
-    }
-
     const stats = {
-      residents: residentsData?.length ?? 0,
-      events: eventsData?.length ?? 0,
-      newsletters: newslettersData?.length ?? 0,
-      alerts: allAlertsData?.length ?? 0,
+      residents: 0,
+      events: 0,
+      newsletters: 0,
+      alerts: 0,
     };
-    return <FullDashboardView stats={stats} recentAlerts={recentAlerts} />;
+    
+    // The dashboard will show 0 for all stats and no recent alerts.
+    // This is a temporary measure to get the app to load without crashing.
+    return <FullDashboardView stats={stats} recentAlerts={[]} />;
 }
 
 
