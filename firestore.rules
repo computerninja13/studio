@@ -3,11 +3,11 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // WARNING: This is a temporary, permissive rule for diagnostics.
-    // It allows any authenticated user to read and write all data.
+    // WARNING: This is a temporary, insecure rule for diagnostics.
+    // It allows anyone, even unauthenticated users, to read and write all data.
     // This will be replaced with secure rules once the application is confirmed to be functional.
     match /{document=**} {
-      allow read, write: if request.auth != null;
+      allow read, write: if true;
     }
   }
 }
