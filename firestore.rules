@@ -33,8 +33,8 @@ service cloud.firestore {
       // the paradox of needing permission to check for permission.
       allow get: if isOwner(userId);
       
-      // An approved user can see the list of other users in the directory.
-      allow list: if isApproved();
+      // An approved user or an admin can see the list of other users in the directory.
+      allow list: if isApproved() || isAdmin();
       
       // A user can update their own profile information.
       // An admin can also update any user's information (e.g., changing roles).
@@ -48,7 +48,7 @@ service cloud.firestore {
     }
 
     // Rules for all other collections.
-    // Generally, only approved residents can read community content,
+    // Generally, only approved residents or admins can read community content,
     // and only admins can create, update, or delete it.
 
     match /addresses/{addressId} {
@@ -59,28 +59,28 @@ service cloud.firestore {
     }
 
     match /events/{eventId} {
-      allow read: if isApproved();
+      allow read: if isApproved() || isAdmin();
       allow write: if isAdmin();
     }
 
     match /newsletters/{newsletterId} {
-      allow read: if isApproved();
+      allow read: if isApproved() || isAdmin();
       allow write: if isAdmin();
     }
 
     match /rules/{ruleId} {
-      allow read: if isApproved();
+      allow read: if isApproved() || isAdmin();
       allow write: if isAdmin();
     }
 
     match /boardMembers/{memberId} {
-      allow read: if isApproved();
+      allow read: if isApproved() || isAdmin();
       allow write: if isAdmin();
     }
 
     match /alerts/{alertId} {
-      // Any approved user can read alerts that have been approved by an admin.
-      allow read: if isApproved();
+      // Any approved user or admin can read alerts that have been approved by an admin.
+      allow read: if isApproved() || isAdmin();
 
       // An approved user can create a new alert.
       allow create: if isApproved();
