@@ -1,16 +1,17 @@
+
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // A user can always read their own document. This is the foundation.
+    // A user can always read their own user document. This is the foundation.
     match /users/{userId} {
       allow get: if request.auth != null && request.auth.uid == userId;
 
-      // Only admins or approved users can see the whole directory.
+      // Approved users or admins can see the whole directory.
       allow list: if request.auth != null &&
-        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
-         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.approved == true);
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.approved == true ||
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin');
 
       // A user can update their own profile, or an admin can update any profile.
       allow update: if request.auth != null &&

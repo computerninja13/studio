@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from 'next/link';
@@ -7,7 +8,6 @@ import {
   BookUser,
   CalendarDays,
   Newspaper,
-  Shield,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -30,6 +30,10 @@ import {
 import { type Alert } from '@/context/residents-context';
 import { useUser } from "@/context/user-context";
 import { Skeleton } from '@/components/ui/skeleton';
+import { useMemo } from 'react';
+import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
+import { collection, query, where, orderBy, limit } from 'firebase/firestore';
+import type { User } from '@/context/user-context';
 
 function DashboardSkeleton() {
     return (
@@ -170,24 +174,59 @@ function FullDashboardView({ stats, recentAlerts }: { stats: { residents: number
 }
 
 function DashboardContents() {
-    const stats = {
-      residents: 0,
-      events: 0,
-      newsletters: 0,
-      alerts: 0,
-    };
+    const { firestore } = useFirebase();
+
+    const residentsQuery = useMemoFirebase(() => 
+        firestore ? query(collection(firestore, 'users'), where('approved', '==', true)) : null, 
+        [firestore]
+    );
+    const { data: approvedUsers, isLoading: usersLoading } = useCollection<User>(residentsQuery);
+
+    const eventsQuery = useMemoFirebase(() => 
+        firestore ? collection(firestore, 'events') : null, 
+        [firestore]
+    );
+    const { data: events, isLoading: eventsLoading } = useCollection(eventsQuery);
+
+    const newslettersQuery = useMemoFirebase(() => 
+        firestore ? collection(firestore, 'newsletters') : null, 
+        [firestore]
+    );
+    const { data: newsletters, isLoading: newslettersLoading } = useCollection(newslettersQuery);
+
+    const recentAlertsQuery = useMemoFirebase(() => 
+        firestore ? query(collection(firestore, 'alerts'), where('approved', '==', true), orderBy('timestamp', 'desc'), limit(5)) : null, 
+        [firestore]
+    );
+    const { data: recentAlerts, isLoading: recentAlertsLoading } = useCollection<Alert>(recentAlertsQuery);
+
+    const allAlertsQuery = useMemoFirebase(() => 
+        firestore ? query(collection(firestore, 'alerts'), where('approved', '==', true)) : null,
+        [firestore]
+    );
+    const { data: allAlerts, isLoading: allAlertsLoading } = useCollection<Alert>(allAlertsQuery);
+
+
+    const stats = useMemo(() => ({
+        residents: approvedUsers?.length ?? 0,
+        events: events?.length ?? 0,
+        newsletters: newsletters?.length ?? 0,
+        alerts: allAlerts?.length ?? 0,
+    }), [approvedUsers, events, newsletters, allAlerts]);
     
-    // The dashboard will show 0 for all stats and no recent alerts.
-    // This is a temporary measure to get the app to load without crashing.
-    return <FullDashboardView stats={stats} recentAlerts={[]} />;
+    const isDataLoading = usersLoading || eventsLoading || newslettersLoading || recentAlertsLoading || allAlertsLoading;
+
+    if (isDataLoading) {
+      return <DashboardSkeleton />;
+    }
+
+    return <FullDashboardView stats={stats} recentAlerts={recentAlerts} />;
 }
 
 
 export default function Dashboard() {
     const { user, isLoading } = useUser();
 
-    // The layout component now handles redirection for unapproved users.
-    // This component only needs to render the dashboard for an approved user.
     if (isLoading) {
         return (
             <>
