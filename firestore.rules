@@ -1,13 +1,94 @@
-
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // WARNING: This is a temporary, insecure rule for diagnostics.
-    // It allows anyone, even unauthenticated users, to read and write all data.
-    // This will be replaced with secure rules once the application is confirmed to be functional.
-    match /{document=**} {
-      allow read, write: if true;
+
+    // Helper functions to make rules more readable.
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Helper function to get a user's data from the /users collection.
+    function getUserData(userId) {
+      return get(/databases/$(database)/documents/users/$(userId)).data;
+    }
+
+    // Checks if the requesting user's 'approved' field is true.
+    function isApproved() {
+      return isSignedIn() && getUserData(request.auth.uid).approved == true;
+    }
+
+    // Checks if the requesting user's 'role' field is 'admin'.
+    function isAdmin() {
+      return isSignedIn() && getUserData(request.auth.uid).role == 'admin';
+    }
+
+    // Rules for the 'users' collection.
+    match /users/{userId} {
+      // A user can always read their own document. This is crucial to break
+      // the paradox of needing permission to check for permission.
+      allow get: if isOwner(userId);
+      
+      // An approved user can see the list of other users in the directory.
+      allow list: if isApproved();
+      
+      // A user can update their own profile information.
+      // An admin can also update any user's information (e.g., changing roles).
+      allow update: if isOwner(userId) || isAdmin();
+      
+      // Allow a signed-in user to create their own user document during signup/address selection.
+      allow create: if isOwner(userId);
+
+      // Only an admin can delete a user.
+      allow delete: if isAdmin();
+    }
+
+    // Rules for all other collections.
+    // Generally, only approved residents can read community content,
+    // and only admins can create, update, or delete it.
+
+    match /addresses/{addressId} {
+      // Any signed-in user can read the list of valid addresses for the signup form.
+      allow read: if isSignedIn();
+      // Only admins can manage the list of valid addresses.
+      allow write: if isAdmin();
+    }
+
+    match /events/{eventId} {
+      allow read: if isApproved();
+      allow write: if isAdmin();
+    }
+
+    match /newsletters/{newsletterId} {
+      allow read: if isApproved();
+      allow write: if isAdmin();
+    }
+
+    match /rules/{ruleId} {
+      allow read: if isApproved();
+      allow write: if isAdmin();
+    }
+
+    match /boardMembers/{memberId} {
+      allow read: if isApproved();
+      allow write: if isAdmin();
+    }
+
+    match /alerts/{alertId} {
+      // Any approved user can read alerts that have been approved by an admin.
+      allow read: if isApproved();
+
+      // An approved user can create a new alert.
+      allow create: if isApproved();
+
+      // An admin can update an alert (e.g., to approve it).
+      // An admin or the original author can delete an alert.
+      allow update: if isAdmin();
+      allow delete: if isAdmin() || (isApproved() && resource.data.authorId == request.auth.uid);
     }
   }
 }
