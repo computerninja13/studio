@@ -11,6 +11,7 @@ export type User = {
   email: string;
   avatar: string | null;
   role: 'admin' | 'user';
+  providerId: string;
   phone?: string;
   address?: string;
   approved: boolean;
@@ -61,6 +62,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         email: authUser.email || "",
         name: authUser.displayName || "New User",
         avatar: authUser.photoURL || `https://picsum.photos/seed/${authUser.uid}/100/100`,
+        providerId: authUser.providerData?.[0]?.providerId || 'password',
         role: 'user', 
         phone: authUser.phoneNumber || "",
         approved: false, // Default to false
