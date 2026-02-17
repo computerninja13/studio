@@ -63,7 +63,7 @@ function FullDashboardView({ stats, recentAlerts }: { stats: { residents: number
             <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">
-                    Residents
+                    Households
                 </CardTitle>
                 <BookUser className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
@@ -207,12 +207,15 @@ function DashboardContents() {
     const { data: allAlerts, isLoading: allAlertsLoading } = useCollection<Alert>(allAlertsQuery);
 
 
-    const stats = useMemo(() => ({
-        residents: approvedUsers?.length ?? 0,
-        events: events?.length ?? 0,
-        newsletters: newsletters?.length ?? 0,
-        alerts: allAlerts?.length ?? 0,
-    }), [approvedUsers, events, newsletters, allAlerts]);
+    const stats = useMemo(() => {
+        const householdCount = new Set((approvedUsers || []).map(u => u.address).filter(Boolean)).size;
+        return {
+            residents: householdCount,
+            events: events?.length ?? 0,
+            newsletters: newsletters?.length ?? 0,
+            alerts: allAlerts?.length ?? 0,
+        };
+    }, [approvedUsers, events, newsletters, allAlerts]);
     
     const isDataLoading = usersLoading || eventsLoading || newslettersLoading || recentAlertsLoading || allAlertsLoading;
 
