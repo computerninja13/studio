@@ -195,7 +195,7 @@ function DashboardContents() {
     const { data: newsletters, isLoading: newslettersLoading } = useCollection(newslettersQuery);
 
     const recentAlertsQuery = useMemoFirebase(() => 
-        firestore ? query(collection(firestore, 'alerts'), where('approved', '==', true), limit(5)) : null, 
+        firestore ? query(collection(firestore, 'alerts'), where('approved', '==', true), orderBy("timestamp", "desc"), limit(5)) : null, 
         [firestore]
     );
     const { data: recentAlerts, isLoading: recentAlertsLoading } = useCollection<Alert>(recentAlertsQuery);
@@ -247,7 +247,3 @@ export default function Dashboard() {
         </>
     );
 }
-
-    
-
-    

@@ -81,7 +81,7 @@ function AlertsPageContents() {
 
   const alertsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(collection(firestore, "alerts"), where("approved", "==", true));
+    return query(collection(firestore, "alerts"), where("approved", "==", true), orderBy("timestamp", "desc"));
   }, [firestore]);
 
   const { data: alerts, isLoading: alertsLoading } = useCollection<Alert>(alertsQuery);
@@ -378,7 +378,3 @@ export default function AlertsPage() {
   // If this page renders, the user is guaranteed to be approved.
   return <AlertsPageContents />;
 }
-
-    
-
-    
