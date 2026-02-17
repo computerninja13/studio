@@ -2,7 +2,7 @@
 "use client";
 
 import React, { createContext, useContext, useMemo, useState, useEffect } from "react";
-import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, setDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { useUser as useFirebaseAuth, useDoc, useFirebase, useMemoFirebase } from '@/firebase';
 
 export type User = {
@@ -16,8 +16,8 @@ export type User = {
   address?: string;
   approved: boolean;
   isPending: boolean; // Derived state, true if user has address but is not approved
-  requestDate?: string;
-  createdAt?: string;
+  requestDate?: Timestamp;
+  createdAt?: Timestamp;
   notifications: {
     emailNotifications: boolean;
     notificationFrequency: 'immediately' | 'daily' | 'weekly' | 'never';

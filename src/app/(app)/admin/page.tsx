@@ -108,7 +108,7 @@ export default function AdminPage() {
   const [eventToSend, setEventToSend] = useState<Event | null>(null);
 
   // Firestore Queries
-  const pendingAlertsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, "alerts"), where("approved", "==", false)) : null, [firestore]);
+  const pendingAlertsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, "alerts"), where("approved", "==", false), orderBy("timestamp", "desc")) : null, [firestore]);
   const { data: pendingAlerts, isLoading: pendingAlertsLoading } = useCollection<PendingAlertType>(pendingAlertsQuery);
   
   const pendingApprovalsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, "users"), where("approved", "==", false)) : null, [firestore]);
@@ -727,7 +727,7 @@ export default function AdminPage() {
                       <TableCell>
                           <Badge variant="secondary">{approval.address}</Badge>
                       </TableCell>
-                      <TableCell>{approval.requestDate ? new Date(approval.requestDate).toLocaleDateString() : 'N/A'}</TableCell>
+                      <TableCell>{approval.requestDate ? approval.requestDate.toDate().toLocaleDateString() : 'N/A'}</TableCell>
                       <TableCell className="text-right space-x-2">
                           <Button variant="outline" size="sm" onClick={() => handleDeny(approval)}>
                           Deny
