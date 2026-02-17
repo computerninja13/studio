@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useState, useMemo, useEffect } from 'react';
@@ -267,10 +266,10 @@ function DirectoryPageContents() {
                                                 <AvatarFallback>{resident.name.charAt(0)}</AvatarFallback>
                                             </Avatar>
                                             <div className="space-y-0.5">
-                                                <p className="font-medium flex items-center gap-1.5">
+                                                <div className="font-medium flex items-center gap-1.5">
                                                   {resident.name}
                                                   {resident.role === 'admin' && <Badge variant="secondary" className="gap-1"><Shield className="h-3 w-3"/>Admin</Badge>}
-                                                </p>
+                                                </div>
                                                 <a href={`mailto:${resident.email}`} className="flex items-center gap-1.5 text-sm text-primary hover:underline">
                                                     <Mail className="w-3 h-3"/> {resident.email}
                                                 </a>
@@ -354,5 +353,3 @@ export default function DirectoryPage() {
 
     return <DirectoryPageContents />;
 }
-
-  
