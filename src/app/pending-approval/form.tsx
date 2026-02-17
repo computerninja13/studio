@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -27,7 +26,7 @@ import {
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { useToast } from '@/hooks/use-toast';
-import { useCollection, useFirebase, FirestorePermissionError, errorEmitter, useMemoFirebase } from '@/firebase';
+import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
 import { useUser } from '@/context/user-context';
 import {
   doc,
@@ -116,17 +115,8 @@ export function PendingApprovalForm() {
             // The useUser hook will automatically update its state, causing this component to re-render
             // and show the "Request Sent!" message.
         } catch (error) {
-            if ((error as any).code === 'permission-denied') {
-                const fsError = new FirestorePermissionError({
-                    operation: 'create',
-                    path: `users/${user.id}`,
-                    requestResourceData: newUserData
-                });
-                errorEmitter.emit('permission-error', fsError);
-            } else {
-                console.error("Error creating user record:", error);
-                toast({ title: "Submission Failed", description: "Could not submit your request. Please try again.", variant: "destructive" });
-            }
+            console.error("Error creating user record:", error);
+            toast({ title: "Submission Failed", description: "Could not submit your request. Please try again.", variant: "destructive" });
         } finally {
             setIsSubmitting(false);
         }
