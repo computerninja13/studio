@@ -81,7 +81,7 @@ function AlertsPageContents() {
 
   const alertsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(collection(firestore, "alerts"), where("approved", "==", true), orderBy("timestamp", "desc"));
+    return query(collection(firestore, "alerts"), where("approved", "==", true));
   }, [firestore]);
 
   const { data: alerts, isLoading: alertsLoading } = useCollection<Alert>(alertsQuery);
