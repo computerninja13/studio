@@ -31,9 +31,10 @@
             "events": { "type": "boolean" },
             "alerts": { "type": "boolean" }
           }
-        }
+        },
+        "providerId": { "type": "string", "description": "The authentication provider used by the user." }
       },
-      "required": ["id", "name", "email", "role", "createdAt", "approved"]
+      "required": ["id", "name", "email", "role", "createdAt", "approved", "providerId"]
     },
     "Address": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -125,7 +126,6 @@
   "auth": {
     "providers": [
       "password",
-      "anonymous",
       "google.com"
     ]
   },
