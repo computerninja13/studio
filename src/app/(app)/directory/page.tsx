@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -23,6 +23,12 @@ function ManageUserDialog({ userToManage, open, onOpenChange }: { userToManage: 
     const { firestore } = useFirebase();
     const { toast } = useToast();
     const [currentRole, setCurrentRole] = useState(userToManage.role);
+
+    useEffect(() => {
+        if (userToManage) {
+            setCurrentRole(userToManage.role);
+        }
+    }, [userToManage]);
 
     const handleRoleChange = async (newRole: 'admin' | 'user') => {
         if (!firestore) return;
