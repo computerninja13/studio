@@ -24,6 +24,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { cn } from "@/lib/utils";
 import { useToast } from '@/hooks/use-toast';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
@@ -50,6 +52,10 @@ function PendingApprovalSkeleton() {
                         <Skeleton className="h-4 w-32" />
                         <Skeleton className="h-10 w-full" />
                     </div>
+                     <div className="space-y-2">
+                        <Skeleton className="h-4 w-32" />
+                        <Skeleton className="h-10 w-full" />
+                    </div>
                     <Skeleton className="h-10 w-full" />
                 </div>
             </CardContent>
@@ -69,9 +75,16 @@ export function PendingApprovalForm() {
         }
     }, [isLoading, user, router]);
 
+    const [phone, setPhone] = useState('');
     const [selectedAddress, setSelectedAddress] = useState("");
     const [openAddressSelect, setOpenAddressSelect] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
+
+    useEffect(() => {
+        if (user?.phone) {
+            setPhone(user.phone);
+        }
+    }, [user?.phone]);
 
     const addressesQuery = useMemoFirebase(() => firestore ? collection(firestore, 'addresses') : null, [firestore]);
     const { data: addressDocs, isLoading: addressesLoading } = useCollection(addressesQuery);
@@ -80,8 +93,8 @@ export function PendingApprovalForm() {
     const availableAddresses = addressDocs?.map(doc => doc.id).sort() || [];
     
     const handleSubmitAddress = async () => {
-        if (!selectedAddress) {
-            toast({ title: "No Address Selected", description: "Please select your address.", variant: "destructive" });
+        if (!selectedAddress || !phone) {
+            toast({ title: "Missing Information", description: "Please provide your phone number and select your address.", variant: "destructive" });
             return;
         }
         if (!user || !firestore) return;
@@ -94,13 +107,13 @@ export function PendingApprovalForm() {
             id: user.id,
             name: user.name,
             email: user.email,
-            phone: user.phone || "",
+            phone: phone,
             avatar: user.avatar || `https://picsum.photos/seed/${user.id}/100/100`,
             role: 'user',
+            providerId: user.providerId,
             notifications: { emailNotifications: true, notificationFrequency: "immediately" },
             subscriptions: { newsletters: true, events: true, alerts: true },
             createdAt: serverTimestamp(),
-            // New fields from this form
             address: selectedAddress,
             approved: false,
             requestDate: serverTimestamp(),
@@ -161,35 +174,44 @@ export function PendingApprovalForm() {
                       One Last Step!
                   </CardTitle>
                   <CardDescription>
-                      {`Welcome, ${user?.name || 'New User'}! To complete your registration, please select your address to request access.`}
+                      {`Welcome, ${user?.name || 'New User'}! To complete your registration, please provide your phone number and select your address to request access.`}
                   </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
-                  <Popover open={openAddressSelect} onOpenChange={setOpenAddressSelect}>
-                      <PopoverTrigger asChild>
-                      <Button variant="outline" role="combobox" className="w-full justify-between">
-                          {selectedAddress ? selectedAddress : "Select address..."}
-                          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                      </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0">
-                      <Command>
-                          <CommandInput placeholder="Search address..." />
-                          <CommandList>
-                          <CommandEmpty>No available addresses found.</CommandEmpty>
-                          <CommandGroup>
-                              {availableAddresses.map((address) => (
-                              <CommandItem key={address} value={address} onSelect={(currentValue) => { setSelectedAddress(currentValue); setOpenAddressSelect(false); }}>
-                                  <Check className={cn("mr-2 h-4 w-4", selectedAddress === address ? "opacity-100" : "opacity-0")}/>
-                                  {address}
-                              </CommandItem>
-                              ))}
-                          </CommandGroup>
-                          </CommandList>
-                      </Command>
-                      </PopoverContent>
-                  </Popover>
-                  <Button onClick={handleSubmitAddress} disabled={!selectedAddress || isSubmitting} className="w-full">
+                    <div className="space-y-2">
+                        <Label htmlFor="phone">Phone Number</Label>
+                        <Input id="phone" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Enter your phone number" />
+                        <p className="text-sm text-muted-foreground">This will be visible to other residents in the directory.</p>
+                    </div>
+
+                  <div className="space-y-2">
+                    <Label>Address</Label>
+                    <Popover open={openAddressSelect} onOpenChange={setOpenAddressSelect}>
+                        <PopoverTrigger asChild>
+                        <Button variant="outline" role="combobox" className="w-full justify-between">
+                            {selectedAddress ? selectedAddress : "Select address..."}
+                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                        </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0">
+                        <Command>
+                            <CommandInput placeholder="Search address..." />
+                            <CommandList>
+                            <CommandEmpty>No available addresses found.</CommandEmpty>
+                            <CommandGroup>
+                                {availableAddresses.map((address) => (
+                                <CommandItem key={address} value={address} onSelect={(currentValue) => { setSelectedAddress(currentValue); setOpenAddressSelect(false); }}>
+                                    <Check className={cn("mr-2 h-4 w-4", selectedAddress === address ? "opacity-100" : "opacity-0")}/>
+                                    {address}
+                                </CommandItem>
+                                ))}
+                            </CommandGroup>
+                            </CommandList>
+                        </Command>
+                        </PopoverContent>
+                    </Popover>
+                  </div>
+                  <Button onClick={handleSubmitAddress} disabled={!selectedAddress || !phone || isSubmitting} className="w-full">
                       {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Request to Join"}
                   </Button>
               </CardContent>
