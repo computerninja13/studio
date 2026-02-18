@@ -1,4 +1,3 @@
-
 "use client";
 import { useDoc, useFirebase, useMemoFirebase } from "@/firebase";
 import { doc } from 'firebase/firestore';
@@ -111,7 +110,7 @@ export default function NewsletterDetailPage() {
                             Your browser does not support viewing PDFs directly on this page.
                         </p>
                         <Button asChild size="lg">
-                            <a href={pdfUrl} download={`${name}.pdf`}>
+                            <a href={pdfUrl} target="_blank" rel="noopener noreferrer">
                                 <Download className="mr-2 h-5 w-5" />
                                 Download PDF
                             </a>
