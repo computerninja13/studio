@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -62,7 +61,7 @@ export default function NewslettersPage() {
               </CardContent>
               <CardFooter>
                 <Button variant="ghost" className="text-primary hover:text-primary w-full justify-center">
-                    View PDF <ArrowRight className="ml-2 h-4 w-4" />
+                    View Newsletter <ArrowRight className="ml-2 h-4 w-4" />
                 </Button>
               </CardFooter>
             </Card>
@@ -77,5 +76,3 @@ export default function NewslettersPage() {
     </>
   );
 }
-
-    

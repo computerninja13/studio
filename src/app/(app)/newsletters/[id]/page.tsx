@@ -49,6 +49,7 @@ export default function NewsletterDetailPage() {
   const handleDownload = () => {
     if (!newsletter?.pdfUrl) return;
 
+    // Create a link element, set its href to the data URL, and trigger a download
     const link = document.createElement("a");
     link.href = newsletter.pdfUrl;
     // Sanitize the newsletter name to create a valid filename
