@@ -29,11 +29,8 @@ function NewsletterDetailSkeleton() {
                     <Skeleton className="h-10 w-3/4" />
                     <Skeleton className="h-5 w-1/2" />
                 </CardHeader>
-                <CardContent>
-                    <div className="flex flex-col items-center justify-center h-96 gap-4 text-center">
-                        <Skeleton className="h-4 w-72" />
-                        <Skeleton className="h-12 w-48" />
-                    </div>
+                <CardContent className="h-[70vh] p-0 md:p-6 md:pt-0">
+                   <Skeleton className="w-full h-full" />
                 </CardContent>
             </Card>
         </>
@@ -80,19 +77,30 @@ export default function NewsletterDetailPage() {
                 : "Publication date not available"}
             </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="h-[70vh] p-0 md:p-6 md:pt-0">
             {newsletter.pdfUrl ? (
-                <div className="flex flex-col items-center justify-center h-96 gap-4 text-center">
-                    <p className="text-muted-foreground">This newsletter is available as a PDF document.</p>
-                     <Button asChild size="lg">
-                        <a href={newsletter.pdfUrl} download={`${newsletter.name || 'newsletter'}.pdf`}>
-                            <Download className="mr-2 h-5 w-5" />
-                            Download PDF
-                        </a>
-                    </Button>
-                </div>
+                <object
+                    data={newsletter.pdfUrl}
+                    type="application/pdf"
+                    width="100%"
+                    height="100%"
+                    className="rounded-b-lg"
+                >
+                    {/* Fallback content if the browser cannot display the PDF */}
+                    <div className="flex flex-col items-center justify-center h-full gap-4 text-center bg-muted/50 p-6">
+                        <p className="text-muted-foreground">
+                            Your browser does not support viewing PDFs directly on this page.
+                        </p>
+                        <Button asChild size="lg">
+                            <a href={newsletter.pdfUrl} download={`${newsletter.name || 'newsletter'}.pdf`}>
+                                <Download className="mr-2 h-5 w-5" />
+                                Download PDF
+                            </a>
+                        </Button>
+                    </div>
+                </object>
             ) : (
-                <div className="flex items-center justify-center h-96">
+                <div className="flex items-center justify-center h-full">
                     <p className="text-muted-foreground">No PDF available for this newsletter.</p>
                 </div>
             )}
@@ -101,5 +109,3 @@ export default function NewsletterDetailPage() {
     </>
   );
 }
-
-    
