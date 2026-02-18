@@ -28,9 +28,10 @@ function NewsletterDetailSkeleton() {
                     <Skeleton className="h-10 w-3/4" />
                     <Skeleton className="h-5 w-1/2" />
                 </CardHeader>
-                <CardContent className="h-[calc(100vh-250px)]">
-                    <div className="flex items-center justify-center h-full">
-                        <p className="text-muted-foreground">Loading newsletter...</p>
+                <CardContent>
+                    <div className="flex flex-col items-center justify-center h-96 gap-4 text-center">
+                        <Skeleton className="h-4 w-72" />
+                        <Skeleton className="h-12 w-48" />
                     </div>
                 </CardContent>
             </Card>
