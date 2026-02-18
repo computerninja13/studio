@@ -63,9 +63,12 @@ export default function NewsletterDetailPage() {
   let formattedDate = "Publication date not available";
   if (publishedDate) {
     try {
-      const date = new Date(`${publishedDate}T00:00:00`);
+      const date = new Date(publishedDate);
       if (!isNaN(date.getTime())) {
-        formattedDate = `Published on ${format(date, "PPPP")}`;
+        // Adjust for potential timezone offset if the date is just yyyy-MM-dd
+        const tzOffset = date.getTimezoneOffset() * 60000;
+        const adjustedDate = new Date(date.valueOf() + tzOffset);
+        formattedDate = `Published on ${format(adjustedDate, "PPPP")}`;
       } else {
         formattedDate = "Invalid publication date";
       }
@@ -73,6 +76,8 @@ export default function NewsletterDetailPage() {
       formattedDate = "Could not parse publication date";
     }
   }
+
+  const isDataUrl = pdfUrl && pdfUrl.startsWith('data:application/pdf');
 
   return (
     <>
@@ -98,25 +103,40 @@ export default function NewsletterDetailPage() {
         </CardHeader>
         <CardContent className="h-[70vh] p-0 md:p-6 md:pt-0">
             {pdfUrl ? (
-                <object
-                    data={pdfUrl}
-                    type="application/pdf"
-                    width="100%"
-                    height="100%"
-                    className="rounded-b-lg"
-                >
+                isDataUrl ? (
                     <div className="flex flex-col items-center justify-center h-full gap-4 text-center bg-muted/50 p-6">
                         <p className="text-muted-foreground">
-                            Your browser does not support viewing PDFs directly on this page.
+                            This PDF is stored in an older format and cannot be viewed directly.
                         </p>
                         <Button asChild size="lg">
-                            <a href={pdfUrl} target="_blank" rel="noopener noreferrer">
+                            <a href={pdfUrl} download={`${name}.pdf`}>
                                 <Download className="mr-2 h-5 w-5" />
                                 Download PDF
                             </a>
                         </Button>
+                        <p className="text-xs text-muted-foreground max-w-sm">To fix this, you can delete and re-upload this newsletter in the admin panel.</p>
                     </div>
-                </object>
+                ) : (
+                    <object
+                        data={pdfUrl}
+                        type="application/pdf"
+                        width="100%"
+                        height="100%"
+                        className="rounded-b-lg"
+                    >
+                        <div className="flex flex-col items-center justify-center h-full gap-4 text-center bg-muted/50 p-6">
+                            <p className="text-muted-foreground">
+                                Your browser does not support viewing PDFs directly on this page.
+                            </p>
+                            <Button asChild size="lg">
+                                <a href={pdfUrl} target="_blank" rel="noopener noreferrer">
+                                    <Download className="mr-2 h-5 w-5" />
+                                    Download PDF
+                                </a>
+                            </Button>
+                        </div>
+                    </object>
+                )
             ) : (
                 <div className="flex items-center justify-center h-full">
                     <p className="text-muted-foreground">No PDF available for this newsletter.</p>
