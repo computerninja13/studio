@@ -76,7 +76,14 @@ export default function NewsletterDetailPage() {
         </CardHeader>
         <CardContent className="h-[calc(100vh-250px)]">
             {newsletter.pdfUrl ? (
-                <embed src={newsletter.pdfUrl} type="application/pdf" width="100%" height="100%" />
+                <object data={newsletter.pdfUrl} type="application/pdf" width="100%" height="100%">
+                    <p className="p-4 text-center text-muted-foreground">
+                        Your browser does not support displaying PDFs. You can 
+                        <a href={newsletter.pdfUrl} download={`${newsletter.name}.pdf`} className="text-primary hover:underline ml-1">
+                             download it instead
+                        </a>.
+                    </p>
+                </object>
             ) : (
                 <div className="flex items-center justify-center h-full">
                     <p className="text-muted-foreground">No PDF available for this newsletter.</p>
