@@ -53,7 +53,7 @@ export default function NewsletterDetailPage() {
     const link = document.createElement("a");
     link.href = newsletter.pdfUrl;
     // Sanitize the newsletter name to create a valid filename
-    const fileName = `${newsletter.name.replace(/[^a-z0-9]/gi, '_').toLowerCase()}.pdf`;
+    const fileName = `${(newsletter.name || "newsletter").replace(/[^a-z0-9]/gi, '_').toLowerCase()}.pdf`;
     link.download = fileName;
     document.body.appendChild(link);
     link.click();
@@ -79,15 +79,19 @@ export default function NewsletterDetailPage() {
           </Link>
         </Button>
         <h1 className="text-lg font-semibold md:text-2xl font-headline truncate">
-          {newsletter.name}
+          {newsletter.name || "Newsletter"}
         </h1>
       </div>
       <Card className="overflow-hidden">
         <CardHeader>
             <CardTitle className="font-headline tracking-tight text-3xl">
-              {newsletter.name}
+              {newsletter.name || "Untitled Newsletter"}
             </CardTitle>
-            <CardDescription>Published on {format(new Date(`${newsletter.publishedDate}T00:00:00`), "PPPP")}</CardDescription>
+            <CardDescription>
+              {newsletter.publishedDate 
+                ? `Published on ${format(new Date(`${newsletter.publishedDate}T00:00:00`), "PPPP")}`
+                : "Publication date not available"}
+            </CardDescription>
         </CardHeader>
         <CardContent>
             {newsletter.pdfUrl ? (
