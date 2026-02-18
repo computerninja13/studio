@@ -74,18 +74,19 @@ export default function NewsletterDetailPage() {
             </CardTitle>
             <CardDescription>Published on {format(new Date(`${newsletter.publishedDate}T00:00:00`), "PPPP")}</CardDescription>
         </CardHeader>
-        <CardContent className="h-[calc(100vh-250px)]">
+        <CardContent>
             {newsletter.pdfUrl ? (
-                <object data={newsletter.pdfUrl} type="application/pdf" width="100%" height="100%">
-                    <p className="p-4 text-center text-muted-foreground">
-                        Your browser does not support displaying PDFs. You can 
-                        <a href={newsletter.pdfUrl} download={`${newsletter.name}.pdf`} className="text-primary hover:underline ml-1">
-                             download it instead
-                        </a>.
-                    </p>
-                </object>
+                <div className="aspect-[4/5] w-full">
+                    <iframe
+                        src={newsletter.pdfUrl}
+                        title={newsletter.name}
+                        width="100%"
+                        height="100%"
+                        className="border-none"
+                    />
+                </div>
             ) : (
-                <div className="flex items-center justify-center h-full">
+                <div className="flex items-center justify-center h-96">
                     <p className="text-muted-foreground">No PDF available for this newsletter.</p>
                 </div>
             )}
@@ -94,5 +95,3 @@ export default function NewsletterDetailPage() {
     </>
   );
 }
-
-    
