@@ -41,9 +41,13 @@ export default function NewsletterDetailPage() {
   const params = useParams();
   const { firestore } = useFirebase();
   const newsletterId = Array.isArray(params.id) ? params.id[0] : params.id;
-  const newsletterRef = useMemoFirebase(() => firestore && newsletterId ? doc(firestore, 'newsletters', newsletterId) : null, [firestore, newsletterId]);
+  
+  const newsletterRef = useMemoFirebase(() => {
+    if (!firestore || !newsletterId) return null;
+    return doc(firestore, 'newsletters', newsletterId);
+  }, [firestore, newsletterId]);
+  
   const { data: newsletter, isLoading } = useDoc<Newsletter>(newsletterRef);
-
 
   if (isLoading) {
     return <NewsletterDetailSkeleton />;
@@ -51,6 +55,24 @@ export default function NewsletterDetailPage() {
 
   if (!newsletter) {
     notFound();
+  }
+
+  const name = newsletter.name || "Untitled Newsletter";
+  const publishedDate = newsletter.publishedDate;
+  const pdfUrl = newsletter.pdfUrl;
+
+  let formattedDate = "Publication date not available";
+  if (publishedDate) {
+    try {
+      const date = new Date(`${publishedDate}T00:00:00`);
+      if (!isNaN(date.getTime())) {
+        formattedDate = `Published on ${format(date, "PPPP")}`;
+      } else {
+        formattedDate = "Invalid publication date";
+      }
+    } catch (e) {
+      formattedDate = "Could not parse publication date";
+    }
   }
 
   return (
@@ -63,36 +85,33 @@ export default function NewsletterDetailPage() {
           </Link>
         </Button>
         <h1 className="text-lg font-semibold md:text-2xl font-headline truncate">
-          {newsletter.name || "Newsletter"}
+          {name}
         </h1>
       </div>
       <Card className="overflow-hidden">
         <CardHeader>
             <CardTitle className="font-headline tracking-tight text-3xl">
-              {newsletter.name || "Untitled Newsletter"}
+              {name}
             </CardTitle>
             <CardDescription>
-              {newsletter.publishedDate 
-                ? `Published on ${format(new Date(`${newsletter.publishedDate}T00:00:00`), "PPPP")}`
-                : "Publication date not available"}
+              {formattedDate}
             </CardDescription>
         </CardHeader>
         <CardContent className="h-[70vh] p-0 md:p-6 md:pt-0">
-            {newsletter.pdfUrl ? (
+            {pdfUrl ? (
                 <object
-                    data={newsletter.pdfUrl}
+                    data={pdfUrl}
                     type="application/pdf"
                     width="100%"
                     height="100%"
                     className="rounded-b-lg"
                 >
-                    {/* Fallback content if the browser cannot display the PDF */}
                     <div className="flex flex-col items-center justify-center h-full gap-4 text-center bg-muted/50 p-6">
                         <p className="text-muted-foreground">
                             Your browser does not support viewing PDFs directly on this page.
                         </p>
                         <Button asChild size="lg">
-                            <a href={newsletter.pdfUrl} download={`${newsletter.name || 'newsletter'}.pdf`}>
+                            <a href={pdfUrl} download={`${name}.pdf`}>
                                 <Download className="mr-2 h-5 w-5" />
                                 Download PDF
                             </a>
