@@ -64,9 +64,6 @@ export default function NewsletterDetailPage() {
   let formattedDate = "Publication date not available";
   if (publishedDate) {
     try {
-      // The date is stored as "YYYY-MM-DD". Creating a new Date directly from this
-      // can cause timezone issues where it shows the day before.
-      // By creating it as "YYYY-MM-DDTHH:MM:SS" in the local timezone, we avoid this.
       const date = new Date(`${publishedDate}T00:00:00`);
       if (!isNaN(date.getTime())) {
         formattedDate = `Published on ${format(date, "PPPP")}`;
@@ -79,6 +76,29 @@ export default function NewsletterDetailPage() {
   }
 
   const isDataUrl = pdfUrl && pdfUrl.startsWith('data:application/pdf');
+
+  const handleDataUrlDownload = (dataUrl: string, fileName: string) => {
+    try {
+        const byteString = atob(dataUrl.split(',')[1]);
+        const ia = new Uint8Array(byteString.length);
+        for (let i = 0; i < byteString.length; i++) {
+            ia[i] = byteString.charCodeAt(i);
+        }
+        const blob = new Blob([ia], {type: 'application/pdf'});
+        const url = URL.createObjectURL(blob);
+        
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    } catch (error) {
+        console.error("Failed to download data URL:", error);
+        alert("Could not download the file.");
+    }
+  };
 
   return (
     <>
@@ -107,13 +127,11 @@ export default function NewsletterDetailPage() {
                 isDataUrl ? (
                     <div className="flex flex-col items-center justify-center h-full gap-4 text-center bg-muted/50 p-6 rounded-b-lg">
                         <p className="text-muted-foreground max-w-sm">
-                            This PDF cannot be viewed directly in the browser due to its format. Please download it instead.
+                            This PDF was saved in an old format and can't be viewed in the browser. Please download it instead.
                         </p>
-                        <Button asChild size="lg">
-                            <a href={pdfUrl} download={`${name}.pdf`}>
-                                <Download className="mr-2 h-5 w-5" />
-                                Download PDF
-                            </a>
+                        <Button size="lg" onClick={() => handleDataUrlDownload(pdfUrl, `${name}.pdf`)}>
+                            <Download className="mr-2 h-5 w-5" />
+                            Download PDF
                         </Button>
                         <p className="text-xs text-muted-foreground max-w-sm">To enable direct viewing, you can delete and re-upload this newsletter from the admin panel.</p>
                     </div>
