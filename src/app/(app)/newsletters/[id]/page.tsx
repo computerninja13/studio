@@ -85,10 +85,10 @@ export default function NewsletterDetailPage() {
                 <div className="flex flex-col items-center justify-center h-96 gap-4 text-center">
                     <p className="text-muted-foreground">This newsletter is available as a PDF document.</p>
                      <Button asChild size="lg">
-                        <Link href={newsletter.pdfUrl} target="_blank" rel="noopener noreferrer">
+                        <a href={newsletter.pdfUrl} download={`${newsletter.name || 'newsletter'}.pdf`}>
                             <Download className="mr-2 h-5 w-5" />
-                            View PDF
-                        </Link>
+                            Download PDF
+                        </a>
                     </Button>
                 </div>
             ) : (

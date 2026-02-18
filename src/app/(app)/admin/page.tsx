@@ -63,6 +63,7 @@ export default function AdminPage() {
   const ruleImageInputRef = useRef<HTMLInputElement>(null);
   const addressCsvInputRef = useRef<HTMLInputElement>(null);
   const eventImageInputRef = useRef<HTMLInputElement>(null);
+  const newsletterPdfInputRef = useRef<HTMLInputElement>(null);
   
   const [newAddress, setNewAddress] = useState("");
 
@@ -450,13 +451,37 @@ export default function AdminPage() {
       setNewNewsletter(initialNewNewsletterState);
   };
 
+  const handleNewsletterPdfChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      if (file.type !== "application/pdf") {
+        toast({
+          title: "Invalid File Type",
+          description: "Please upload a valid PDF file.",
+          variant: "destructive",
+        });
+        return;
+      }
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const dataUrl = reader.result as string;
+        if (editingNewsletter) {
+            setEditingNewsletter({...editingNewsletter, pdfUrl: dataUrl});
+        } else {
+            setNewNewsletter({...newNewsletter, pdfUrl: dataUrl});
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
   const handleSaveNewsletter = async () => {
       if (!firestore) return;
       const isEditing = !!editingNewsletter;
       const newsletterToSave = isEditing ? editingNewsletter : newNewsletter;
       
       if (!newsletterToSave.name || !newsletterToSave.pdfUrl) {
-          toast({ title: "Missing Information", description: "Please provide a name and a PDF URL.", variant: "destructive" });
+          toast({ title: "Missing Information", description: "Please provide a name and upload a PDF.", variant: "destructive" });
           return;
       }
       
@@ -824,7 +849,7 @@ export default function AdminPage() {
                           <DialogHeader>
                           <DialogTitle>{editingNewsletter ? 'Edit' : 'Add New'} Newsletter</DialogTitle>
                           <DialogDescription>
-                              Provide a name (e.g., "August 2024") and a URL to the hosted PDF file.
+                              Provide a name (e.g., "August 2024") and upload the PDF file.
                           </DialogDescription>
                           </DialogHeader>
                           <div className="grid gap-4 py-4">
@@ -833,8 +858,19 @@ export default function AdminPage() {
                                   <Input id="newsletter-name" value={currentNewsletterData.name} onChange={(e) => setCurrentNewsletterData({ ...currentNewsletterData, name: e.target.value })} placeholder="e.g., August 2024" />
                               </div>
                                <div className="space-y-2">
-                                  <Label htmlFor="newsletter-url">PDF URL</Label>
-                                  <Input id="newsletter-url" value={currentNewsletterData.pdfUrl} onChange={(e) => setCurrentNewsletterData({ ...currentNewsletterData, pdfUrl: e.target.value })} placeholder="https://example.com/newsletter.pdf" />
+                                  <Label>PDF File</Label>
+                                  {currentNewsletterData.pdfUrl ? (
+                                      <div className="flex items-center justify-between rounded-md border p-3">
+                                          <p className="text-sm font-medium truncate">PDF Uploaded</p>
+                                          <Button variant="destructive" size="sm" onClick={() => setCurrentNewsletterData({...currentNewsletterData, pdfUrl: ""})}>Remove</Button>
+                                      </div>
+                                  ) : (
+                                      <Button variant="outline" className="w-full" onClick={() => newsletterPdfInputRef.current?.click()}>
+                                          <Upload className="mr-2 h-4 w-4"/>
+                                          Upload PDF
+                                      </Button>
+                                  )}
+                                  <Input type="file" ref={newsletterPdfInputRef} onChange={handleNewsletterPdfChange} className="hidden" accept="application/pdf" />
                               </div>
                           </div>
                           <DialogFooter>
@@ -884,8 +920,8 @@ export default function AdminPage() {
                                       <TableCell>{format(new Date(`${newsletter.publishedDate}T00:00:00`), "PP")}</TableCell>
                                       <TableCell>
                                         <Button asChild variant="link" className="p-0 h-auto">
-                                            <Link href={newsletter.pdfUrl || "#"} target="_blank" rel="noopener noreferrer">
-                                                View PDF
+                                            <Link href={`/newsletters/${newsletter.id}`}>
+                                                View Details
                                             </Link>
                                         </Button>
                                       </TableCell>
