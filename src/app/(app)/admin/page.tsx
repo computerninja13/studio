@@ -1,3 +1,4 @@
+
 "use client"
 
 import Link from "next/link";
@@ -488,7 +489,7 @@ export default function AdminPage() {
   
     setIsUploading(true);
   
-    let finalPdfUrl = isEditing ? editingNewsletter.pdfUrl : "";
+    let finalPdfUrl = isEditing ? editingNewsletter!.pdfUrl : "";
   
     if (newsletterPdfFile) {
       try {
@@ -496,30 +497,48 @@ export default function AdminPage() {
         const fileName = `${tempId}_${newsletterPdfFile.name}`;
         const fileRef = storageRef(storage, `newsletters/${fileName}`);
   
-        const uploadResult = await uploadBytes(fileRef, newsletterPdfFile);
+        // Race the upload against a timeout
+        const uploadPromise = uploadBytes(fileRef, newsletterPdfFile);
+        const timeoutPromise = new Promise((_, reject) => 
+            setTimeout(() => reject(new Error('Upload timed out')), 20000) // 20 seconds
+        );
+
+        const uploadResult = await Promise.race([uploadPromise, timeoutPromise]) as Awaited<typeof uploadPromise>;
+        
         finalPdfUrl = await getDownloadURL(uploadResult.ref);
+
       } catch (uploadError: any) {
         console.error("Firebase Storage Upload Error:", uploadError);
-        if (uploadError.code === 'storage/retry-limit-exceeded' || uploadError.code === 'storage/unauthorized') {
+
+        setIsUploading(false); // Stop spinner on error
+
+        if (uploadError.message === 'Upload timed out' || uploadError.code === 'storage/retry-limit-exceeded') {
             toast({
-                title: "Upload Failed: Storage Issue",
-                description: "Could not upload file. Firebase Storage may not be enabled or configured correctly. Please enable it in your Firebase console.",
+                title: "Upload Failed: Timed Out",
+                description: "The file upload is taking too long. This usually means Firebase Storage is not enabled or configured correctly. Please enable it in your Firebase console.",
                 variant: "destructive",
-                duration: 9000,
+                duration: 10000,
             });
-        } else {
+        } else if (uploadError.code === 'storage/unauthorized') {
+            toast({
+                title: "Upload Failed: Unauthorized",
+                description: "You do not have permission to upload files. Please check your Storage security rules.",
+                variant: "destructive",
+                duration: 10000,
+            });
+        }
+        else {
             toast({
                 title: "Upload Failed",
-                description: "Could not upload the PDF file. Please try again.",
+                description: uploadError.message || "Could not upload the PDF file. Please try again.",
                 variant: "destructive",
             });
         }
-        setIsUploading(false);
-        return;
+        return; // Stop execution
       }
     }
   
-    const docId = isEditing ? editingNewsletter.id : doc(collection(firestore, 'newsletters')).id;
+    const docId = isEditing ? editingNewsletter!.id : doc(collection(firestore, 'newsletters')).id;
     const newsletterDocRef = doc(firestore, 'newsletters', docId);
   
     const payload = {
@@ -1483,3 +1502,5 @@ export default function AdminPage() {
     </div>
   );
 }
+
+    
