@@ -5,7 +5,7 @@ import { useMemo } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from '@/components/ui/badge';
-import { Briefcase, Map, Mail } from 'lucide-react';
+import { Briefcase, Map as MapIcon, Mail } from 'lucide-react';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
 import { collection, query, where } from 'firebase/firestore';
 import type { BoardMember as BoardMemberType } from '@/context/residents-context';
@@ -101,7 +101,7 @@ export default function BoardPage() {
             </CardHeader>
             <CardContent className="flex-1 space-y-4">
                <div className="flex items-start gap-3 text-sm">
-                 <Map className="h-4 w-4 mt-0.5 text-muted-foreground" />
+                 <MapIcon className="h-4 w-4 mt-0.5 text-muted-foreground" />
                  <div>
                     <p className="font-medium">District</p>
                     <p className="text-muted-foreground">{member.district}</p>
