@@ -471,42 +471,42 @@ export default function AdminPage() {
   };
 
   const handleSaveNewsletter = async () => {
-      if (!firestore || !storage) return;
+    if (!firestore || !storage) return;
 
-      const isEditing = !!editingNewsletter;
-      const dataToSave = isEditing ? editingNewsletter : newNewsletter;
+    const isEditing = !!editingNewsletter;
+    const dataToSave = isEditing ? editingNewsletter : newNewsletter;
 
-      if (!dataToSave.name) {
-          toast({ title: "Missing Information", description: "Please provide a name.", variant: "destructive" });
-          return;
-      }
-      
-      if (!isEditing && !newsletterPdfFile) {
-          toast({ title: "Missing Information", description: "Please upload a PDF for a new newsletter.", variant: "destructive" });
-          return;
-      }
+    if (!dataToSave.name) {
+        toast({ title: "Missing Information", description: "Please provide a name.", variant: "destructive" });
+        return;
+    }
+    
+    if (!isEditing && !newsletterPdfFile) {
+        toast({ title: "Missing Information", description: "Please upload a PDF for a new newsletter.", variant: "destructive" });
+        return;
+    }
 
-      setIsUploading(true);
+    setIsUploading(true);
 
-      try {
-          let finalPdfUrl = dataToSave.pdfUrl;
+    let wasSuccessful = false;
+    let finalNewsletterData: Newsletter | null = null;
 
-          if (newsletterPdfFile) {
-              const tempId = doc(collection(firestore, 'temp')).id;
-              const fileName = `${tempId}_${newsletterPdfFile.name}`;
-              const fileRef = storageRef(storage, `newsletters/${fileName}`);
-              
-              const uploadResult = await uploadBytes(fileRef, newsletterPdfFile);
-              finalPdfUrl = await getDownloadURL(uploadResult.ref);
-          }
+    try {
+        let finalPdfUrl = dataToSave.pdfUrl;
 
-          if (!finalPdfUrl) {
-            toast({ title: "Missing PDF", description: "A PDF file is required.", variant: "destructive" });
-            setIsUploading(false);
-            return;
-          }
-          
-          const docId = isEditing ? editingNewsletter.id : doc(collection(firestore, 'newsletters')).id;
+        if (newsletterPdfFile) {
+            const tempId = doc(collection(firestore, 'temp')).id;
+            const fileName = `${tempId}_${newsletterPdfFile.name}`;
+            const fileRef = storageRef(storage, `newsletters/${fileName}`);
+            
+            const uploadResult = await uploadBytes(fileRef, newsletterPdfFile);
+            finalPdfUrl = await getDownloadURL(uploadResult.ref);
+        }
+
+        if (!finalPdfUrl) {
+          toast({ title: "Missing PDF", description: "A PDF file is required.", variant: "destructive" });
+        } else {
+          const docId = isEditing ? editingNewsletter!.id : doc(collection(firestore, 'newsletters')).id;
           const newsletterDocRef = doc(firestore, 'newsletters', docId);
 
           const payload = {
@@ -517,22 +517,26 @@ export default function AdminPage() {
 
           await setDoc(newsletterDocRef, payload, { merge: true });
           
-          const finalNewsletterData = { ...payload, id: docId };
+          finalNewsletterData = { ...payload, id: docId };
+          wasSuccessful = true;
+        }
+    } catch (error) {
+        console.error("Error saving newsletter:", error);
+        toast({ title: "Save Failed", description: "Could not save the newsletter. Please try again.", variant: "destructive" });
+    } finally {
+        setIsUploading(false);
+    }
 
-          closeNewsletterDialog();
+    if (wasSuccessful && finalNewsletterData) {
+        closeNewsletterDialog();
 
-          if (isEditing) {
-            toast({ title: "Newsletter Updated", description: "The newsletter has been successfully updated." });
-          } else {
-            setNewsletterToSend(finalNewsletterData);
-            setIsNotifyNewsletterDialogOpen(true);
-          }
-      } catch (error) {
-          console.error("Error saving newsletter:", error);
-          toast({ title: "Save Failed", description: "Could not save the newsletter. Please try again.", variant: "destructive" });
-      } finally {
-          setIsUploading(false);
-      }
+        if (isEditing) {
+          toast({ title: "Newsletter Updated", description: "The newsletter has been successfully updated." });
+        } else {
+          setNewsletterToSend(finalNewsletterData);
+          setIsNotifyNewsletterDialogOpen(true);
+        }
+    }
   };
 
   const handleDeleteNewsletter = async (id: string) => {
