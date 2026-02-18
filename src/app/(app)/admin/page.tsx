@@ -20,7 +20,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown, Copy, Newspaper, CalendarDays, Loader2 } from "lucide-react";
-import { type Newsletter, type Event } from "@/context/residents-context";
+import type { Newsletter, Event } from "@/context/residents-context";
 import { Separator } from "@/components/ui/separator";
 import { useState, useRef, useMemo } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -472,68 +472,77 @@ export default function AdminPage() {
 
   const handleSaveNewsletter = async () => {
     if (!firestore || !storage) return;
-
+  
     const isEditing = !!editingNewsletter;
     const dataToSave = isEditing ? editingNewsletter : newNewsletter;
-
+  
     if (!dataToSave.name) {
-        toast({ title: "Missing Information", description: "Please provide a name.", variant: "destructive" });
-        return;
+      toast({ title: "Missing Information", description: "Please provide a name.", variant: "destructive" });
+      return;
     }
-    
+  
     if (!isEditing && !newsletterPdfFile) {
-        toast({ title: "Missing Information", description: "Please upload a PDF for a new newsletter.", variant: "destructive" });
-        return;
+      toast({ title: "Missing PDF", description: "Please upload a PDF for a new newsletter.", variant: "destructive" });
+      return;
     }
-
+  
     setIsUploading(true);
-
-    try {
-        let finalPdfUrl = dataToSave.pdfUrl;
-
-        if (newsletterPdfFile) {
-            const tempId = doc(collection(firestore, 'temp')).id;
-            const fileName = `${tempId}_${newsletterPdfFile.name}`;
-            const fileRef = storageRef(storage, `newsletters/${fileName}`);
-            
-            const uploadResult = await uploadBytes(fileRef, newsletterPdfFile);
-            finalPdfUrl = await getDownloadURL(uploadResult.ref);
-        }
-
-        if (!finalPdfUrl) {
-          toast({ title: "Missing PDF", description: "A PDF file is required.", variant: "destructive" });
-          setIsUploading(false);
-          return;
-        }
-        
-        const docId = isEditing ? editingNewsletter!.id : doc(collection(firestore, 'newsletters')).id;
-        const newsletterDocRef = doc(firestore, 'newsletters', docId);
-
-        const payload = {
-          name: dataToSave.name,
-          publishedDate: dataToSave.publishedDate,
-          pdfUrl: finalPdfUrl,
-        };
-
-        // Use non-blocking write but wait for the async upload part to finish
-        setDocumentNonBlocking(newsletterDocRef, payload, { merge: true });
-        
-        const finalNewsletterData: Newsletter = { ...payload, id: docId };
-
-        setIsUploading(false);
-        closeNewsletterDialog();
-
-        if (isEditing) {
-          toast({ title: "Newsletter Updated", description: "The newsletter has been successfully updated." });
+  
+    let finalPdfUrl = isEditing ? editingNewsletter.pdfUrl : "";
+  
+    if (newsletterPdfFile) {
+      try {
+        const tempId = doc(collection(firestore, 'temp')).id;
+        const fileName = `${tempId}_${newsletterPdfFile.name}`;
+        const fileRef = storageRef(storage, `newsletters/${fileName}`);
+  
+        const uploadResult = await uploadBytes(fileRef, newsletterPdfFile);
+        finalPdfUrl = await getDownloadURL(uploadResult.ref);
+      } catch (uploadError: any) {
+        console.error("Firebase Storage Upload Error:", uploadError);
+        if (uploadError.code === 'storage/retry-limit-exceeded' || uploadError.code === 'storage/unauthorized') {
+            toast({
+                title: "Upload Failed: Storage Issue",
+                description: "Could not upload file. Firebase Storage may not be enabled or configured correctly. Please enable it in your Firebase console.",
+                variant: "destructive",
+                duration: 9000,
+            });
         } else {
-          setNewsletterToSend(finalNewsletterData);
-          setIsNotifyNewsletterDialogOpen(true);
+            toast({
+                title: "Upload Failed",
+                description: "Could not upload the PDF file. Please try again.",
+                variant: "destructive",
+            });
         }
-
-    } catch (error) {
-        console.error("Error saving newsletter:", error);
-        toast({ title: "Save Failed", description: "Could not save the newsletter. Please try again.", variant: "destructive" });
         setIsUploading(false);
+        return;
+      }
+    }
+  
+    const docId = isEditing ? editingNewsletter.id : doc(collection(firestore, 'newsletters')).id;
+    const newsletterDocRef = doc(firestore, 'newsletters', docId);
+  
+    const payload = {
+      name: dataToSave.name,
+      publishedDate: dataToSave.publishedDate,
+      pdfUrl: finalPdfUrl,
+    };
+  
+    setDocumentNonBlocking(newsletterDocRef, payload, { merge: true });
+    
+    const finalNewsletterData: Newsletter = { ...payload, id: docId };
+  
+    toast({
+      title: isEditing ? "Newsletter Updated" : "Newsletter Added",
+      description: `The newsletter has been successfully ${isEditing ? 'updated' : 'saved'}.`,
+    });
+  
+    setIsUploading(false);
+    closeNewsletterDialog();
+  
+    if (!isEditing) {
+      setNewsletterToSend(finalNewsletterData);
+      setIsNotifyNewsletterDialogOpen(true);
     }
   };
 
