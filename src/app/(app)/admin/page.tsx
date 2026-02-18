@@ -62,7 +62,6 @@ export default function AdminPage() {
 
   const ruleImageInputRef = useRef<HTMLInputElement>(null);
   const addressCsvInputRef = useRef<HTMLInputElement>(null);
-  const newsletterPdfInputRef = useRef<HTMLInputElement>(null);
   const eventImageInputRef = useRef<HTMLInputElement>(null);
   
   const [newAddress, setNewAddress] = useState("");
@@ -451,28 +450,13 @@ export default function AdminPage() {
       setNewNewsletter(initialNewNewsletterState);
   };
 
-  const handleNewsletterPdfChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        if (editingNewsletter) {
-            setEditingNewsletter({...editingNewsletter, pdfUrl: reader.result as string});
-        } else {
-            setNewNewsletter({...newNewsletter, pdfUrl: reader.result as string});
-        }
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
   const handleSaveNewsletter = async () => {
       if (!firestore) return;
       const isEditing = !!editingNewsletter;
       const newsletterToSave = isEditing ? editingNewsletter : newNewsletter;
       
       if (!newsletterToSave.name || !newsletterToSave.pdfUrl) {
-          toast({ title: "Missing Information", description: "Please provide a name and a PDF file.", variant: "destructive" });
+          toast({ title: "Missing Information", description: "Please provide a name and a PDF URL.", variant: "destructive" });
           return;
       }
       
@@ -824,7 +808,7 @@ export default function AdminPage() {
                           <div>
                               <CardTitle className="text-xl font-bold font-headline">Manage Newsletters</CardTitle>
                               <CardDescription>
-                              Create, edit, and publish neighborhood newsletters as PDFs.
+                              Create, edit, and publish neighborhood newsletters.
                               </CardDescription>
                           </div>
                       </div>
@@ -840,7 +824,7 @@ export default function AdminPage() {
                           <DialogHeader>
                           <DialogTitle>{editingNewsletter ? 'Edit' : 'Add New'} Newsletter</DialogTitle>
                           <DialogDescription>
-                              Provide a name (e.g., "August 2024") and upload the PDF file.
+                              Provide a name (e.g., "August 2024") and a URL to the hosted PDF file.
                           </DialogDescription>
                           </DialogHeader>
                           <div className="grid gap-4 py-4">
@@ -849,21 +833,8 @@ export default function AdminPage() {
                                   <Input id="newsletter-name" value={currentNewsletterData.name} onChange={(e) => setCurrentNewsletterData({ ...currentNewsletterData, name: e.target.value })} placeholder="e.g., August 2024" />
                               </div>
                                <div className="space-y-2">
-                                  <Label>PDF Document</Label>
-                                  { currentNewsletterData.pdfUrl ? (
-                                      <div className="flex items-center justify-between p-2 border rounded-md">
-                                          <span className="text-sm text-muted-foreground truncate">
-                                              PDF uploaded.
-                                          </span>
-                                          <Button variant="destructive" size="sm" onClick={() => setCurrentNewsletterData({...currentNewsletterData, pdfUrl: ""})}>Remove</Button>
-                                      </div>
-                                  ) : (
-                                      <Button variant="outline" className="w-full" onClick={() => newsletterPdfInputRef.current?.click()}>
-                                          <FileText className="mr-2 h-4 w-4"/>
-                                          Upload PDF
-                                      </Button>
-                                  )}
-                                  <Input type="file" ref={newsletterPdfInputRef} onChange={handleNewsletterPdfChange} className="hidden" accept=".pdf" />
+                                  <Label htmlFor="newsletter-url">PDF URL</Label>
+                                  <Input id="newsletter-url" value={currentNewsletterData.pdfUrl} onChange={(e) => setCurrentNewsletterData({ ...currentNewsletterData, pdfUrl: e.target.value })} placeholder="https://example.com/newsletter.pdf" />
                               </div>
                           </div>
                           <DialogFooter>
@@ -1431,3 +1402,5 @@ export default function AdminPage() {
     </div>
   );
 }
+
+    

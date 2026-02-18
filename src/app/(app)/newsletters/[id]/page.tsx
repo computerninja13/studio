@@ -1,3 +1,4 @@
+
 "use client";
 import { useDoc, useFirebase, useMemoFirebase } from "@/firebase";
 import { doc } from 'firebase/firestore';
@@ -46,20 +47,6 @@ export default function NewsletterDetailPage() {
   const newsletterRef = useMemoFirebase(() => firestore && newsletterId ? doc(firestore, 'newsletters', newsletterId) : null, [firestore, newsletterId]);
   const { data: newsletter, isLoading } = useDoc<Newsletter>(newsletterRef);
 
-  const handleDownload = () => {
-    if (!newsletter?.pdfUrl) return;
-
-    // Create a link element, set its href to the data URL, and trigger a download
-    const link = document.createElement("a");
-    link.href = newsletter.pdfUrl;
-    // Sanitize the newsletter name to create a valid filename
-    const fileName = `${(newsletter.name || "newsletter").replace(/[^a-z0-9]/gi, '_').toLowerCase()}.pdf`;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
-
 
   if (isLoading) {
     return <NewsletterDetailSkeleton />;
@@ -96,10 +83,12 @@ export default function NewsletterDetailPage() {
         <CardContent>
             {newsletter.pdfUrl ? (
                 <div className="flex flex-col items-center justify-center h-96 gap-4 text-center">
-                    <p className="text-muted-foreground">This newsletter is available as a PDF download.</p>
-                    <Button onClick={handleDownload} size="lg">
-                        <Download className="mr-2 h-5 w-5" />
-                        Download PDF
+                    <p className="text-muted-foreground">This newsletter is available as a PDF document.</p>
+                     <Button asChild size="lg">
+                        <Link href={newsletter.pdfUrl} target="_blank" rel="noopener noreferrer">
+                            <Download className="mr-2 h-5 w-5" />
+                            View PDF
+                        </Link>
                     </Button>
                 </div>
             ) : (
@@ -112,3 +101,5 @@ export default function NewsletterDetailPage() {
     </>
   );
 }
+
+    
