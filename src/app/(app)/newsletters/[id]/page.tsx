@@ -1,4 +1,3 @@
-
 "use client";
 import { useDoc, useFirebase, useMemoFirebase } from "@/firebase";
 import { doc } from 'firebase/firestore';
@@ -11,7 +10,7 @@ import {
   CardTitle,
   CardDescription
 } from "@/components/ui/card";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Download } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -46,6 +45,20 @@ export default function NewsletterDetailPage() {
   const newsletterRef = useMemoFirebase(() => firestore && newsletterId ? doc(firestore, 'newsletters', newsletterId) : null, [firestore, newsletterId]);
   const { data: newsletter, isLoading } = useDoc<Newsletter>(newsletterRef);
 
+  const handleDownload = () => {
+    if (!newsletter?.pdfUrl) return;
+
+    const link = document.createElement("a");
+    link.href = newsletter.pdfUrl;
+    // Sanitize the newsletter name to create a valid filename
+    const fileName = `${newsletter.name.replace(/[^a-z0-9]/gi, '_').toLowerCase()}.pdf`;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+
   if (isLoading) {
     return <NewsletterDetailSkeleton />;
   }
@@ -76,14 +89,12 @@ export default function NewsletterDetailPage() {
         </CardHeader>
         <CardContent>
             {newsletter.pdfUrl ? (
-                <div className="aspect-[4/5] w-full">
-                    <iframe
-                        src={newsletter.pdfUrl}
-                        title={newsletter.name}
-                        width="100%"
-                        height="100%"
-                        className="border-none"
-                    />
+                <div className="flex flex-col items-center justify-center h-96 gap-4 text-center">
+                    <p className="text-muted-foreground">This newsletter is available as a PDF download.</p>
+                    <Button onClick={handleDownload} size="lg">
+                        <Download className="mr-2 h-5 w-5" />
+                        Download PDF
+                    </Button>
                 </div>
             ) : (
                 <div className="flex items-center justify-center h-96">
