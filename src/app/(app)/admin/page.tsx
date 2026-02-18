@@ -36,8 +36,8 @@ import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, Command
 import { cn } from "@/lib/utils";
 import { sendWelcomeEmail, sendAlertNotification, sendNewsletterNotification, sendEventNotification } from "./actions";
 import { format } from "date-fns";
-import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
-import { collection, query, where, doc, updateDoc, deleteDoc, getDocs, setDoc, orderBy, writeBatch } from "firebase/firestore";
+import { useCollection, useFirebase, useMemoFirebase, deleteDocumentNonBlocking, setDocumentNonBlocking, updateDocumentNonBlocking } from "@/firebase";
+import { collection, query, where, doc, getDocs, orderBy, writeBatch } from "firebase/firestore";
 import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from "firebase/storage";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { User } from "@/context/user-context";
@@ -155,10 +155,10 @@ export default function AdminPage() {
     });
   }, [liveBoardMembers, liveUsers]);
 
-  const handleApprove = async (approval: User) => {
+  const handleApprove = (approval: User) => {
     if (!firestore) return;
     const userRef = doc(firestore, 'users', approval.id);
-    await updateDoc(userRef, { approved: true });
+    updateDocumentNonBlocking(userRef, { approved: true });
 
     setApprovedUserInfo({ name: approval.name, email: approval.email });
     setIsApprovalDialogOpen(true);
@@ -189,10 +189,10 @@ export default function AdminPage() {
     setApprovedUserInfo(null);
   };
 
-  const handleDeny = async (approval: User) => {
+  const handleDeny = (approval: User) => {
     if (!firestore) return;
     const userRef = doc(firestore, 'users', approval.id);
-    await deleteDoc(userRef);
+    deleteDocumentNonBlocking(userRef);
 
     toast({
       title: "User Denied",
@@ -224,13 +224,13 @@ export default function AdminPage() {
     }
 
     const alertRef = doc(firestore, 'alerts', id);
-    await updateDoc(alertRef, { approved: true, timestamp: new Date().toISOString() });
+    updateDocumentNonBlocking(alertRef, { approved: true, timestamp: new Date().toISOString() });
   };
 
-  const handleDenyAlert = async (id: string) => {
+  const handleDenyAlert = (id: string) => {
     if (!firestore) return;
     const alertRef = doc(firestore, 'alerts', id);
-    await deleteDoc(alertRef);
+    deleteDocumentNonBlocking(alertRef);
     toast({
       title: "Alert Denied",
       description: "The alert has been rejected and deleted.",
@@ -253,7 +253,7 @@ export default function AdminPage() {
     }
   };
 
-  const handleSaveRule = async () => {
+  const handleSaveRule = () => {
     if (!firestore) return;
     const ruleToSave = editingRule || newRule;
     if (!ruleToSave.title || !ruleToSave.description) {
@@ -276,7 +276,7 @@ export default function AdminPage() {
         imageHint: ruleToSave.imageHint,
     };
 
-    await setDoc(ruleRef, payload, { merge: true });
+    setDocumentNonBlocking(ruleRef, payload, { merge: true });
 
     toast({
         title: isEditing ? "Rule Updated" : "Rule Added",
@@ -286,9 +286,9 @@ export default function AdminPage() {
     closeRuleDialog();
   };
 
-  const handleDeleteRule = async (id: string) => {
+  const handleDeleteRule = (id: string) => {
     if (!firestore) return;
-    await deleteDoc(doc(firestore, 'rules', id));
+    deleteDocumentNonBlocking(doc(firestore, 'rules', id));
     toast({
       title: "Rule Deleted",
       description: "The rule has been removed.",
@@ -296,7 +296,7 @@ export default function AdminPage() {
     });
   };
 
-  const handleAddAddress = async () => {
+  const handleAddAddress = () => {
     if (!newAddress.trim()) {
       toast({
         title: "Address cannot be empty",
@@ -305,7 +305,7 @@ export default function AdminPage() {
       return;
     }
     if (firestore) {
-      await setDoc(doc(firestore, "addresses", newAddress.trim()), {});
+      setDocumentNonBlocking(doc(firestore, "addresses", newAddress.trim()), {}, {});
       toast({
         title: "Address Added",
         description: `${newAddress.trim()} can now be selected during signup.`,
@@ -314,7 +314,7 @@ export default function AdminPage() {
     }
   };
   
-  const handleDeleteAddress = async (address: string) => {
+  const handleDeleteAddress = (address: string) => {
     const isAddressInUse = liveUsers?.some(user => user.address === address);
     if (isAddressInUse) {
       toast({
@@ -326,7 +326,7 @@ export default function AdminPage() {
     }
 
     if (firestore) {
-      await deleteDoc(doc(firestore, "addresses", address));
+      deleteDocumentNonBlocking(doc(firestore, "addresses", address));
       toast({
         title: "Address Removed",
         description: `${address} has been removed.`,
@@ -396,7 +396,7 @@ export default function AdminPage() {
     setResponsibilitiesInput("");
   };
   
-  const handleSaveBoardMember = async () => {
+  const handleSaveBoardMember = () => {
       if (!firestore) return;
       const currentData = editingBoardMember || newBoardMember;
       const userId = currentData.userId;
@@ -421,7 +421,7 @@ export default function AdminPage() {
       };
   
       const boardMemberRef = doc(firestore, 'boardMembers', payload.userId);
-      await setDoc(boardMemberRef, payload);
+      setDocumentNonBlocking(boardMemberRef, payload, {});
 
       toast({
           title: editingBoardMember ? "Board Member Updated" : "Board Member Added",
@@ -431,10 +431,10 @@ export default function AdminPage() {
       closeBoardMemberDialog();
   };
 
-  const handleDeleteBoardMember = async (userId: string) => {
+  const handleDeleteBoardMember = (userId: string) => {
     if (!firestore) return;
     const boardMemberRef = doc(firestore, 'boardMembers', userId);
-    await deleteDoc(boardMemberRef);
+    deleteDocumentNonBlocking(boardMemberRef);
     toast({ title: "Board Member Removed", description: "The member has been removed from the board.", variant: 'destructive' });
   };
 
@@ -488,9 +488,6 @@ export default function AdminPage() {
 
     setIsUploading(true);
 
-    let wasSuccessful = false;
-    let finalNewsletterData: Newsletter | null = null;
-
     try {
         let finalPdfUrl = dataToSave.pdfUrl;
 
@@ -505,29 +502,25 @@ export default function AdminPage() {
 
         if (!finalPdfUrl) {
           toast({ title: "Missing PDF", description: "A PDF file is required.", variant: "destructive" });
-        } else {
-          const docId = isEditing ? editingNewsletter!.id : doc(collection(firestore, 'newsletters')).id;
-          const newsletterDocRef = doc(firestore, 'newsletters', docId);
-
-          const payload = {
-            name: dataToSave.name,
-            publishedDate: dataToSave.publishedDate,
-            pdfUrl: finalPdfUrl,
-          };
-
-          await setDoc(newsletterDocRef, payload, { merge: true });
-          
-          finalNewsletterData = { ...payload, id: docId };
-          wasSuccessful = true;
+          setIsUploading(false);
+          return;
         }
-    } catch (error) {
-        console.error("Error saving newsletter:", error);
-        toast({ title: "Save Failed", description: "Could not save the newsletter. Please try again.", variant: "destructive" });
-    } finally {
-        setIsUploading(false);
-    }
+        
+        const docId = isEditing ? editingNewsletter!.id : doc(collection(firestore, 'newsletters')).id;
+        const newsletterDocRef = doc(firestore, 'newsletters', docId);
 
-    if (wasSuccessful && finalNewsletterData) {
+        const payload = {
+          name: dataToSave.name,
+          publishedDate: dataToSave.publishedDate,
+          pdfUrl: finalPdfUrl,
+        };
+
+        // Use non-blocking write but wait for the async upload part to finish
+        setDocumentNonBlocking(newsletterDocRef, payload, { merge: true });
+        
+        const finalNewsletterData: Newsletter = { ...payload, id: docId };
+
+        setIsUploading(false);
         closeNewsletterDialog();
 
         if (isEditing) {
@@ -536,12 +529,17 @@ export default function AdminPage() {
           setNewsletterToSend(finalNewsletterData);
           setIsNotifyNewsletterDialogOpen(true);
         }
+
+    } catch (error) {
+        console.error("Error saving newsletter:", error);
+        toast({ title: "Save Failed", description: "Could not save the newsletter. Please try again.", variant: "destructive" });
+        setIsUploading(false);
     }
   };
 
-  const handleDeleteNewsletter = async (id: string) => {
+  const handleDeleteNewsletter = (id: string) => {
       if (!firestore) return;
-      await deleteDoc(doc(firestore, 'newsletters', id));
+      deleteDocumentNonBlocking(doc(firestore, 'newsletters', id));
       toast({ title: "Newsletter Deleted", description: "The newsletter has been removed.", variant: "destructive" });
   };
 
@@ -609,7 +607,7 @@ export default function AdminPage() {
     }
   };
   
-  const handleSaveEvent = async () => {
+  const handleSaveEvent = () => {
     if (!firestore) return;
     const eventToSave = editingEvent || newEvent;
     if (!eventToSave.title || !eventToSave.description || !eventToSave.date || !eventToSave.time || !eventToSave.location) {
@@ -626,7 +624,7 @@ export default function AdminPage() {
       ...eventToSave
     };
 
-    await setDoc(eventRef, payload, { merge: true });
+    setDocumentNonBlocking(eventRef, payload, { merge: true });
 
     closeEventDialog();
   
@@ -638,9 +636,9 @@ export default function AdminPage() {
     }
   };
   
-  const handleDeleteEvent = async (id: string) => {
+  const handleDeleteEvent = (id: string) => {
     if (!firestore) return;
-    await deleteDoc(doc(firestore, 'events', id));
+    deleteDocumentNonBlocking(doc(firestore, 'events', id));
     toast({ title: "Event Deleted", description: "The event has been removed.", variant: "destructive" });
   };
   
