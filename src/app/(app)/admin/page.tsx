@@ -512,6 +512,26 @@ export default function AdminPage() {
     }
   };
 
+  const handlePreviewPdf = (pdfUrl: string | null) => {
+    if (!pdfUrl) {
+      toast({ title: "No PDF available to preview.", variant: "destructive" });
+      return;
+    }
+    const pdfWindow = window.open("");
+    if (pdfWindow) {
+      pdfWindow.document.write(
+        `<body style="margin: 0; overflow: hidden;"><iframe width="100%" height="100%" src="${pdfUrl}" frameborder="0"></iframe></body>`
+      );
+      pdfWindow.document.close();
+    } else {
+      toast({
+        title: "Popup Blocked",
+        description: "Please allow popups to preview the PDF.",
+        variant: "destructive",
+      });
+    }
+  };
+
 
   const handleDeleteNewsletter = (id: string) => {
       if (!firestore) return;
@@ -866,7 +886,7 @@ export default function AdminPage() {
                                   <Label>PDF File</Label>
                                   {currentNewsletterData.pdfUrl ? (
                                       <div className="flex items-center justify-between rounded-md border p-3">
-                                          <Button variant="link" onClick={() => window.open(currentNewsletterData.pdfUrl)} className="p-0 h-auto font-medium text-primary hover:underline truncate">View Current PDF</Button>
+                                          <Button variant="link" onClick={() => handlePreviewPdf(currentNewsletterData.pdfUrl)} className="p-0 h-auto font-medium text-primary hover:underline truncate">View Current PDF</Button>
                                           <Button variant="outline" size="sm" onClick={() => newsletterPdfInputRef.current?.click()}>Replace</Button>
                                       </div>
                                   ) : (

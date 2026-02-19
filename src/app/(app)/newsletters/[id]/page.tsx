@@ -107,11 +107,23 @@ export default function NewsletterDetailPage() {
         </CardHeader>
         <CardContent className="h-[70vh] p-0 md:p-6 md:pt-0">
             {pdfUrl ? (
-                <iframe
-                    src={pdfUrl}
-                    title={name}
-                    className="w-full h-full border-0"
-                />
+                <object
+                    data={pdfUrl}
+                    type="application/pdf"
+                    width="100%"
+                    height="100%"
+                    className="border-0"
+                >
+                    <div className="flex flex-col items-center justify-center h-full text-center p-8 bg-muted/50 rounded-md">
+                        <p className="mb-4 text-muted-foreground">It looks like your browser cannot display the PDF here.</p>
+                        <Button asChild>
+                            <a href={pdfUrl} download={`${name}.pdf`}>
+                                <Download className="mr-2 h-4 w-4" />
+                                Download PDF
+                            </a>
+                        </Button>
+                    </div>
+                </object>
             ) : (
                 <div className="flex items-center justify-center h-full text-muted-foreground">
                     <p>No PDF available for this newsletter.</p>
