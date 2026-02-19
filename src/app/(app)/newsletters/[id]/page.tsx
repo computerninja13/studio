@@ -9,9 +9,10 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  CardDescription
+  CardDescription,
+  CardFooter
 } from "@/components/ui/card";
-import { ArrowLeft, FileText } from "lucide-react";
+import { ArrowLeft, FileText, Download } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -51,34 +52,57 @@ export default function NewsletterDetailPage() {
   
   const { data: newsletter, isLoading } = useDoc<Newsletter>(newsletterRef);
   
-  const handleViewPdf = async (pdfDataUri: string) => {
-    if (!pdfDataUri) return;
+  const handleViewPdf = async (pdfDataUri: string, fileName: string) => {
+    if (!pdfDataUri) {
+        toast({ title: "No PDF Available", description: "This newsletter does not have a PDF file.", variant: "destructive" });
+        return;
+    }
     try {
-      if (pdfDataUri.startsWith('blob:')) {
-          window.open(pdfDataUri, '_blank');
-          return;
-      }
-      
-      const response = await fetch(pdfDataUri);
-      const blob = await response.blob();
-      const fileURL = URL.createObjectURL(blob);
-      const pdfWindow = window.open(fileURL, '_blank');
-      if (!pdfWindow) {
-           toast({
-              title: "Pop-up blocked",
-              description: "Your browser may have blocked the new tab. Please allow pop-ups for this site.",
-              variant: "destructive"
-          });
-      }
+        const response = await fetch(pdfDataUri);
+        if (!response.ok) throw new Error('Network response was not ok.');
+        const blob = await response.blob();
+        if (blob.size === 0) throw new Error('Fetched PDF is empty.');
+        
+        const fileURL = URL.createObjectURL(blob);
+        const pdfWindow = window.open(fileURL, '_blank');
+        if (!pdfWindow) {
+            toast({
+                title: "Pop-up Blocked",
+                description: "Your browser may have blocked the new tab. Please allow pop-ups for this site.",
+                variant: "destructive"
+            });
+        }
     } catch (error) {
         console.error("Error opening PDF:", error);
         toast({
             title: "Could not open PDF",
-            description: "The file may be corrupted or in an unsupported format.",
+            description: "The file might be corrupted or unsupported. Consider downloading it instead.",
             variant: "destructive"
         });
     }
   };
+
+  const handleDownloadPdf = async (pdfDataUri: string, fileName: string) => {
+    if (!pdfDataUri) {
+        toast({ title: "No PDF to Download", variant: "destructive" });
+        return;
+    }
+     try {
+        const response = await fetch(pdfDataUri);
+        const blob = await response.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${fileName.replace(/ /g, '_')}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.URL.revokeObjectURL(url);
+    } catch (error) {
+         console.error("Download error:", error);
+         toast({ title: "Download Failed", description: "Could not download the PDF file.", variant: "destructive" });
+    }
+  }
 
 
   if (isLoading) {
@@ -119,6 +143,10 @@ export default function NewsletterDetailPage() {
         <h1 className="text-lg font-semibold md:text-2xl font-headline truncate">
           {name}
         </h1>
+        <Button className="ml-auto" onClick={() => handleDownloadPdf(pdfUrl, name)}>
+            <Download className="mr-2 h-4 w-4" />
+            Download
+        </Button>
       </div>
       <Card className="overflow-hidden">
         <CardHeader>
@@ -134,7 +162,7 @@ export default function NewsletterDetailPage() {
                 <div className="flex flex-col items-center justify-center h-full gap-4 py-16">
                     <FileText className="w-24 h-24 text-muted-foreground" />
                     <p className="text-muted-foreground">Click the "View Newsletter" button to open the file in a new tab.</p>
-                     <Button size="lg" onClick={() => handleViewPdf(pdfUrl)}>
+                     <Button size="lg" onClick={() => handleViewPdf(pdfUrl, name)}>
                         <FileText className="mr-2 h-4 w-4" />
                         View Newsletter
                     </Button>

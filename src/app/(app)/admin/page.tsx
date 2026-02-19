@@ -475,7 +475,7 @@ export default function AdminPage() {
     }
   };
 
-  const handleSaveNewsletter = async () => {
+  const handleSaveNewsletter = () => {
     if (!firestore) return;
 
     const isEditing = !!editingNewsletter;
@@ -495,7 +495,7 @@ export default function AdminPage() {
         pdfUrl: dataToSave.pdfUrl,
     };
     
-    await setDocumentNonBlocking(newsletterDocRef, payload, { merge: true });
+    setDocumentNonBlocking(newsletterDocRef, payload, { merge: true });
 
     const finalNewsletterData: Newsletter = { ...payload, id: docId };
 
@@ -551,29 +551,41 @@ export default function AdminPage() {
   };
 
   const handleViewPdf = async (pdfDataUri: string) => {
-    if (!pdfDataUri) return;
+    if (!pdfDataUri) {
+      toast({
+        title: "No PDF Available",
+        description: "There is no PDF file associated with this newsletter.",
+        variant: "destructive"
+      });
+      return;
+    }
+    
     try {
-        if (pdfDataUri.startsWith('blob:')) {
-            window.open(pdfDataUri, '_blank');
-            return;
-        }
-        
-        const response = await fetch(pdfDataUri);
-        const blob = await response.blob();
-        const fileURL = URL.createObjectURL(blob);
-        const pdfWindow = window.open(fileURL, '_blank');
-        if (!pdfWindow) {
-             toast({
-                title: "Pop-up blocked",
-                description: "Your browser may have blocked the new tab. Please allow pop-ups for this site.",
-                variant: "destructive"
-            });
-        }
+      const response = await fetch(pdfDataUri);
+      if (!response.ok) {
+        throw new Error('Failed to fetch PDF data.');
+      }
+      const blob = await response.blob();
+      
+      if (blob.size === 0) {
+        throw new Error('PDF data is empty.');
+      }
+
+      const fileURL = URL.createObjectURL(blob);
+      
+      const pdfWindow = window.open(fileURL, '_blank');
+      if (!pdfWindow) {
+         toast({
+            title: "Pop-up blocked",
+            description: "Your browser may have blocked the new tab. Please allow pop-ups for this site.",
+            variant: "destructive"
+        });
+      }
     } catch (error) {
         console.error("Error opening PDF:", error);
         toast({
             title: "Could not open PDF",
-            description: "The file may be corrupted or in an unsupported format.",
+            description: "The file may be corrupted or in an unsupported format. Please try re-uploading it.",
             variant: "destructive"
         });
     }
