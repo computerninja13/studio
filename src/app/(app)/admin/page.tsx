@@ -866,7 +866,7 @@ export default function AdminPage() {
                                   <Label>PDF File</Label>
                                   {currentNewsletterData.pdfUrl ? (
                                       <div className="flex items-center justify-between rounded-md border p-3">
-                                          <a href={currentNewsletterData.pdfUrl} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline text-sm font-medium truncate">View Current PDF</a>
+                                          <Button variant="link" onClick={() => window.open(currentNewsletterData.pdfUrl)} className="p-0 h-auto font-medium text-primary hover:underline truncate">View Current PDF</Button>
                                           <Button variant="outline" size="sm" onClick={() => newsletterPdfInputRef.current?.click()}>Replace</Button>
                                       </div>
                                   ) : (
@@ -1445,5 +1445,7 @@ export default function AdminPage() {
     </div>
   );
 }
+
+    
 
     
