@@ -11,11 +11,12 @@ import {
   CardTitle,
   CardDescription
 } from "@/components/ui/card";
-import { ArrowLeft, Download, FileText } from "lucide-react";
+import { ArrowLeft, FileText } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Newsletter } from "@/context/residents-context";
+import { useToast } from "@/hooks/use-toast";
 
 function NewsletterDetailSkeleton() {
     return (
@@ -40,6 +41,7 @@ function NewsletterDetailSkeleton() {
 export default function NewsletterDetailPage() {
   const params = useParams();
   const { firestore } = useFirebase();
+  const { toast } = useToast();
   const newsletterId = Array.isArray(params.id) ? params.id[0] : params.id;
   
   const newsletterRef = useMemoFirebase(() => {
@@ -48,6 +50,41 @@ export default function NewsletterDetailPage() {
   }, [firestore, newsletterId]);
   
   const { data: newsletter, isLoading } = useDoc<Newsletter>(newsletterRef);
+  
+  const handleViewPdf = (pdfDataUri: string) => {
+    if (!pdfDataUri) return;
+    try {
+        if (!pdfDataUri.startsWith('data:')) {
+            window.open(pdfDataUri, '_blank');
+            return;
+        }
+
+        const byteCharacters = atob(pdfDataUri.split(',')[1]);
+        const byteNumbers = new Array(byteCharacters.length);
+        for (let i = 0; i < byteCharacters.length; i++) {
+            byteNumbers[i] = byteCharacters.charCodeAt(i);
+        }
+        const byteArray = new Uint8Array(byteNumbers);
+        const file = new Blob([byteArray], { type: 'application/pdf' });
+        const fileURL = URL.createObjectURL(file);
+        const pdfWindow = window.open(fileURL, '_blank');
+        if (!pdfWindow) {
+             toast({
+                title: "Pop-up blocked",
+                description: "Your browser may have blocked the new tab. Please allow pop-ups for this site.",
+                variant: "destructive"
+            });
+        }
+    } catch (error) {
+        console.error("Error opening PDF:", error);
+        toast({
+            title: "Could not open PDF",
+            description: "The file may be corrupted or in an unsupported format.",
+            variant: "destructive"
+        });
+    }
+  };
+
 
   if (isLoading) {
     return <NewsletterDetailSkeleton />;
@@ -96,11 +133,9 @@ export default function NewsletterDetailPage() {
                     <CardDescription>{formattedDate}</CardDescription>
                 </div>
                 {pdfUrl && (
-                    <Button asChild size="lg">
-                        <a href={pdfUrl} download={`${name}.pdf`}>
-                            <Download className="mr-2 h-4 w-4" />
-                            Download
-                        </a>
+                    <Button size="lg" onClick={() => handleViewPdf(pdfUrl)}>
+                        <FileText className="mr-2 h-4 w-4" />
+                        View Newsletter
                     </Button>
                 )}
             </div>
@@ -109,8 +144,8 @@ export default function NewsletterDetailPage() {
             {pdfUrl ? (
                 <div className="flex flex-col items-center justify-center h-full gap-4 py-16">
                     <FileText className="w-24 h-24 text-muted-foreground" />
-                    <p className="text-muted-foreground">This newsletter is available as a PDF download.</p>
-                    <p className="text-sm">If your download did not start automatically, use the button in the header.</p>
+                    <p className="text-muted-foreground">Click the "View Newsletter" button above to open the file in a new tab.</p>
+                    <p className="text-sm">If a new tab does not open, please check if your browser is blocking pop-ups.</p>
                 </div>
             ) : (
                 <div className="flex items-center justify-center h-full text-muted-foreground py-16">
@@ -122,3 +157,5 @@ export default function NewsletterDetailPage() {
     </>
   );
 }
+
+    

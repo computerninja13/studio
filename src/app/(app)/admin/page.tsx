@@ -550,6 +550,41 @@ export default function AdminPage() {
     setNewsletterToSend(null);
   };
 
+  const handleViewPdf = (pdfDataUri: string) => {
+    if (!pdfDataUri) return;
+    try {
+        if (!pdfDataUri.startsWith('data:')) {
+            window.open(pdfDataUri, '_blank');
+            return;
+        }
+
+        const byteCharacters = atob(pdfDataUri.split(',')[1]);
+        const byteNumbers = new Array(byteCharacters.length);
+        for (let i = 0; i < byteCharacters.length; i++) {
+            byteNumbers[i] = byteCharacters.charCodeAt(i);
+        }
+        const byteArray = new Uint8Array(byteNumbers);
+        const file = new Blob([byteArray], { type: 'application/pdf' });
+        const fileURL = URL.createObjectURL(file);
+        const pdfWindow = window.open(fileURL, '_blank');
+        if (!pdfWindow) {
+             toast({
+                title: "Pop-up blocked",
+                description: "Your browser may have blocked the new tab. Please allow pop-ups for this site.",
+                variant: "destructive"
+            });
+        }
+
+    } catch (error) {
+        console.error("Error opening PDF:", error);
+        toast({
+            title: "Could not open PDF",
+            description: "The file may be corrupted or in an unsupported format.",
+            variant: "destructive"
+        });
+    }
+  };
+
   const openEventDialog = (event?: Event) => {
     if (event) {
         setEditingEvent(event);
@@ -865,8 +900,8 @@ export default function AdminPage() {
                                   <Label>PDF File</Label>
                                   {currentNewsletterData.pdfUrl ? (
                                       <div className="flex items-center justify-between rounded-md border p-3">
-                                          <Button asChild variant="link" className="p-0 h-auto">
-                                            <a href={currentNewsletterData.pdfUrl} download={`${currentNewsletterData.name || 'newsletter'}.pdf`}>View &amp; Download PDF</a>
+                                          <Button variant="link" className="p-0 h-auto" onClick={() => handleViewPdf(currentNewsletterData.pdfUrl!)}>
+                                            View Current PDF
                                           </Button>
                                           <Button variant="outline" size="sm" onClick={() => newsletterPdfInputRef.current?.click()}>Replace</Button>
                                       </div>
@@ -1446,3 +1481,5 @@ export default function AdminPage() {
     </div>
   );
 }
+
+    
