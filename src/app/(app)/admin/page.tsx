@@ -488,7 +488,6 @@ export default function AdminPage() {
     }
 
     setIsUploading(true);
-    toast({ title: "Starting process..." });
 
     const saveDocument = (pdfUrl: string) => {
       const docId = isEditing ? editingNewsletter!.id : doc(collection(firestore, 'newsletters')).id;
@@ -522,24 +521,13 @@ export default function AdminPage() {
       const tempId = doc(collection(firestore, 'temp')).id;
       const fileName = `${tempId}_${newsletterPdfFile.name}`;
       const fileRef = storageRef(storage, `newsletters/${fileName}`);
-
-      toast({ title: "Step 1/3: Uploading file...", description: "This may take a moment." });
       
       try {
-        const uploadPromise = uploadBytes(fileRef, newsletterPdfFile);
-        
-        const timeoutPromise = new Promise((_, reject) => 
-          setTimeout(() => reject(new Error('Upload timeout')), 30000) // 30 second timeout
-        );
-
-        const uploadResult = await Promise.race([uploadPromise, timeoutPromise]);
-
-        if (!uploadResult) { // Should not happen if timeout rejects, but as a safeguard
-            throw new Error('Upload process failed without a specific error.');
-        }
+        toast({ title: "Step 1/3: Uploading file...", description: "This may take a moment." });
+        const uploadResult = await uploadBytes(fileRef, newsletterPdfFile);
 
         toast({ title: "Step 2/3: File uploaded! Getting URL...", description: "Please wait." });
-        const downloadURL = await getDownloadURL((uploadResult as any).ref);
+        const downloadURL = await getDownloadURL(uploadResult.ref);
         
         toast({ title: "Step 3/3: URL retrieved! Saving...", description: "Please wait." });
         saveDocument(downloadURL);
@@ -547,9 +535,7 @@ export default function AdminPage() {
         console.error("Firebase Storage operation failed:", error);
         toast({
             title: `Storage Operation Failed`,
-            description: error.message === 'Upload timeout' 
-                ? 'The upload took too long and timed out. Please check your network connection and try again.'
-                : `${error.code || 'Unknown Error'}: ${error.message || 'Could not upload or get URL for the PDF.'}`,
+            description: `${error.code || 'Unknown Error'}: ${error.message || 'Could not upload or get URL for the PDF.'}`,
             variant: "destructive",
             duration: 10000,
         });
@@ -1500,8 +1486,3 @@ export default function AdminPage() {
     </div>
   );
 }
-
-    
-    
-
-    
