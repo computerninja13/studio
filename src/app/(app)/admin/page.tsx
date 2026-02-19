@@ -550,22 +550,17 @@ export default function AdminPage() {
     setNewsletterToSend(null);
   };
 
-  const handleViewPdf = (pdfDataUri: string) => {
+  const handleViewPdf = async (pdfDataUri: string) => {
     if (!pdfDataUri) return;
     try {
-        if (!pdfDataUri.startsWith('data:')) {
+        if (pdfDataUri.startsWith('blob:')) {
             window.open(pdfDataUri, '_blank');
             return;
         }
-
-        const byteCharacters = atob(pdfDataUri.split(',')[1]);
-        const byteNumbers = new Array(byteCharacters.length);
-        for (let i = 0; i < byteCharacters.length; i++) {
-            byteNumbers[i] = byteCharacters.charCodeAt(i);
-        }
-        const byteArray = new Uint8Array(byteNumbers);
-        const file = new Blob([byteArray], { type: 'application/pdf' });
-        const fileURL = URL.createObjectURL(file);
+        
+        const response = await fetch(pdfDataUri);
+        const blob = await response.blob();
+        const fileURL = URL.createObjectURL(blob);
         const pdfWindow = window.open(fileURL, '_blank');
         if (!pdfWindow) {
              toast({
@@ -574,7 +569,6 @@ export default function AdminPage() {
                 variant: "destructive"
             });
         }
-
     } catch (error) {
         console.error("Error opening PDF:", error);
         toast({
@@ -1481,5 +1475,3 @@ export default function AdminPage() {
     </div>
   );
 }
-
-    

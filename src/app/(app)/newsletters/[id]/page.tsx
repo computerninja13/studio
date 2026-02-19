@@ -51,30 +51,25 @@ export default function NewsletterDetailPage() {
   
   const { data: newsletter, isLoading } = useDoc<Newsletter>(newsletterRef);
   
-  const handleViewPdf = (pdfDataUri: string) => {
+  const handleViewPdf = async (pdfDataUri: string) => {
     if (!pdfDataUri) return;
     try {
-        if (!pdfDataUri.startsWith('data:')) {
-            window.open(pdfDataUri, '_blank');
-            return;
-        }
-
-        const byteCharacters = atob(pdfDataUri.split(',')[1]);
-        const byteNumbers = new Array(byteCharacters.length);
-        for (let i = 0; i < byteCharacters.length; i++) {
-            byteNumbers[i] = byteCharacters.charCodeAt(i);
-        }
-        const byteArray = new Uint8Array(byteNumbers);
-        const file = new Blob([byteArray], { type: 'application/pdf' });
-        const fileURL = URL.createObjectURL(file);
-        const pdfWindow = window.open(fileURL, '_blank');
-        if (!pdfWindow) {
-             toast({
-                title: "Pop-up blocked",
-                description: "Your browser may have blocked the new tab. Please allow pop-ups for this site.",
-                variant: "destructive"
-            });
-        }
+      if (pdfDataUri.startsWith('blob:')) {
+          window.open(pdfDataUri, '_blank');
+          return;
+      }
+      
+      const response = await fetch(pdfDataUri);
+      const blob = await response.blob();
+      const fileURL = URL.createObjectURL(blob);
+      const pdfWindow = window.open(fileURL, '_blank');
+      if (!pdfWindow) {
+           toast({
+              title: "Pop-up blocked",
+              description: "Your browser may have blocked the new tab. Please allow pop-ups for this site.",
+              variant: "destructive"
+          });
+      }
     } catch (error) {
         console.error("Error opening PDF:", error);
         toast({
@@ -132,19 +127,17 @@ export default function NewsletterDetailPage() {
                     <CardTitle className="font-headline tracking-tight text-3xl">{name}</CardTitle>
                     <CardDescription>{formattedDate}</CardDescription>
                 </div>
-                {pdfUrl && (
-                    <Button size="lg" onClick={() => handleViewPdf(pdfUrl)}>
-                        <FileText className="mr-2 h-4 w-4" />
-                        View Newsletter
-                    </Button>
-                )}
             </div>
         </CardHeader>
         <CardContent className="p-6 text-center">
             {pdfUrl ? (
                 <div className="flex flex-col items-center justify-center h-full gap-4 py-16">
                     <FileText className="w-24 h-24 text-muted-foreground" />
-                    <p className="text-muted-foreground">Click the "View Newsletter" button above to open the file in a new tab.</p>
+                    <p className="text-muted-foreground">Click the "View Newsletter" button to open the file in a new tab.</p>
+                     <Button size="lg" onClick={() => handleViewPdf(pdfUrl)}>
+                        <FileText className="mr-2 h-4 w-4" />
+                        View Newsletter
+                    </Button>
                     <p className="text-sm">If a new tab does not open, please check if your browser is blocking pop-ups.</p>
                 </div>
             ) : (
@@ -157,5 +150,3 @@ export default function NewsletterDetailPage() {
     </>
   );
 }
-
-    
