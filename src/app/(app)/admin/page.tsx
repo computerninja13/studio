@@ -39,7 +39,7 @@ import { sendWelcomeEmail, sendAlertNotification, sendNewsletterNotification, se
 import { format } from "date-fns";
 import { useCollection, useFirebase, useMemoFirebase, deleteDocumentNonBlocking, setDocumentNonBlocking, updateDocumentNonBlocking } from "@/firebase";
 import { collection, query, where, doc, getDocs, orderBy, writeBatch } from "firebase/firestore";
-import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from "firebase/storage";
+import { getStorage, ref as storageRef, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { User } from "@/context/user-context";
 
@@ -522,28 +522,57 @@ export default function AdminPage() {
       const fileName = `${tempId}_${newsletterPdfFile.name}`;
       const fileRef = storageRef(storage, `newsletters/${fileName}`);
       
-      try {
-        toast({ title: "Step 1/3: Uploading file...", description: "This may take a moment." });
-        const uploadResult = await uploadBytes(fileRef, newsletterPdfFile);
+      const uploadTask = uploadBytesResumable(fileRef, newsletterPdfFile);
 
-        toast({ title: "Step 2/3: File uploaded! Getting URL...", description: "Please wait." });
-        const downloadURL = await getDownloadURL(uploadResult.ref);
-        
+      const uploadPromise = new Promise<string>((resolve, reject) => {
+        uploadTask.on('state_changed',
+          (snapshot) => {
+            const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+            toast({
+              title: "Uploading...",
+              description: `Step 1/3: Progress: ${Math.round(progress)}%`,
+            });
+          },
+          (error) => {
+            console.error("Firebase Storage upload failed:", error);
+            toast({
+              title: `Storage Upload Failed`,
+              description: `Error: ${error.code} - ${error.message}`,
+              variant: "destructive",
+              duration: 10000,
+            });
+            setIsUploading(false);
+            reject(error);
+          },
+          async () => {
+            try {
+              toast({ title: "Step 2/3: File uploaded! Getting URL...", description: "Please wait." });
+              const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+              resolve(downloadURL);
+            } catch (error: any) {
+              console.error("Failed to get download URL:", error);
+              toast({
+                title: `URL Retrieval Failed`,
+                description: `Error: ${error.code || 'Unknown'} - ${error.message}`,
+                variant: "destructive",
+                duration: 10000,
+              });
+              setIsUploading(false);
+              reject(error);
+            }
+          }
+        );
+      });
+
+      try {
+        const downloadURL = await uploadPromise;
         toast({ title: "Step 3/3: URL retrieved! Saving...", description: "Please wait." });
         saveDocument(downloadURL);
-      } catch (error: any) {
-        console.error("Firebase Storage operation failed:", error);
-        toast({
-            title: `Storage Operation Failed`,
-            description: `${error.code || 'Unknown Error'}: ${error.message || 'Could not upload or get URL for the PDF.'}`,
-            variant: "destructive",
-            duration: 10000,
-        });
+      } catch (error) {
+        console.error("Caught error from upload promise:", error);
         setIsUploading(false);
       }
-
     } else if (isEditing) {
-      // If editing and not changing the file, just save with the existing URL.
       saveDocument(editingNewsletter!.pdfUrl);
     }
   };
