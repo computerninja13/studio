@@ -3,8 +3,9 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
     match /{allPaths=**} {
-      // INSECURE: Temporarily allowing all access for debugging.
-      allow read, write;
+      // Allow authenticated users to read and write files.
+      // The root cause of recent errors is in Google Cloud IAM, not these rules.
+      allow read, write: if request.auth != null;
     }
   }
 }
