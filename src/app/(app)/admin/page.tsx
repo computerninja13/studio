@@ -488,27 +488,44 @@ export default function AdminPage() {
     }
   
     setIsUploading(true);
+    toast({ title: "Starting upload process..." });
   
     let finalPdfUrl = isEditing ? editingNewsletter!.pdfUrl : "";
   
     if (newsletterPdfFile) {
+      const tempId = doc(collection(firestore, 'temp')).id;
+      const fileName = `${tempId}_${newsletterPdfFile.name}`;
+      const fileRef = storageRef(storage, `newsletters/${fileName}`);
+      
       try {
-        const tempId = doc(collection(firestore, 'temp')).id;
-        const fileName = `${tempId}_${newsletterPdfFile.name}`;
-        const fileRef = storageRef(storage, `newsletters/${fileName}`);
-        
+        toast({ title: "Step 1/3: Uploading file...", description: "Please wait." });
         const uploadResult = await uploadBytes(fileRef, newsletterPdfFile);
-        finalPdfUrl = await getDownloadURL(uploadResult.ref);
+        toast({ title: "Step 2/3: File uploaded!", description: "Getting download URL..." });
+        
+        try {
+          finalPdfUrl = await getDownloadURL(uploadResult.ref);
+          toast({ title: "Step 3/3: URL retrieved!", description: "Saving to database..." });
+        } catch (downloadError: any) {
+          console.error("Firebase Storage getDownloadURL Error:", downloadError);
+          toast({
+              title: `Download URL Failed: ${downloadError.code || 'Unknown Error'}`,
+              description: `Details: ${downloadError.message || 'Could not get the download URL.'}`,
+              variant: "destructive",
+              duration: 10000,
+          });
+          setIsUploading(false);
+          return;
+        }
 
-      } catch (error: any) {
-        console.error("Firebase Storage Upload Error:", error);
-        setIsUploading(false);
+      } catch (uploadError: any) {
+        console.error("Firebase Storage Upload Error:", uploadError);
         toast({
-            title: `Upload Failed: ${error.code || 'Unknown Error'}`,
-            description: `Details: ${error.message || 'Could not upload the PDF file. Please check your permissions and try again.'}`,
+            title: `Upload Failed: ${uploadError.code || 'Unknown Error'}`,
+            description: `Details: ${uploadError.message || 'Could not upload the PDF file. Check permissions and configuration.'}`,
             variant: "destructive",
             duration: 10000,
         });
+        setIsUploading(false);
         return; 
       }
     }
@@ -1477,3 +1494,5 @@ export default function AdminPage() {
     </div>
   );
 }
+
+    
