@@ -475,28 +475,28 @@ export default function AdminPage() {
     }
   };
 
-  const handleSaveNewsletter = () => {
+  const handleSaveNewsletter = async () => {
     if (!firestore) return;
 
     const isEditing = !!editingNewsletter;
-    const dataToSave = isEditing ? editingNewsletter : newNewsletter;
-
+    const dataToSave = isEditing ? editingNewsletter! : newNewsletter;
+    
     if (!dataToSave.name || !dataToSave.pdfUrl) {
-      toast({ title: "Missing Information", description: "Please provide a name and a PDF.", variant: "destructive" });
-      return;
+        toast({ title: "Missing Information", description: "Please provide a name and a PDF.", variant: "destructive" });
+        return;
     }
-
+    
     const docId = isEditing ? editingNewsletter!.id : doc(collection(firestore, 'newsletters')).id;
     const newsletterDocRef = doc(firestore, 'newsletters', docId);
 
     const payload = {
-      name: dataToSave.name,
-      publishedDate: dataToSave.publishedDate,
-      pdfUrl: dataToSave.pdfUrl,
+        name: dataToSave.name,
+        publishedDate: dataToSave.publishedDate,
+        pdfUrl: dataToSave.pdfUrl,
     };
-
-    setDocumentNonBlocking(newsletterDocRef, payload, { merge: true });
     
+    await setDocumentNonBlocking(newsletterDocRef, payload, { merge: true });
+
     const finalNewsletterData: Newsletter = { ...payload, id: docId };
 
     toast({
@@ -511,27 +511,6 @@ export default function AdminPage() {
       setIsNotifyNewsletterDialogOpen(true);
     }
   };
-
-  const handlePreviewPdf = (pdfUrl: string | null) => {
-    if (!pdfUrl) {
-      toast({ title: "No PDF available to preview.", variant: "destructive" });
-      return;
-    }
-    const pdfWindow = window.open("");
-    if (pdfWindow) {
-      pdfWindow.document.write(
-        `<body style="margin: 0; overflow: hidden;"><iframe width="100%" height="100%" src="${pdfUrl}" frameborder="0"></iframe></body>`
-      );
-      pdfWindow.document.close();
-    } else {
-      toast({
-        title: "Popup Blocked",
-        description: "Please allow popups to preview the PDF.",
-        variant: "destructive",
-      });
-    }
-  };
-
 
   const handleDeleteNewsletter = (id: string) => {
       if (!firestore) return;
@@ -886,7 +865,9 @@ export default function AdminPage() {
                                   <Label>PDF File</Label>
                                   {currentNewsletterData.pdfUrl ? (
                                       <div className="flex items-center justify-between rounded-md border p-3">
-                                          <Button variant="link" onClick={() => handlePreviewPdf(currentNewsletterData.pdfUrl)} className="p-0 h-auto font-medium text-primary hover:underline truncate">View Current PDF</Button>
+                                          <Button asChild variant="link" className="p-0 h-auto">
+                                            <a href={currentNewsletterData.pdfUrl} download={`${currentNewsletterData.name || 'newsletter'}.pdf`}>View &amp; Download PDF</a>
+                                          </Button>
                                           <Button variant="outline" size="sm" onClick={() => newsletterPdfInputRef.current?.click()}>Replace</Button>
                                       </div>
                                   ) : (
@@ -1465,7 +1446,3 @@ export default function AdminPage() {
     </div>
   );
 }
-
-    
-
-    

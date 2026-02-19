@@ -11,7 +11,7 @@ import {
   CardTitle,
   CardDescription
 } from "@/components/ui/card";
-import { ArrowLeft, Download } from "lucide-react";
+import { ArrowLeft, Download, FileText } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -96,7 +96,7 @@ export default function NewsletterDetailPage() {
                     <CardDescription>{formattedDate}</CardDescription>
                 </div>
                 {pdfUrl && (
-                    <Button asChild>
+                    <Button asChild size="lg">
                         <a href={pdfUrl} download={`${name}.pdf`}>
                             <Download className="mr-2 h-4 w-4" />
                             Download
@@ -105,27 +105,15 @@ export default function NewsletterDetailPage() {
                 )}
             </div>
         </CardHeader>
-        <CardContent className="h-[70vh] p-0 md:p-6 md:pt-0">
+        <CardContent className="p-6 text-center">
             {pdfUrl ? (
-                <object
-                    data={pdfUrl}
-                    type="application/pdf"
-                    width="100%"
-                    height="100%"
-                    className="border-0"
-                >
-                    <div className="flex flex-col items-center justify-center h-full text-center p-8 bg-muted/50 rounded-md">
-                        <p className="mb-4 text-muted-foreground">It looks like your browser cannot display the PDF here.</p>
-                        <Button asChild>
-                            <a href={pdfUrl} download={`${name}.pdf`}>
-                                <Download className="mr-2 h-4 w-4" />
-                                Download PDF
-                            </a>
-                        </Button>
-                    </div>
-                </object>
+                <div className="flex flex-col items-center justify-center h-full gap-4 py-16">
+                    <FileText className="w-24 h-24 text-muted-foreground" />
+                    <p className="text-muted-foreground">This newsletter is available as a PDF download.</p>
+                    <p className="text-sm">If your download did not start automatically, use the button in the header.</p>
+                </div>
             ) : (
-                <div className="flex items-center justify-center h-full text-muted-foreground">
+                <div className="flex items-center justify-center h-full text-muted-foreground py-16">
                     <p>No PDF available for this newsletter.</p>
                 </div>
             )}
@@ -134,7 +122,3 @@ export default function NewsletterDetailPage() {
     </>
   );
 }
-
-    
-
-    
