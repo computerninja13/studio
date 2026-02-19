@@ -523,31 +523,42 @@ export default function AdminPage() {
       const fileName = `${tempId}_${newsletterPdfFile.name}`;
       const fileRef = storageRef(storage, `newsletters/${fileName}`);
 
-      toast({ title: "Step 1/3: Uploading file...", description: "Please wait." });
+      toast({ title: "Step 1/3: Uploading file...", description: "This may take a moment." });
       
-      uploadBytes(fileRef, newsletterPdfFile)
-        .then((uploadResult) => {
-          toast({ title: "Step 2/3: File uploaded! Getting URL...", description: "Please wait." });
-          return getDownloadURL(uploadResult.ref);
-        })
-        .then((downloadURL) => {
-          toast({ title: "Step 3/3: URL retrieved! Saving...", description: "Please wait." });
-          saveDocument(downloadURL);
-        })
-        .catch((error) => {
-          console.error("Firebase Storage operation failed:", error);
-          toast({
-              title: `Storage Operation Failed: ${error.code || 'Unknown Error'}`,
-              description: `Details: ${error.message || 'Could not upload or get URL for the PDF.'}`,
-              variant: "destructive",
-              duration: 10000,
-          });
-          setIsUploading(false);
+      try {
+        const uploadPromise = uploadBytes(fileRef, newsletterPdfFile);
+        
+        const timeoutPromise = new Promise((_, reject) => 
+          setTimeout(() => reject(new Error('Upload timeout')), 30000) // 30 second timeout
+        );
+
+        const uploadResult = await Promise.race([uploadPromise, timeoutPromise]);
+
+        if (!uploadResult) { // Should not happen if timeout rejects, but as a safeguard
+            throw new Error('Upload process failed without a specific error.');
+        }
+
+        toast({ title: "Step 2/3: File uploaded! Getting URL...", description: "Please wait." });
+        const downloadURL = await getDownloadURL((uploadResult as any).ref);
+        
+        toast({ title: "Step 3/3: URL retrieved! Saving...", description: "Please wait." });
+        saveDocument(downloadURL);
+      } catch (error: any) {
+        console.error("Firebase Storage operation failed:", error);
+        toast({
+            title: `Storage Operation Failed`,
+            description: error.message === 'Upload timeout' 
+                ? 'The upload took too long and timed out. Please check your network connection and try again.'
+                : `${error.code || 'Unknown Error'}: ${error.message || 'Could not upload or get URL for the PDF.'}`,
+            variant: "destructive",
+            duration: 10000,
         });
+        setIsUploading(false);
+      }
 
     } else if (isEditing) {
       // If editing and not changing the file, just save with the existing URL.
-      saveDocument(editingNewsletter.pdfUrl);
+      saveDocument(editingNewsletter!.pdfUrl);
     }
   };
 
@@ -1491,4 +1502,6 @@ export default function AdminPage() {
 }
 
     
+    
+
     
