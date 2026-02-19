@@ -496,45 +496,20 @@ export default function AdminPage() {
         const tempId = doc(collection(firestore, 'temp')).id;
         const fileName = `${tempId}_${newsletterPdfFile.name}`;
         const fileRef = storageRef(storage, `newsletters/${fileName}`);
-  
-        // Race the upload against a timeout
-        const uploadPromise = uploadBytes(fileRef, newsletterPdfFile);
-        const timeoutPromise = new Promise((_, reject) => 
-            setTimeout(() => reject(new Error('Upload timed out')), 20000) // 20 seconds
-        );
-
-        const uploadResult = await Promise.race([uploadPromise, timeoutPromise]) as Awaited<typeof uploadPromise>;
         
+        const uploadResult = await uploadBytes(fileRef, newsletterPdfFile);
         finalPdfUrl = await getDownloadURL(uploadResult.ref);
 
-      } catch (uploadError: any) {
-        console.error("Firebase Storage Upload Error:", uploadError);
-
-        setIsUploading(false); // Stop spinner on error
-
-        if (uploadError.message === 'Upload timed out' || uploadError.code === 'storage/retry-limit-exceeded') {
-            toast({
-                title: "Upload Failed: Timed Out",
-                description: "The file upload is taking too long. This usually means Firebase Storage is not enabled or configured correctly. Please enable it in your Firebase console.",
-                variant: "destructive",
-                duration: 10000,
-            });
-        } else if (uploadError.code === 'storage/unauthorized') {
-            toast({
-                title: "Upload Failed: Unauthorized",
-                description: "You do not have permission to upload files. Please check your Storage security rules.",
-                variant: "destructive",
-                duration: 10000,
-            });
-        }
-        else {
-            toast({
-                title: "Upload Failed",
-                description: uploadError.message || "Could not upload the PDF file. Please try again.",
-                variant: "destructive",
-            });
-        }
-        return; // Stop execution
+      } catch (error: any) {
+        console.error("Firebase Storage Upload Error:", error);
+        setIsUploading(false);
+        toast({
+            title: `Upload Failed: ${error.code || 'Unknown Error'}`,
+            description: `Details: ${error.message || 'Could not upload the PDF file. Please check your permissions and try again.'}`,
+            variant: "destructive",
+            duration: 10000,
+        });
+        return; 
       }
     }
   
@@ -1502,5 +1477,3 @@ export default function AdminPage() {
     </div>
   );
 }
-
-    
