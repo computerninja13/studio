@@ -39,14 +39,13 @@ import { sendWelcomeEmail, sendAlertNotification, sendNewsletterNotification, se
 import { format } from "date-fns";
 import { useCollection, useFirebase, useMemoFirebase, deleteDocumentNonBlocking, setDocumentNonBlocking, updateDocumentNonBlocking } from "@/firebase";
 import { collection, query, where, doc, getDocs, orderBy, writeBatch } from "firebase/firestore";
-import { getStorage, ref as storageRef, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { User } from "@/context/user-context";
 
 
 export default function AdminPage() {
   const { toast } = useToast();
-  const { firestore, storage } = useFirebase();
+  const { firestore } = useFirebase();
   
   const [isRuleDialogOpen, setIsRuleDialogOpen] = useState(false);
   const [editingRule, setEditingRule] = useState<RuleAndTip | null>(null);
@@ -91,9 +90,6 @@ export default function AdminPage() {
 
   const [isNotifyNewsletterDialogOpen, setIsNotifyNewsletterDialogOpen] = useState(false);
   const [newsletterToSend, setNewsletterToSend] = useState<Newsletter | null>(null);
-
-  const [isUploading, setIsUploading] = useState(false);
-  const [newsletterPdfFile, setNewsletterPdfFile] = useState<File | null>(null);
   
   const [isEventDialogOpen, setIsEventDialogOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<Event | null>(null);
@@ -453,7 +449,6 @@ export default function AdminPage() {
       setIsNewsletterDialogOpen(false);
       setEditingNewsletter(null);
       setNewNewsletter(initialNewNewsletterState);
-      setNewsletterPdfFile(null);
   };
 
   const handleNewsletterPdfChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -467,113 +462,53 @@ export default function AdminPage() {
         });
         return;
       }
-      setNewsletterPdfFile(file);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const result = reader.result as string;
+        if (editingNewsletter) {
+            setEditingNewsletter({ ...editingNewsletter, pdfUrl: result });
+        } else {
+            setNewNewsletter({ ...newNewsletter, pdfUrl: result });
+        }
+      };
+      reader.readAsDataURL(file);
     }
   };
 
-  const handleSaveNewsletter = async () => {
-    if (!firestore || !storage) return;
+  const handleSaveNewsletter = () => {
+    if (!firestore) return;
 
     const isEditing = !!editingNewsletter;
     const dataToSave = isEditing ? editingNewsletter : newNewsletter;
 
-    if (!dataToSave.name) {
-      toast({ title: "Missing Information", description: "Please provide a name.", variant: "destructive" });
+    if (!dataToSave.name || !dataToSave.pdfUrl) {
+      toast({ title: "Missing Information", description: "Please provide a name and a PDF.", variant: "destructive" });
       return;
     }
 
-    if (!isEditing && !newsletterPdfFile) {
-      toast({ title: "Missing PDF", description: "Please upload a PDF for a new newsletter.", variant: "destructive" });
-      return;
-    }
+    const docId = isEditing ? editingNewsletter!.id : doc(collection(firestore, 'newsletters')).id;
+    const newsletterDocRef = doc(firestore, 'newsletters', docId);
 
-    setIsUploading(true);
-
-    const saveDocument = (pdfUrl: string) => {
-      const docId = isEditing ? editingNewsletter!.id : doc(collection(firestore, 'newsletters')).id;
-      const newsletterDocRef = doc(firestore, 'newsletters', docId);
-
-      const payload = {
-        name: dataToSave.name,
-        publishedDate: dataToSave.publishedDate,
-        pdfUrl: pdfUrl,
-      };
-
-      setDocumentNonBlocking(newsletterDocRef, payload, { merge: true });
-      
-      const finalNewsletterData: Newsletter = { ...payload, id: docId };
-
-      toast({
-        title: isEditing ? "Newsletter Updated" : "Newsletter Added",
-        description: `The newsletter has been successfully ${isEditing ? 'updated' : 'saved'}.`,
-      });
-
-      setIsUploading(false);
-      closeNewsletterDialog();
-
-      if (!isEditing) {
-        setNewsletterToSend(finalNewsletterData);
-        setIsNotifyNewsletterDialogOpen(true);
-      }
+    const payload = {
+      name: dataToSave.name,
+      publishedDate: dataToSave.publishedDate,
+      pdfUrl: dataToSave.pdfUrl,
     };
 
-    if (newsletterPdfFile) {
-      const tempId = doc(collection(firestore, 'temp')).id;
-      const fileName = `${tempId}_${newsletterPdfFile.name}`;
-      const fileRef = storageRef(storage, `newsletters/${fileName}`);
-      
-      const uploadTask = uploadBytesResumable(fileRef, newsletterPdfFile);
+    setDocumentNonBlocking(newsletterDocRef, payload, { merge: true });
+    
+    const finalNewsletterData: Newsletter = { ...payload, id: docId };
 
-      const uploadPromise = new Promise<string>((resolve, reject) => {
-        uploadTask.on('state_changed',
-          (snapshot) => {
-            const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-            toast({
-              title: "Uploading...",
-              description: `Step 1/3: Progress: ${Math.round(progress)}%`,
-            });
-          },
-          (error) => {
-            console.error("Firebase Storage upload failed:", error);
-            toast({
-              title: `Storage Upload Failed`,
-              description: `Error: ${error.code} - ${error.message}`,
-              variant: "destructive",
-              duration: 10000,
-            });
-            setIsUploading(false);
-            reject(error);
-          },
-          async () => {
-            try {
-              toast({ title: "Step 2/3: File uploaded! Getting URL...", description: "Please wait." });
-              const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
-              resolve(downloadURL);
-            } catch (error: any) {
-              console.error("Failed to get download URL:", error);
-              toast({
-                title: `URL Retrieval Failed`,
-                description: `Error: ${error.code || 'Unknown'} - ${error.message}`,
-                variant: "destructive",
-                duration: 10000,
-              });
-              setIsUploading(false);
-              reject(error);
-            }
-          }
-        );
-      });
+    toast({
+      title: isEditing ? "Newsletter Updated" : "Newsletter Added",
+      description: `The newsletter has been successfully ${isEditing ? 'updated' : 'saved'}.`,
+    });
 
-      try {
-        const downloadURL = await uploadPromise;
-        toast({ title: "Step 3/3: URL retrieved! Saving...", description: "Please wait." });
-        saveDocument(downloadURL);
-      } catch (error) {
-        console.error("Caught error from upload promise:", error);
-        setIsUploading(false);
-      }
-    } else if (isEditing) {
-      saveDocument(editingNewsletter!.pdfUrl);
+    closeNewsletterDialog();
+
+    if (!isEditing) {
+      setNewsletterToSend(finalNewsletterData);
+      setIsNotifyNewsletterDialogOpen(true);
     }
   };
 
@@ -914,7 +849,7 @@ export default function AdminPage() {
                   </div>
               </CardHeader>
               <CardContent>
-                   <Dialog open={isNewsletterDialogOpen} onOpenChange={setIsNewsletterDialogOpen}>
+                   <Dialog open={isNewsletterDialogOpen} onOpenChange={closeNewsletterDialog}>
                       <DialogContent className="sm:max-w-xl">
                           <DialogHeader>
                           <DialogTitle>{editingNewsletter ? 'Edit' : 'Add New'} Newsletter</DialogTitle>
@@ -929,12 +864,7 @@ export default function AdminPage() {
                               </div>
                                <div className="space-y-2">
                                   <Label>PDF File</Label>
-                                   {newsletterPdfFile ? (
-                                      <div className="flex items-center justify-between rounded-md border p-3">
-                                          <p className="text-sm font-medium truncate">{newsletterPdfFile.name}</p>
-                                          <Button variant="destructive" size="sm" onClick={() => setNewsletterPdfFile(null)}>Remove</Button>
-                                      </div>
-                                  ) : currentNewsletterData.pdfUrl ? (
+                                  {currentNewsletterData.pdfUrl ? (
                                       <div className="flex items-center justify-between rounded-md border p-3">
                                           <a href={currentNewsletterData.pdfUrl} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline text-sm font-medium truncate">View Current PDF</a>
                                           <Button variant="outline" size="sm" onClick={() => newsletterPdfInputRef.current?.click()}>Replace</Button>
@@ -950,8 +880,8 @@ export default function AdminPage() {
                           </div>
                           <DialogFooter>
                           <Button type="button" variant="outline" onClick={closeNewsletterDialog}>Cancel</Button>
-                          <Button type="submit" onClick={handleSaveNewsletter} disabled={isUploading}>
-                            {isUploading ? <Loader2 className="animate-spin" /> : editingNewsletter ? 'Save Changes' : 'Add Newsletter'}
+                          <Button type="submit" onClick={handleSaveNewsletter}>
+                            {editingNewsletter ? 'Save Changes' : 'Add Newsletter'}
                           </Button>
                           </DialogFooter>
                       </DialogContent>
@@ -1515,3 +1445,5 @@ export default function AdminPage() {
     </div>
   );
 }
+
+    

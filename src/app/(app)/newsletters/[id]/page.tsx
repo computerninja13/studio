@@ -75,31 +75,6 @@ export default function NewsletterDetailPage() {
     }
   }
 
-  const isDataUrl = pdfUrl && pdfUrl.startsWith('data:application/pdf');
-
-  const handleDataUrlDownload = (dataUrl: string, fileName: string) => {
-    try {
-        const byteString = atob(dataUrl.split(',')[1]);
-        const ia = new Uint8Array(byteString.length);
-        for (let i = 0; i < byteString.length; i++) {
-            ia[i] = byteString.charCodeAt(i);
-        }
-        const blob = new Blob([ia], {type: 'application/pdf'});
-        const url = URL.createObjectURL(blob);
-        
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = fileName;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-    } catch (error) {
-        console.error("Failed to download data URL:", error);
-        alert("Could not download the file.");
-    }
-  };
-
   return (
     <>
       <div className="flex items-center gap-4">
@@ -124,38 +99,25 @@ export default function NewsletterDetailPage() {
         </CardHeader>
         <CardContent className="h-[70vh] p-0 md:p-6 md:pt-0">
             {pdfUrl ? (
-                isDataUrl ? (
+                <object
+                    data={pdfUrl}
+                    type="application/pdf"
+                    width="100%"
+                    height="100%"
+                    className="rounded-b-lg"
+                >
                     <div className="flex flex-col items-center justify-center h-full gap-4 text-center bg-muted/50 p-6 rounded-b-lg">
-                        <p className="text-muted-foreground max-w-sm">
-                            This PDF was saved in an old format and can't be viewed in the browser. Please download it instead.
+                        <p className="text-muted-foreground">
+                            Your browser does not support viewing PDFs directly on this page.
                         </p>
-                        <Button size="lg" onClick={() => handleDataUrlDownload(pdfUrl, `${name}.pdf`)}>
-                            <Download className="mr-2 h-5 w-5" />
-                            Download PDF
+                        <Button asChild size="lg">
+                            <a href={pdfUrl} target="_blank" rel="noopener noreferrer" download={`${name}.pdf`}>
+                                <Download className="mr-2 h-5 w-5" />
+                                Download PDF
+                            </a>
                         </Button>
-                        <p className="text-xs text-muted-foreground max-w-sm">To enable direct viewing, you can delete and re-upload this newsletter from the admin panel.</p>
                     </div>
-                ) : (
-                    <object
-                        data={pdfUrl}
-                        type="application/pdf"
-                        width="100%"
-                        height="100%"
-                        className="rounded-b-lg"
-                    >
-                        <div className="flex flex-col items-center justify-center h-full gap-4 text-center bg-muted/50 p-6 rounded-b-lg">
-                            <p className="text-muted-foreground">
-                                Your browser does not support viewing PDFs directly on this page.
-                            </p>
-                            <Button asChild size="lg">
-                                <a href={pdfUrl} target="_blank" rel="noopener noreferrer">
-                                    <Download className="mr-2 h-5 w-5" />
-                                    Download PDF
-                                </a>
-                            </Button>
-                        </div>
-                    </object>
-                )
+                </object>
             ) : (
                 <div className="flex items-center justify-center h-full">
                     <p className="text-muted-foreground">No PDF available for this newsletter.</p>
@@ -166,3 +128,5 @@ export default function NewsletterDetailPage() {
     </>
   );
 }
+
+    
