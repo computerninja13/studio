@@ -256,8 +256,8 @@ function DirectoryPageContents() {
                     </div>
                 ))}
                 {!isLoading && Object.entries(households).map(([address, residents]) => (
-                    <div key={address} className="w-full md:w-1/2 lg:w-1/3 xl:w-1/4 p-2">
-                        <Card className="transform transition-all duration-300 hover:scale-105 hover:shadow-xl flex flex-col h-full">
+                    <div key={address} className="w-full md:w-1/2 lg:w-1/3 xl:w-1/4 p-2 flex">
+                        <Card className="transform transition-all duration-300 hover:scale-105 hover:shadow-xl flex flex-col w-full">
                             <CardHeader>
                                 <CardTitle>{address}</CardTitle>
                             </CardHeader>
