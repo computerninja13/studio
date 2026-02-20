@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown, Copy, Newspaper, CalendarDays, Loader2, ExternalLink } from "lucide-react";
+import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown, Copy, Newspaper, CalendarDays, Loader2, ExternalLink, Download } from "lucide-react";
 import type { Newsletter, Event } from "@/context/residents-context";
 import { Separator } from "@/components/ui/separator";
 import { useState, useRef, useMemo } from "react";
@@ -485,7 +485,6 @@ export default function AdminPage() {
     }
     
     setIsSubmittingNewsletter(true);
-    let timeoutId: NodeJS.Timeout;
     try {
         const docId = isEditing ? editingNewsletter!.id : doc(collection(firestore, 'newsletters')).id;
         let finalPdfUrl = isEditing ? editingNewsletter!.pdfUrl : "";
@@ -523,14 +522,9 @@ export default function AdminPage() {
         }
     } catch (error: any) {
         console.error("Error saving newsletter:", error);
-        let errorMessage = "Could not save the newsletter. Please try again.";
-        if (error.code === 'permission-denied') {
-            errorMessage = "Permission denied. You may not have the required permissions to save newsletters.";
-        }
-        toast({ title: "Save Failed", description: errorMessage, variant: "destructive" });
+        toast({ title: "Save Failed", description: "Could not save the newsletter. Please try again.", variant: "destructive" });
     } finally {
         setIsSubmittingNewsletter(false);
-        if(timeoutId) clearTimeout(timeoutId);
     }
   };
 
@@ -539,7 +533,7 @@ export default function AdminPage() {
       await deleteDoc(doc(firestore, 'newsletters', newsletter.id));
       toast({ title: "Newsletter Deleted", description: "The newsletter has been removed.", variant: "destructive" });
   };
-
+  
   const dataUriToBlob = (dataUri: string) => {
     try {
       const [header, data] = dataUri.split(',');
@@ -563,7 +557,7 @@ export default function AdminPage() {
       return null;
     }
   }
-  
+
   const handleViewPdf = (pdfDataUrl: string) => {
     const blob = dataUriToBlob(pdfDataUrl);
     if (!blob) return;
@@ -576,8 +570,21 @@ export default function AdminPage() {
           variant: "destructive",
       });
     }
-    // Revoke the object URL after a short delay to allow the new tab to load
     setTimeout(() => URL.revokeObjectURL(url), 100);
+  };
+  
+  const handleDownloadPdf = (pdfDataUrl: string, fileName: string) => {
+    const blob = dataUriToBlob(pdfDataUrl);
+    if (!blob) return;
+
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${fileName}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   };
 
   const handleSendNewsletterNotification = async () => {
@@ -927,10 +934,16 @@ export default function AdminPage() {
                                   <Label>PDF File</Label>
                                   {currentNewsletterData.pdfUrl && !newNewsletterPdf && editingNewsletter ? (
                                       <div className="flex items-center justify-between rounded-md border p-3">
-                                          <Button variant="link" className="p-0 h-auto" onClick={() => handleViewPdf(editingNewsletter.pdfUrl)}>
-                                            <ExternalLink className="mr-2 h-4 w-4" />
-                                            View Current PDF
-                                          </Button>
+                                          <div className="flex items-center gap-2">
+                                            <Button variant="link" className="p-0 h-auto" onClick={() => handleViewPdf(editingNewsletter.pdfUrl)}>
+                                                <ExternalLink className="mr-2 h-4 w-4" />
+                                                View Current PDF
+                                            </Button>
+                                            <Button variant="link" className="p-0 h-auto" onClick={() => handleDownloadPdf(editingNewsletter.pdfUrl, editingNewsletter.name)}>
+                                                <Download className="mr-2 h-4 w-4" />
+                                                Download
+                                            </Button>
+                                          </div>
                                           <Button variant="outline" size="sm" onClick={() => newsletterPdfInputRef.current?.click()}>Replace</Button>
                                       </div>
                                   ) : (

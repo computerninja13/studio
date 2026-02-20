@@ -1,7 +1,8 @@
 
 "use client";
-import { useDoc, useFirebase, useMemoFirebase } from "@/firebase";
-import { doc } from 'firebase/firestore';
+import { useState, useEffect } from "react";
+import { useFirebase, useMemoFirebase } from "@/firebase";
+import { doc, onSnapshot } from 'firebase/firestore';
 import { notFound, useParams } from "next/navigation";
 import { format } from "date-fns";
 import {
@@ -45,13 +46,34 @@ export default function NewsletterDetailPage() {
   const { firestore } = useFirebase();
   const { toast } = useToast();
   const newsletterId = Array.isArray(params.id) ? params.id[0] : params.id;
+
+  const [metadata, setMetadata] = useState<Omit<Newsletter, 'pdfUrl'> | null>(null);
+  const [pdfData, setPdfData] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
   
-  const newsletterRef = useMemoFirebase(() => {
-    if (!firestore || !newsletterId) return null;
-    return doc(firestore, 'newsletters', newsletterId);
-  }, [firestore, newsletterId]);
-  
-  const { data: newsletter, isLoading } = useDoc<Newsletter>(newsletterRef);
+  useEffect(() => {
+    if (!firestore || !newsletterId) return;
+
+    const docRef = doc(firestore, 'newsletters', newsletterId);
+    const unsubscribe = onSnapshot(docRef, (docSnap) => {
+        if (docSnap.exists()) {
+            const fullData = docSnap.data() as Newsletter;
+            const { pdfUrl, ...meta } = fullData;
+            setMetadata({ ...meta, id: docSnap.id });
+            setPdfData(pdfUrl);
+        } else {
+            setMetadata(null);
+            setPdfData(null);
+        }
+        setIsLoading(false);
+    }, (error) => {
+        console.error("Error fetching newsletter:", error);
+        toast({ title: "Error", description: "Could not load the newsletter."});
+        setIsLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, [firestore, newsletterId, toast]);
 
   const dataUriToBlob = (dataUri: string) => {
     try {
@@ -77,8 +99,9 @@ export default function NewsletterDetailPage() {
     }
   }
 
-  const handleViewPdf = (pdfDataUrl: string) => {
-    const blob = dataUriToBlob(pdfDataUrl);
+  const handleViewPdf = () => {
+    if (!pdfData) return;
+    const blob = dataUriToBlob(pdfData);
     if (!blob) return;
 
     const url = URL.createObjectURL(blob);
@@ -90,18 +113,18 @@ export default function NewsletterDetailPage() {
           variant: "destructive",
       });
     }
-    // Revoke the object URL after a short delay to allow the new tab to load
     setTimeout(() => URL.revokeObjectURL(url), 100);
   };
 
-  const handleDownloadPdf = (pdfDataUrl: string, fileName: string) => {
-    const blob = dataUriToBlob(pdfDataUrl);
-     if (!blob) return;
+  const handleDownloadPdf = () => {
+    if (!pdfData || !metadata) return;
+    const blob = dataUriToBlob(pdfData);
+    if (!blob) return;
 
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${fileName}.pdf`;
+    a.download = `${metadata.name || 'newsletter'}.pdf`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -112,13 +135,12 @@ export default function NewsletterDetailPage() {
     return <NewsletterDetailSkeleton />;
   }
 
-  if (!newsletter) {
+  if (!metadata) {
     notFound();
   }
 
-  const name = newsletter.name || "Untitled Newsletter";
-  const publishedDate = newsletter.publishedDate;
-  const pdfUrl = newsletter.pdfUrl;
+  const name = metadata.name || "Untitled Newsletter";
+  const publishedDate = metadata.publishedDate;
 
   let formattedDate = "Publication date not available";
   if (publishedDate) {
@@ -155,15 +177,15 @@ export default function NewsletterDetailPage() {
             </div>
         </CardHeader>
         <CardContent className="p-6 text-center">
-            {pdfUrl ? (
+            {pdfData ? (
                 <div className="flex flex-col items-center justify-center h-full gap-4 py-16">
                     <FileText className="w-24 h-24 text-muted-foreground" />
                     <p className="text-muted-foreground max-w-md">This newsletter is available as a PDF. Click the button below to open it in a new tab or download it to your device.</p>
                      <div className="flex gap-4 mt-4">
-                        <Button size="lg" onClick={() => handleViewPdf(pdfUrl)}>
+                        <Button size="lg" onClick={handleViewPdf}>
                             View Newsletter
                         </Button>
-                        <Button size="lg" variant="outline" onClick={() => handleDownloadPdf(pdfUrl, name)}>
+                        <Button size="lg" variant="outline" onClick={handleDownloadPdf}>
                             <Download className="mr-2 h-4 w-4" />
                             Download
                         </Button>
