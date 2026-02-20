@@ -578,10 +578,13 @@ export default function AdminPage() {
         const fileURL = URL.createObjectURL(blob);
         const pdfWindow = window.open(fileURL, '_blank');
         
+        // Clean up the object URL after a short delay to give the new tab time to load
+        setTimeout(() => URL.revokeObjectURL(fileURL), 100);
+        
         if (!pdfWindow || pdfWindow.closed || typeof pdfWindow.closed === 'undefined') {
             toast({
                 title: "Pop-up Blocked",
-                description: "Your browser may be blocking new tabs. Please allow pop-ups.",
+                description: "Your browser may be blocking new tabs. Please allow pop-ups for this site.",
                 variant: "destructive",
             });
         }
@@ -590,7 +593,7 @@ export default function AdminPage() {
         console.error("Error opening PDF:", error);
         toast({
             title: "Could not display PDF",
-            description: "An error occurred while trying to display the file.",
+            description: "An error occurred while trying to display the file. The data may be corrupted.",
             variant: "destructive",
         });
     }

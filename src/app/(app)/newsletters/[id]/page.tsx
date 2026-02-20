@@ -30,8 +30,10 @@ function NewsletterDetailSkeleton() {
                     <Skeleton className="h-10 w-3/4" />
                     <Skeleton className="h-5 w-1/2" />
                 </CardHeader>
-                <CardContent className="h-[70vh] p-0 md:p-6 md:pt-0">
-                   <Skeleton className="w-full h-full" />
+                <CardContent className="h-[50vh] p-6 text-center flex flex-col items-center justify-center gap-4">
+                   <Skeleton className="h-16 w-16" />
+                   <Skeleton className="h-5 w-2/3" />
+                   <Skeleton className="h-12 w-48" />
                 </CardContent>
             </Card>
         </>
@@ -55,7 +57,7 @@ export default function NewsletterDetailPage() {
     if (!pdfDataUri || !pdfDataUri.startsWith('data:application/pdf;base64,')) {
         toast({
             title: "Invalid PDF Data",
-            description: "The stored file is not a valid PDF. Please try re-uploading.",
+            description: "The stored file is not a valid PDF.",
             variant: "destructive",
         });
         return;
@@ -77,10 +79,13 @@ export default function NewsletterDetailPage() {
         const fileURL = URL.createObjectURL(blob);
         const pdfWindow = window.open(fileURL, '_blank');
         
+        // Clean up the object URL after a short delay to give the new tab time to load
+        setTimeout(() => URL.revokeObjectURL(fileURL), 100);
+        
         if (!pdfWindow || pdfWindow.closed || typeof pdfWindow.closed === 'undefined') {
             toast({
                 title: "Pop-up Blocked",
-                description: "Your browser may be blocking new tabs. Please allow pop-ups.",
+                description: "Your browser may be blocking new tabs. Please allow pop-ups for this site.",
                 variant: "destructive",
             });
         }
@@ -89,27 +94,32 @@ export default function NewsletterDetailPage() {
         console.error("Error opening PDF:", error);
         toast({
             title: "Could not display PDF",
-            description: "An error occurred while trying to display the file.",
+            description: "An error occurred while trying to display the file. The data may be corrupted.",
             variant: "destructive",
         });
     }
   };
 
-  const handleDownloadPdf = async (pdfDataUri: string, fileName: string) => {
-    if (!pdfDataUri) {
+  const handleDownloadPdf = (pdfDataUri: string, fileName: string) => {
+    if (!pdfDataUri || !pdfDataUri.startsWith('data:application/pdf;base64,')) {
         toast({ title: "No PDF to Download", variant: "destructive" });
         return;
     }
      try {
-        const response = await fetch(pdfDataUri);
-        const blob = await response.blob();
+        const byteCharacters = atob(pdfDataUri.substring('data:application/pdf;base64,'.length));
+        const byteNumbers = new Array(byteCharacters.length);
+        for (let i = 0; i < byteCharacters.length; i++) {
+            byteNumbers[i] = byteCharacters.charCodeAt(i);
+        }
+        const byteArray = new Uint8Array(byteNumbers);
+        const blob = new Blob([byteArray], {type: 'application/pdf'});
         const url = window.URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
         a.download = `${fileName.replace(/ /g, '_')}.pdf`;
         document.body.appendChild(a);
         a.click();
-        a.remove();
+        document.body.removeChild(a);
         window.URL.revokeObjectURL(url);
     } catch (error) {
          console.error("Download error:", error);
