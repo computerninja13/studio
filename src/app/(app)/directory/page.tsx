@@ -249,56 +249,62 @@ function DirectoryPageContents() {
           <div
             className="flex-1 rounded-lg"
           >
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {isLoading && Array.from({ length: 8 }).map((_, i) => <ResidentCardSkeleton key={i} />)}
+            <div className="flex flex-wrap -m-2">
+                {isLoading && Array.from({ length: 8 }).map((_, i) => (
+                    <div key={i} className="w-full md:w-1/2 lg:w-1/3 xl:w-1/4 p-2">
+                        <ResidentCardSkeleton />
+                    </div>
+                ))}
                 {!isLoading && Object.entries(households).map(([address, residents]) => (
-                    <Card key={address} className="transform transition-all duration-300 hover:scale-105 hover:shadow-xl flex flex-col h-full">
-                        <CardHeader>
-                            <CardTitle>{address}</CardTitle>
-                        </CardHeader>
-                        <CardContent className="flex-1 flex flex-col gap-4">
-                            {residents.map((resident, index) => (
-                                <React.Fragment key={resident.id}>
-                                    {index > 0 && <Separator />}
-                                    <div className="flex flex-col gap-2">
-                                        <div className="flex items-center gap-3">
-                                            <Avatar className="h-12 w-12 border-2 border-card">
-                                                <AvatarImage src={resident.avatar || undefined} data-ai-hint="person portrait" />
-                                                <AvatarFallback>{resident.name.charAt(0)}</AvatarFallback>
-                                            </Avatar>
-                                            <div className="space-y-0.5">
-                                                <div className="font-medium flex items-center gap-1.5">
-                                                  {resident.name}
-                                                  {resident.role === 'admin' && <Badge variant="secondary" className="gap-1"><Shield className="h-3 w-3"/>Admin</Badge>}
+                    <div key={address} className="w-full md:w-1/2 lg:w-1/3 xl:w-1/4 p-2">
+                        <Card className="transform transition-all duration-300 hover:scale-105 hover:shadow-xl flex flex-col h-full">
+                            <CardHeader>
+                                <CardTitle>{address}</CardTitle>
+                            </CardHeader>
+                            <CardContent className="flex-1 flex flex-col gap-4">
+                                {residents.map((resident, index) => (
+                                    <React.Fragment key={resident.id}>
+                                        {index > 0 && <Separator />}
+                                        <div className="flex flex-col gap-2">
+                                            <div className="flex items-center gap-3">
+                                                <Avatar className="h-12 w-12 border-2 border-card">
+                                                    <AvatarImage src={resident.avatar || undefined} data-ai-hint="person portrait" />
+                                                    <AvatarFallback>{resident.name.charAt(0)}</AvatarFallback>
+                                                </Avatar>
+                                                <div className="space-y-0.5">
+                                                    <div className="font-medium flex items-center gap-1.5">
+                                                      {resident.name}
+                                                      {resident.role === 'admin' && <Badge variant="secondary" className="gap-1"><Shield className="h-3 w-3"/>Admin</Badge>}
+                                                    </div>
+                                                    <a href={`mailto:${resident.email}`} className="flex items-center gap-1.5 text-sm text-primary hover:underline">
+                                                        <Mail className="w-3 h-3"/> {resident.email}
+                                                    </a>
+                                                    {resident.phone && <a href={`tel:${resident.phone}`} className="flex items-center gap-1.5 text-sm text-primary hover:underline">
+                                                        <Phone className="w-3 h-3"/> {resident.phone}
+                                                    </a>}
                                                 </div>
-                                                <a href={`mailto:${resident.email}`} className="flex items-center gap-1.5 text-sm text-primary hover:underline">
-                                                    <Mail className="w-3 h-3"/> {resident.email}
-                                                </a>
-                                                {resident.phone && <a href={`tel:${resident.phone}`} className="flex items-center gap-1.5 text-sm text-primary hover:underline">
-                                                    <Phone className="w-3 h-3"/> {resident.phone}
-                                                </a>}
                                             </div>
+                                             {user && user.role === 'admin' && (
+                                                <div className="flex items-center justify-end gap-2">
+                                                    <Button size="sm" variant="ghost" onClick={() => setUserToManage(resident)}>
+                                                        <SettingsIcon className="mr-2 h-4 w-4"/>
+                                                        Manage
+                                                    </Button>
+                                                    <Button size="sm" variant="destructive" onClick={() => setUserToDelete(resident)}>
+                                                        <Trash2 className="mr-2 h-4 w-4" />
+                                                        Delete
+                                                    </Button>
+                                                </div>
+                                            )}
                                         </div>
-                                         {user && user.role === 'admin' && (
-                                            <div className="flex items-center justify-end gap-2">
-                                                <Button size="sm" variant="ghost" onClick={() => setUserToManage(resident)}>
-                                                    <SettingsIcon className="mr-2 h-4 w-4"/>
-                                                    Manage
-                                                </Button>
-                                                <Button size="sm" variant="destructive" onClick={() => setUserToDelete(resident)}>
-                                                    <Trash2 className="mr-2 h-4 w-4" />
-                                                    Delete
-                                                </Button>
-                                            </div>
-                                        )}
-                                    </div>
-                                </React.Fragment>
-                            ))}
-                        </CardContent>
-                    </Card>
+                                    </React.Fragment>
+                                ))}
+                            </CardContent>
+                        </Card>
+                    </div>
                 ))}
                 {!isLoading && Object.keys(households).length === 0 && (
-                    <div className="md:col-span-2 lg:col-span-3 xl:col-span-4 text-center py-16">
+                    <div className="w-full text-center py-16">
                         <p className="text-muted-foreground">{searchTerm ? "No residents found matching your search." : "There are no approved residents in the directory yet."}</p>
                     </div>
                 )}
@@ -345,8 +351,12 @@ export default function DirectoryPage() {
                 <div className="flex items-center justify-between gap-4">
                     <h1 className="text-lg font-semibold md:text-2xl font-headline">Resident Directory</h1>
                 </div>
-                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                     {Array.from({ length: 8 }).map((_, i) => <ResidentCardSkeleton key={i} />)}
+                 <div className="flex flex-wrap -m-2">
+                     {Array.from({ length: 8 }).map((_, i) => (
+                        <div key={i} className="w-full md:w-1/2 lg:w-1/3 xl:w-1/4 p-2">
+                            <ResidentCardSkeleton />
+                        </div>
+                     ))}
                  </div>
             </>
         )
