@@ -249,12 +249,12 @@ function DirectoryPageContents() {
           <div
             className="flex-1 rounded-lg"
           >
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {isLoading && Array.from({ length: 8 }).map((_, i) => (
                     <ResidentCardSkeleton key={i} />
                 ))}
                 {!isLoading && Object.entries(households).map(([address, residents]) => (
-                    <Card key={address} className="transform transition-all duration-300 hover:scale-105 hover:shadow-xl flex flex-col w-full">
+                    <Card key={address} className="flex flex-col">
                         <CardHeader>
                             <CardTitle>{address}</CardTitle>
                         </CardHeader>
@@ -347,7 +347,7 @@ export default function DirectoryPage() {
                 <div className="flex items-center justify-between gap-4">
                     <h1 className="text-lg font-semibold md:text-2xl font-headline">Resident Directory</h1>
                 </div>
-                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                      {Array.from({ length: 8 }).map((_, i) => (
                         <ResidentCardSkeleton key={i} />
                      ))}
@@ -358,5 +358,7 @@ export default function DirectoryPage() {
 
     return <DirectoryPageContents />;
 }
+
+    
 
     
