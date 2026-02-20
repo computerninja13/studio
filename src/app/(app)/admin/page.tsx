@@ -534,7 +534,21 @@ export default function AdminPage() {
         }
     } catch (error: any) {
         console.error("Error saving newsletter:", error);
-        toast({ title: "Save Failed", description: "Could not save the newsletter. Please try again.", variant: "destructive" });
+        let description = "Could not save the newsletter. Please try again.";
+        if (error.code) {
+            switch (error.code) {
+                case 'storage/unauthorized':
+                    description = "Permission denied. Please ensure you are logged in as an admin and that storage security rules allow writes for administrators.";
+                    break;
+                case 'storage/retry-limit-exceeded':
+                    description = "The upload timed out. This is often caused by a security rule issue preventing the upload. Please verify your Firestore and Storage security rules.";
+                    break;
+                default:
+                    description = `An unexpected error occurred: ${error.message}`;
+                    break;
+            }
+        }
+        toast({ title: "Save Failed", description, variant: "destructive" });
     } finally {
         setIsSubmittingNewsletter(false);
     }

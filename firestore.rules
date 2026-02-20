@@ -5,8 +5,8 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     match /users/{userId} {
-      // Allow any authenticated user to read profiles for the directory and for other rules to check roles.
-      allow read: if request.auth != null;
+      // Allow authenticated users to read user profiles for directory and cross-service rules.
+      allow get, list: if request.auth != null;
 
       // A user can update their own profile, or an admin can update any profile.
       allow update: if request.auth != null &&
