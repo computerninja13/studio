@@ -493,21 +493,26 @@ export default function AdminPage() {
         let finalPdfUrl = isEditing ? editingNewsletter!.pdfUrl : "";
     
         if (newNewsletterPdf) {
-            // If editing and there was an old file, delete it first
             if (isEditing && editingNewsletter?.pdfUrl) {
                 try {
                     const oldStorageRef = ref(storage, editingNewsletter.pdfUrl);
                     await deleteObject(oldStorageRef);
                 } catch(error: any) {
-                    // Ignore if old file doesn't exist, log other errors
                     if(error.code !== 'storage/object-not-found'){
                         console.error("Could not delete old newsletter PDF:", error);
                     }
                 }
             }
+            
             const newStorageRef = ref(storage, `newsletters/${docId}/${newNewsletterPdf.name}`);
-            await uploadBytes(newStorageRef, newNewsletterPdf);
-            finalPdfUrl = await getDownloadURL(newStorageRef);
+            
+            const uploadPromise = uploadBytes(newStorageRef, newNewsletterPdf).then(snapshot => getDownloadURL(snapshot.ref));
+
+            const timeoutPromise = new Promise<string>((_, reject) =>
+                setTimeout(() => reject(new Error('Upload timed out')), 30000) // 30 second timeout
+            );
+
+            finalPdfUrl = await Promise.race([uploadPromise, timeoutPromise]);
         }
     
         const payload = {
@@ -535,7 +540,10 @@ export default function AdminPage() {
     } catch (error: any) {
         console.error("Error saving newsletter:", error);
         let description = "Could not save the newsletter. Please try again.";
-        if (error.code) {
+        
+        if (error.message.includes('Upload timed out')) {
+            description = "The upload timed out. This is usually caused by a security rule issue. Please verify your Firestore and Storage security rules allow writes for administrators.";
+        } else if (error.code) {
             switch (error.code) {
                 case 'storage/unauthorized':
                     description = "Permission denied. Please ensure you are logged in as an admin and that storage security rules allow writes for administrators.";
@@ -547,7 +555,10 @@ export default function AdminPage() {
                     description = `An unexpected error occurred: ${error.message}`;
                     break;
             }
+        } else {
+             description = error.message || description;
         }
+
         toast({ title: "Save Failed", description, variant: "destructive" });
     } finally {
         setIsSubmittingNewsletter(false);
@@ -557,24 +568,21 @@ export default function AdminPage() {
   const handleDeleteNewsletter = async (newsletter: Newsletter) => {
       if (!firestore || !storage) return;
 
-      // First, try to delete the file from storage
       if (newsletter.pdfUrl) {
         try {
             const storageRef = ref(storage, newsletter.pdfUrl);
             await deleteObject(storageRef);
         } catch (error: any) {
             if (error.code === 'storage/object-not-found') {
-                // If the file doesn't exist, we can proceed to delete the doc
                 console.warn("PDF not found in storage, but deleting Firestore record.");
             } else {
                 console.error("Error deleting newsletter PDF from storage:", error);
                 toast({ title: "Deletion Failed", description: "Could not remove the PDF file from storage. Please try again.", variant: "destructive" });
-                return; // Stop if we can't delete the file
+                return;
             }
         }
       }
       
-      // Then delete the document from Firestore
       await deleteDoc(doc(firestore, 'newsletters', newsletter.id));
       toast({ title: "Newsletter Deleted", description: "The newsletter has been removed.", variant: "destructive" });
   };
@@ -1513,3 +1521,5 @@ export default function AdminPage() {
     </div>
   );
 }
+
+    
