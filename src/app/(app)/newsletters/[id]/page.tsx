@@ -11,7 +11,7 @@ import {
   CardTitle,
   CardDescription,
 } from "@/components/ui/card";
-import { ArrowLeft, FileText, Download } from "lucide-react";
+import { ArrowLeft, FileText, Download, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -164,12 +164,6 @@ export default function NewsletterDetailPage() {
         <h1 className="text-lg font-semibold md:text-2xl font-headline truncate">
           {name}
         </h1>
-        {pdfUrl && (
-            <Button className="ml-auto" onClick={() => handleDownloadPdf(pdfUrl, name)}>
-                <Download className="mr-2 h-4 w-4" />
-                Download
-            </Button>
-        )}
       </div>
       <Card className="overflow-hidden">
         <CardHeader>
@@ -184,12 +178,18 @@ export default function NewsletterDetailPage() {
             {pdfUrl ? (
                 <div className="flex flex-col items-center justify-center h-full gap-4 py-16">
                     <FileText className="w-24 h-24 text-muted-foreground" />
-                    <p className="text-muted-foreground">Click the button to open the newsletter in a new tab.</p>
-                     <Button size="lg" onClick={() => handleViewPdf(pdfUrl)}>
-                        <FileText className="mr-2 h-4 w-4" />
-                        View Newsletter
-                    </Button>
-                    <p className="text-sm text-muted-foreground">If a new tab does not open, please check if your browser is blocking pop-ups.</p>
+                    <p className="text-muted-foreground max-w-md">This newsletter is available as a PDF. Click the button below to open it in a new tab or download it to your device.</p>
+                     <div className="flex gap-4 mt-4">
+                        <Button size="lg" onClick={() => handleViewPdf(pdfUrl)}>
+                            <ExternalLink className="mr-2 h-4 w-4" />
+                            View Newsletter
+                        </Button>
+                         <Button size="lg" variant="secondary" onClick={() => handleDownloadPdf(pdfUrl, name)}>
+                            <Download className="mr-2 h-4 w-4" />
+                            Download
+                        </Button>
+                    </div>
+                    <p className="text-sm text-muted-foreground mt-4">If a new tab does not open, please check if your browser is blocking pop-ups.</p>
                 </div>
             ) : (
                 <div className="flex items-center justify-center h-full text-muted-foreground py-16">

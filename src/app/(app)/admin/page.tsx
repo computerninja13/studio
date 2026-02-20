@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown, Copy, Newspaper, CalendarDays, Loader2 } from "lucide-react";
+import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown, Copy, Newspaper, CalendarDays, Loader2, ExternalLink } from "lucide-react";
 import type { Newsletter, Event } from "@/context/residents-context";
 import { Separator } from "@/components/ui/separator";
 import { useState, useRef, useMemo } from "react";
@@ -578,7 +578,7 @@ export default function AdminPage() {
         const fileURL = URL.createObjectURL(blob);
         const pdfWindow = window.open(fileURL, '_blank');
         
-        // Clean up the object URL after a short delay to give the new tab time to load
+        // Clean up the object URL after a short delay
         setTimeout(() => URL.revokeObjectURL(fileURL), 100);
         
         if (!pdfWindow || pdfWindow.closed || typeof pdfWindow.closed === 'undefined') {
@@ -915,6 +915,7 @@ export default function AdminPage() {
                                   {currentNewsletterData.pdfUrl ? (
                                       <div className="flex items-center justify-between rounded-md border p-3">
                                           <Button variant="link" className="p-0 h-auto" onClick={() => handleViewPdf(currentNewsletterData.pdfUrl!)}>
+                                            <ExternalLink className="mr-2 h-4 w-4" />
                                             View Current PDF
                                           </Button>
                                           <Button variant="outline" size="sm" onClick={() => newsletterPdfInputRef.current?.click()}>Replace</Button>
@@ -1494,4 +1495,5 @@ export default function AdminPage() {
   );
 }
 
+    
     
