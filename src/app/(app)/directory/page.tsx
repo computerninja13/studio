@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState, useMemo, useEffect } from 'react';
@@ -251,7 +252,7 @@ function DirectoryPageContents() {
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {isLoading && Array.from({ length: 8 }).map((_, i) => <ResidentCardSkeleton key={i} />)}
                 {!isLoading && Object.entries(households).map(([address, residents]) => (
-                    <Card key={address} className="transform transition-all duration-300 hover:scale-105 hover:shadow-xl flex flex-col">
+                    <Card key={address} className="transform transition-all duration-300 hover:scale-105 hover:shadow-xl flex flex-col h-full">
                         <CardHeader>
                             <CardTitle>{address}</CardTitle>
                         </CardHeader>
