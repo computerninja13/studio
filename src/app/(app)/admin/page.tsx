@@ -38,7 +38,7 @@ import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, Command
 import { cn } from "@/lib/utils";
 import { sendWelcomeEmail, sendAlertNotification, sendNewsletterNotification, sendEventNotification } from "./actions";
 import { format } from "date-fns";
-import { useCollection, useFirebase, useMemoFirebase, deleteDocumentNonBlocking, setDocumentNonBlocking, updateDocumentNonBlocking } from "@/firebase";
+import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
 import { collection, query, where, doc, getDocs, orderBy, writeBatch, setDoc, deleteDoc, serverTimestamp } from "firebase/firestore";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { User } from "@/context/user-context";
@@ -159,7 +159,7 @@ export default function AdminPage() {
   const handleApprove = (approval: User) => {
     if (!firestore) return;
     const userRef = doc(firestore, 'users', approval.id);
-    updateDocumentNonBlocking(userRef, { approved: true });
+    setDoc(userRef, { approved: true }, { merge: true });
 
     setApprovedUserInfo({ name: approval.name, email: approval.email });
     setIsApprovalDialogOpen(true);
@@ -193,7 +193,7 @@ export default function AdminPage() {
   const handleDeny = (approval: User) => {
     if (!firestore) return;
     const userRef = doc(firestore, 'users', approval.id);
-    deleteDocumentNonBlocking(userRef);
+    deleteDoc(userRef);
 
     toast({
       title: "User Denied",
@@ -225,13 +225,13 @@ export default function AdminPage() {
     }
 
     const alertRef = doc(firestore, 'alerts', id);
-    updateDocumentNonBlocking(alertRef, { approved: true, timestamp: serverTimestamp() });
+    setDoc(alertRef, { approved: true, timestamp: serverTimestamp() }, { merge: true });
   };
 
   const handleDenyAlert = (id: string) => {
     if (!firestore) return;
     const alertRef = doc(firestore, 'alerts', id);
-    deleteDocumentNonBlocking(alertRef);
+    deleteDoc(alertRef);
     toast({
       title: "Alert Denied",
       description: "The alert has been rejected and deleted.",
@@ -277,7 +277,7 @@ export default function AdminPage() {
         imageHint: ruleToSave.imageHint,
     };
 
-    setDocumentNonBlocking(ruleRef, payload, { merge: true });
+    setDoc(ruleRef, payload, { merge: true });
 
     toast({
         title: isEditing ? "Rule Updated" : "Rule Added",
@@ -289,7 +289,7 @@ export default function AdminPage() {
 
   const handleDeleteRule = (id: string) => {
     if (!firestore) return;
-    deleteDocumentNonBlocking(doc(firestore, 'rules', id));
+    deleteDoc(doc(firestore, 'rules', id));
     toast({
       title: "Rule Deleted",
       description: "The rule has been removed.",
@@ -306,7 +306,7 @@ export default function AdminPage() {
       return;
     }
     if (firestore) {
-      setDocumentNonBlocking(doc(firestore, "addresses", newAddress.trim()), {}, {});
+      setDoc(doc(firestore, "addresses", newAddress.trim()), {});
       toast({
         title: "Address Added",
         description: `${newAddress.trim()} can now be selected during signup.`,
@@ -327,7 +327,7 @@ export default function AdminPage() {
     }
 
     if (firestore) {
-      deleteDocumentNonBlocking(doc(firestore, "addresses", address));
+      deleteDoc(doc(firestore, "addresses", address));
       toast({
         title: "Address Removed",
         description: `${address} has been removed.`,
@@ -422,7 +422,7 @@ export default function AdminPage() {
       };
   
       const boardMemberRef = doc(firestore, 'boardMembers', payload.userId);
-      setDocumentNonBlocking(boardMemberRef, payload, {});
+      setDoc(boardMemberRef, payload, {});
 
       toast({
           title: editingBoardMember ? "Board Member Updated" : "Board Member Added",
@@ -435,7 +435,7 @@ export default function AdminPage() {
   const handleDeleteBoardMember = (userId: string) => {
     if (!firestore) return;
     const boardMemberRef = doc(firestore, 'boardMembers', userId);
-    deleteDocumentNonBlocking(boardMemberRef);
+    deleteDoc(boardMemberRef);
     toast({ title: "Board Member Removed", description: "The member has been removed from the board.", variant: 'destructive' });
   };
 
@@ -543,6 +543,7 @@ export default function AdminPage() {
   const dataUriToBlob = (dataUri: string) => {
     try {
       const [header, data] = dataUri.split(',');
+      if (!header || !data) throw new Error("Invalid data URI format");
       const mime = header.match(/:(.*?);/)?.[1];
       const byteString = atob(data);
       let n = byteString.length;
@@ -661,7 +662,7 @@ export default function AdminPage() {
       ...eventToSave
     };
 
-    setDocumentNonBlocking(eventRef, payload, { merge: true });
+    setDoc(eventRef, payload, { merge: true });
 
     closeEventDialog();
   
@@ -675,7 +676,7 @@ export default function AdminPage() {
   
   const handleDeleteEvent = (id: string) => {
     if (!firestore) return;
-    deleteDocumentNonBlocking(doc(firestore, 'events', id));
+    deleteDoc(doc(firestore, 'events', id));
     toast({ title: "Event Deleted", description: "The event has been removed.", variant: "destructive" });
   };
   
@@ -925,9 +926,9 @@ export default function AdminPage() {
                               </div>
                                <div className="space-y-2">
                                   <Label>PDF File</Label>
-                                  {currentNewsletterData.pdfUrl && !newNewsletterPdf ? (
+                                  {currentNewsletterData.pdfUrl && !newNewsletterPdf && editingNewsletter ? (
                                       <div className="flex items-center justify-between rounded-md border p-3">
-                                          <Button variant="link" className="p-0 h-auto" onClick={() => handleViewPdf(editingNewsletter!.pdfUrl)}>
+                                          <Button variant="link" className="p-0 h-auto" onClick={() => handleViewPdf(editingNewsletter.pdfUrl)}>
                                             <ExternalLink className="mr-2 h-4 w-4" />
                                             View Current PDF
                                           </Button>

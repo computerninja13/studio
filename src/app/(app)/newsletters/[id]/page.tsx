@@ -56,8 +56,8 @@ export default function NewsletterDetailPage() {
   const dataUriToBlob = (dataUri: string) => {
     try {
       const [header, data] = dataUri.split(',');
+      if (!header || !data) throw new Error("Invalid data URI format");
       const mime = header.match(/:(.*?);/)?.[1];
-      if (!mime || !data) throw new Error("Invalid data URI format");
       const byteString = atob(data);
       let n = byteString.length;
       const u8arr = new Uint8Array(n);
