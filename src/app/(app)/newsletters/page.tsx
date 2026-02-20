@@ -1,6 +1,7 @@
+
 "use client";
 
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import {
   Card,
@@ -36,6 +37,7 @@ function NewsletterCardSkeleton() {
 
 export default function NewslettersPage() {
   const { firestore } = useFirebase();
+  const router = useRouter();
   const newslettersQuery = useMemoFirebase(() => {
     if (!firestore) return null;
     return query(collection(firestore, "newsletters"), orderBy("publishedDate", "desc"));
@@ -50,8 +52,11 @@ export default function NewslettersPage() {
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {isLoading && Array.from({ length: 3 }).map((_, i) => <NewsletterCardSkeleton key={i} />)}
         {!isLoading && newsletters && newsletters.map((newsletter) => (
-          <Link href={`/newsletters/${newsletter.id}`} key={newsletter.id}>
-            <Card className="flex flex-col h-full transition-shadow duration-300 hover:shadow-lg">
+            <Card 
+              key={newsletter.id} 
+              className="flex flex-col h-full transition-shadow duration-300 hover:shadow-lg cursor-pointer"
+              onClick={() => router.push(`/newsletters/${newsletter.id}`)}
+            >
               <CardHeader>
                 <CardTitle className="font-headline tracking-tight text-xl">{newsletter.name}</CardTitle>
                 <CardDescription>Published on {format(new Date(`${newsletter.publishedDate}T00:00:00`), "PP")}</CardDescription>
@@ -65,7 +70,6 @@ export default function NewslettersPage() {
                 </Button>
               </CardFooter>
             </Card>
-          </Link>
         ))}
          {!isLoading && newsletters?.length === 0 && (
             <div className="col-span-full text-center py-16">

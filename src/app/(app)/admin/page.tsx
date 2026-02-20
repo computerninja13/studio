@@ -24,6 +24,7 @@ import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon,
 import type { Newsletter, Event } from "@/context/residents-context";
 import { Separator } from "@/components/ui/separator";
 import { useState, useRef, useMemo } from "react";
+import { useRouter } from "next/navigation";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -46,6 +47,7 @@ import type { User } from "@/context/user-context";
 export default function AdminPage() {
   const { toast } = useToast();
   const { firestore } = useFirebase();
+  const router = useRouter();
   
   const [isRuleDialogOpen, setIsRuleDialogOpen] = useState(false);
   const [editingRule, setEditingRule] = useState<RuleAndTip | null>(null);
@@ -475,7 +477,7 @@ export default function AdminPage() {
     }
   };
 
-  const handleSaveNewsletter = () => {
+  const handleSaveNewsletter = async () => {
     if (!firestore) return;
 
     const isEditing = !!editingNewsletter;
@@ -549,7 +551,7 @@ export default function AdminPage() {
     setIsNotifyNewsletterDialogOpen(false);
     setNewsletterToSend(null);
   };
-
+  
   const handleViewPdf = async (pdfDataUri: string) => {
     if (!pdfDataUri) {
       toast({
@@ -968,10 +970,8 @@ export default function AdminPage() {
                                       <TableCell className="font-medium">{newsletter.name}</TableCell>
                                       <TableCell>{format(new Date(`${newsletter.publishedDate}T00:00:00`), "PP")}</TableCell>
                                       <TableCell>
-                                        <Button asChild variant="link" className="p-0 h-auto">
-                                            <Link href={`/newsletters/${newsletter.id}`}>
-                                                View Details
-                                            </Link>
+                                        <Button variant="link" className="p-0 h-auto" onClick={() => router.push(`/newsletters/${newsletter.id}`)}>
+                                            View Details
                                         </Button>
                                       </TableCell>
                                       <TableCell className="text-right space-x-2">
