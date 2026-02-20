@@ -552,43 +552,46 @@ export default function AdminPage() {
     setNewsletterToSend(null);
   };
   
-  const handleViewPdf = async (pdfDataUri: string) => {
-    if (!pdfDataUri) {
-      toast({
-        title: "No PDF Available",
-        description: "There is no PDF file associated with this newsletter.",
-        variant: "destructive"
-      });
-      return;
-    }
-    
-    try {
-      const response = await fetch(pdfDataUri);
-      if (!response.ok) {
-        throw new Error('Failed to fetch PDF data.');
-      }
-      const blob = await response.blob();
-      
-      if (blob.size === 0) {
-        throw new Error('PDF data is empty.');
-      }
-
-      const fileURL = URL.createObjectURL(blob);
-      
-      const pdfWindow = window.open(fileURL, '_blank');
-      if (!pdfWindow) {
-         toast({
-            title: "Pop-up blocked",
-            description: "Your browser may have blocked the new tab. Please allow pop-ups for this site.",
-            variant: "destructive"
+  const handleViewPdf = (pdfDataUri: string) => {
+    if (!pdfDataUri || !pdfDataUri.startsWith('data:application/pdf;base64,')) {
+        toast({
+            title: "Invalid PDF Data",
+            description: "The stored file is not a valid PDF. Please try re-uploading.",
+            variant: "destructive",
         });
-      }
+        return;
+    }
+
+    try {
+        const byteCharacters = atob(pdfDataUri.substring('data:application/pdf;base64,'.length));
+        const byteNumbers = new Array(byteCharacters.length);
+        for (let i = 0; i < byteCharacters.length; i++) {
+            byteNumbers[i] = byteCharacters.charCodeAt(i);
+        }
+        const byteArray = new Uint8Array(byteNumbers);
+        const blob = new Blob([byteArray], {type: 'application/pdf'});
+
+        if (blob.size === 0) {
+           throw new Error("Created Blob is empty.");
+        }
+
+        const fileURL = URL.createObjectURL(blob);
+        const pdfWindow = window.open(fileURL, '_blank');
+        
+        if (!pdfWindow || pdfWindow.closed || typeof pdfWindow.closed === 'undefined') {
+            toast({
+                title: "Pop-up Blocked",
+                description: "Your browser may be blocking new tabs. Please allow pop-ups.",
+                variant: "destructive",
+            });
+        }
+        
     } catch (error) {
         console.error("Error opening PDF:", error);
         toast({
-            title: "Could not open PDF",
-            description: "The file may be corrupted or in an unsupported format. Please try re-uploading it.",
-            variant: "destructive"
+            title: "Could not display PDF",
+            description: "An error occurred while trying to display the file.",
+            variant: "destructive",
         });
     }
   };
