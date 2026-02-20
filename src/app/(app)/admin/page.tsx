@@ -39,7 +39,7 @@ import { cn } from "@/lib/utils";
 import { sendWelcomeEmail, sendAlertNotification, sendNewsletterNotification, sendEventNotification } from "./actions";
 import { format } from "date-fns";
 import { useCollection, useFirebase, useMemoFirebase, deleteDocumentNonBlocking, setDocumentNonBlocking, updateDocumentNonBlocking } from "@/firebase";
-import { collection, query, where, doc, getDocs, orderBy, writeBatch, setDoc, deleteDoc } from "firebase/firestore";
+import { collection, query, where, doc, getDocs, orderBy, writeBatch, setDoc, deleteDoc, serverTimestamp } from "firebase/firestore";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { User } from "@/context/user-context";
 
@@ -83,12 +83,12 @@ export default function AdminPage() {
 
   const [isNewsletterDialogOpen, setIsNewsletterDialogOpen] = useState(false);
   const [editingNewsletter, setEditingNewsletter] = useState<Newsletter | null>(null);
-  const initialNewNewsletterState: Omit<Newsletter, 'id'> = {
+  const initialNewNewsletterState: Omit<Newsletter, 'id' | 'pdfUrl'> = {
     name: "",
     publishedDate: format(new Date(), "yyyy-MM-dd"),
-    pdfUrl: "",
   };
-  const [newNewsletter, setNewNewsletter] = useState<Omit<Newsletter, 'id'>>(initialNewNewsletterState);
+  
+  const [newNewsletter, setNewNewsletter] = useState<Omit<Newsletter, 'id'>>(initialNewNewsletterState as Newsletter);
   const [newNewsletterPdf, setNewNewsletterPdf] = useState<File | null>(null);
   const [isSubmittingNewsletter, setIsSubmittingNewsletter] = useState(false);
 
@@ -225,7 +225,7 @@ export default function AdminPage() {
     }
 
     const alertRef = doc(firestore, 'alerts', id);
-    updateDocumentNonBlocking(alertRef, { approved: true, timestamp: new Date().toISOString() });
+    updateDocumentNonBlocking(alertRef, { approved: true, timestamp: serverTimestamp() });
   };
 
   const handleDenyAlert = (id: string) => {
@@ -445,7 +445,7 @@ export default function AdminPage() {
         setNewNewsletter({ name: newsletter.name, publishedDate: newsletter.publishedDate, pdfUrl: newsletter.pdfUrl });
     } else {
         setEditingNewsletter(null);
-        setNewNewsletter(initialNewNewsletterState);
+        setNewNewsletter(initialNewNewsletterState as Newsletter);
     }
     setNewNewsletterPdf(null);
     setIsNewsletterDialogOpen(true);
@@ -454,7 +454,7 @@ export default function AdminPage() {
   const closeNewsletterDialog = () => {
       setIsNewsletterDialogOpen(false);
       setEditingNewsletter(null);
-      setNewNewsletter(initialNewNewsletterState);
+      setNewNewsletter(initialNewNewsletterState as Newsletter);
       setNewNewsletterPdf(null);
   };
 
@@ -470,7 +470,6 @@ export default function AdminPage() {
         return;
       }
       setNewNewsletterPdf(file);
-      setNewNewsletter({...newNewsletter, pdfUrl: file.name}); 
     }
   };
 
@@ -486,10 +485,11 @@ export default function AdminPage() {
     }
     
     setIsSubmittingNewsletter(true);
+    let timeoutId: NodeJS.Timeout;
     try {
         const docId = isEditing ? editingNewsletter!.id : doc(collection(firestore, 'newsletters')).id;
         let finalPdfUrl = isEditing ? editingNewsletter!.pdfUrl : "";
-    
+
         if (newNewsletterPdf) {
             finalPdfUrl = await new Promise((resolve, reject) => {
                 const reader = new FileReader();
@@ -499,7 +499,7 @@ export default function AdminPage() {
             });
         }
     
-        const payload = {
+        const payload: Omit<Newsletter, 'id'> = {
             name: dataToSave.name,
             publishedDate: dataToSave.publishedDate,
             pdfUrl: finalPdfUrl,
@@ -523,9 +523,14 @@ export default function AdminPage() {
         }
     } catch (error: any) {
         console.error("Error saving newsletter:", error);
-        toast({ title: "Save Failed", description: error.message || "Could not save the newsletter. Please try again.", variant: "destructive" });
+        let errorMessage = "Could not save the newsletter. Please try again.";
+        if (error.code === 'permission-denied') {
+            errorMessage = "Permission denied. You may not have the required permissions to save newsletters.";
+        }
+        toast({ title: "Save Failed", description: errorMessage, variant: "destructive" });
     } finally {
         setIsSubmittingNewsletter(false);
+        if(timeoutId) clearTimeout(timeoutId);
     }
   };
 
@@ -534,49 +539,45 @@ export default function AdminPage() {
       await deleteDoc(doc(firestore, 'newsletters', newsletter.id));
       toast({ title: "Newsletter Deleted", description: "The newsletter has been removed.", variant: "destructive" });
   };
+
+  const dataUriToBlob = (dataUri: string) => {
+    try {
+      const [header, data] = dataUri.split(',');
+      const mime = header.match(/:(.*?);/)?.[1];
+      const byteString = atob(data);
+      let n = byteString.length;
+      const u8arr = new Uint8Array(n);
+      while(n--){
+          u8arr[n] = byteString.charCodeAt(n);
+      }
+      return new Blob([u8arr], {type: mime});
+    } catch (e) {
+      console.error("Error converting data URI to Blob:", e);
+      return null;
+    }
+  }
   
   const handleViewPdf = (pdfDataUrl: string) => {
-    if (!pdfDataUrl || !pdfDataUrl.startsWith('data:application/pdf;base64,')) {
-        toast({
-            title: "Cannot View PDF",
-            description: "The PDF data is missing or corrupted.",
-            variant: "destructive",
-        });
-        return;
+    const blob = dataUriToBlob(pdfDataUrl);
+    if (!blob) {
+      toast({
+          title: "Cannot View PDF",
+          description: "The PDF data is missing or corrupted and could not be opened.",
+          variant: "destructive",
+      });
+      return;
     }
-    try {
-        const newWindow = window.open();
-        if (!newWindow) {
-            toast({
-                title: "Pop-up Blocked",
-                description: "Please allow pop-ups for this site to view the PDF.",
-                variant: "destructive",
-            });
-            return;
-        }
-        fetch(pdfDataUrl)
-            .then(res => res.blob())
-            .then(blob => {
-                const url = URL.createObjectURL(blob);
-                newWindow.location.href = url;
-            })
-            .catch(err => {
-                 console.error("Error creating PDF blob:", err);
-                 newWindow.close();
-                 toast({
-                    title: "Failed to load PDF",
-                    description: "There was an error preparing the PDF for viewing.",
-                    variant: "destructive"
-                 });
-            });
-    } catch(e) {
-        console.error("Error opening PDF:", e);
-        toast({
-            title: "Failed to Open PDF",
-            description: "An unexpected error occurred.",
-            variant: "destructive",
-        });
+    const url = URL.createObjectURL(blob);
+    const newWindow = window.open(url, '_blank', 'noopener,noreferrer');
+    if (!newWindow) {
+      toast({
+          title: "Pop-up Blocked",
+          description: "Please allow pop-ups for this site to view the PDF.",
+          variant: "destructive",
+      });
     }
+    // Revoke the object URL after a short delay to allow the new tab to load
+    setTimeout(() => URL.revokeObjectURL(url), 100);
   };
 
   const handleSendNewsletterNotification = async () => {
@@ -1510,5 +1511,3 @@ export default function AdminPage() {
     </div>
   );
 }
-
-    

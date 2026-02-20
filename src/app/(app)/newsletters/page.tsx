@@ -2,7 +2,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import {
   Card,
@@ -38,7 +37,6 @@ function NewsletterCardSkeleton() {
 
 export default function NewslettersPage() {
   const { firestore } = useFirebase();
-  const router = useRouter();
   const newslettersQuery = useMemoFirebase(() => {
     if (!firestore) return null;
     return query(collection(firestore, "newsletters"), orderBy("publishedDate", "desc"));
@@ -53,23 +51,22 @@ export default function NewslettersPage() {
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {isLoading && Array.from({ length: 3 }).map((_, i) => <NewsletterCardSkeleton key={i} />)}
         {!isLoading && newsletters && newsletters.map((newsletter) => (
-            <Card 
-              key={newsletter.id} 
-              className="flex flex-col h-full transition-shadow duration-300 hover:shadow-lg"
-            >
-              <CardHeader>
-                <CardTitle className="font-headline tracking-tight text-xl">{newsletter.name}</CardTitle>
-                <CardDescription>Published on {format(new Date(`${newsletter.publishedDate}T00:00:00`), "PP")}</CardDescription>
-              </CardHeader>
-              <CardContent className="flex-1 flex items-center justify-center p-6">
-                  <FileText className="w-24 h-24 text-muted-foreground/30" />
-              </CardContent>
-              <CardFooter className="p-4">
-                <Button className="w-full" variant="outline" onClick={() => router.push(`/newsletters/${newsletter.id}`)}>
-                    View Newsletter <ArrowRight className="ml-2 h-4 w-4" />
-                </Button>
-              </CardFooter>
-            </Card>
+            <Link key={newsletter.id} href={`/newsletters/${newsletter.id}`} className="block">
+              <Card className="flex flex-col h-full transition-shadow duration-300 hover:shadow-lg">
+                <CardHeader>
+                  <CardTitle className="font-headline tracking-tight text-xl">{newsletter.name}</CardTitle>
+                  <CardDescription>Published on {format(new Date(`${newsletter.publishedDate}T00:00:00`), "PP")}</CardDescription>
+                </CardHeader>
+                <CardContent className="flex-1 flex items-center justify-center p-6">
+                    <FileText className="w-24 h-24 text-muted-foreground/30" />
+                </CardContent>
+                <CardFooter className="p-4">
+                  <Button className="w-full" variant="outline">
+                      View Newsletter <ArrowRight className="ml-2 h-4 w-4" />
+                  </Button>
+                </CardFooter>
+              </Card>
+            </Link>
         ))}
          {!isLoading && newsletters?.length === 0 && (
             <div className="col-span-full text-center py-16">

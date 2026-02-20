@@ -2,7 +2,7 @@
 "use client";
 import { useDoc, useFirebase, useMemoFirebase } from "@/firebase";
 import { doc } from 'firebase/firestore';
-import { notFound, useParams, useRouter } from "next/navigation";
+import { notFound, useParams } from "next/navigation";
 import { format } from "date-fns";
 import {
   Card,
@@ -53,71 +53,61 @@ export default function NewsletterDetailPage() {
   
   const { data: newsletter, isLoading } = useDoc<Newsletter>(newsletterRef);
 
-  const handleViewPdf = (pdfDataUrl: string) => {
-    if (!pdfDataUrl || !pdfDataUrl.startsWith('data:application/pdf;base64,')) {
-        toast({
-            title: "Cannot View PDF",
-            description: "The PDF data is missing or corrupted.",
-            variant: "destructive",
-        });
-        return;
-    }
+  const dataUriToBlob = (dataUri: string) => {
     try {
-        const newWindow = window.open();
-        if (!newWindow) {
-            toast({
-                title: "Pop-up Blocked",
-                description: "Please allow pop-ups for this site to view the PDF.",
-                variant: "destructive",
-            });
-            return;
-        }
-        fetch(pdfDataUrl)
-            .then(res => res.blob())
-            .then(blob => {
-                const url = URL.createObjectURL(blob);
-                newWindow.location.href = url;
-            })
-            .catch(err => {
-                 console.error("Error creating PDF blob:", err);
-                 newWindow.close();
-                 toast({
-                    title: "Failed to load PDF",
-                    description: "There was an error preparing the PDF for viewing.",
-                    variant: "destructive"
-                 });
-            });
-    } catch(e) {
-        console.error("Error opening PDF:", e);
-        toast({
-            title: "Failed to Open PDF",
-            description: "An unexpected error occurred.",
-            variant: "destructive",
-        });
+      const [header, data] = dataUri.split(',');
+      const mime = header.match(/:(.*?);/)?.[1];
+      if (!mime || !data) throw new Error("Invalid data URI format");
+      const byteString = atob(data);
+      let n = byteString.length;
+      const u8arr = new Uint8Array(n);
+      while(n--){
+          u8arr[n] = byteString.charCodeAt(n);
+      }
+      return new Blob([u8arr], {type: mime});
+    } catch (e) {
+      console.error("Error converting data URI to Blob:", e);
+      return null;
     }
+  }
+
+  const handleViewPdf = (pdfDataUrl: string) => {
+    const blob = dataUriToBlob(pdfDataUrl);
+    if (!blob) {
+      toast({
+          title: "Cannot View PDF",
+          description: "The PDF data is missing or corrupted and could not be opened.",
+          variant: "destructive",
+      });
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const newWindow = window.open(url, '_blank', 'noopener,noreferrer');
+    if (!newWindow) {
+      toast({
+          title: "Pop-up Blocked",
+          description: "Please allow pop-ups for this site to view the PDF.",
+          variant: "destructive",
+      });
+    }
+    // Revoke the object URL after a short delay to allow the new tab to load
+    setTimeout(() => URL.revokeObjectURL(url), 100);
   };
 
   const handleDownloadPdf = (pdfDataUrl: string, fileName: string) => {
-    if (!pdfDataUrl || !pdfDataUrl.startsWith('data:application/pdf;base64,')) {
+    const blob = dataUriToBlob(pdfDataUrl);
+     if (!blob) {
       toast({ title: "Cannot Download PDF", description: "The PDF data is missing or corrupted.", variant: "destructive" });
       return;
     }
-    fetch(pdfDataUrl)
-      .then(res => res.blob())
-      .then(blob => {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `${fileName}.pdf`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-      })
-      .catch(err => {
-        console.error("Error creating PDF for download:", err);
-        toast({ title: "Download Failed", description: "There was an error preparing the PDF for download.", variant: "destructive" });
-      });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${fileName}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   };
 
   if (isLoading) {
