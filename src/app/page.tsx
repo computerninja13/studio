@@ -2,7 +2,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { z } from "zod";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -48,6 +48,7 @@ function GoogleIcon(props: React.SVGProps<SVGSVGElement>) {
 
 export default function LoginPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const auth = useAuth();
   const firestore = useFirestore();
   const { toast } = useToast();
@@ -64,7 +65,8 @@ export default function LoginPage() {
   async function onSubmit(values: z.infer<typeof formSchema>) {
     try {
       await signInWithEmailAndPassword(auth, values.email, values.password);
-      router.push("/dashboard");
+      const redirectUrl = searchParams.get('redirect');
+      router.push(redirectUrl || "/dashboard");
     } catch (error: any) {
       console.error("Login Error:", error);
       let errorMessage = "An unknown error occurred during login.";
@@ -97,10 +99,8 @@ export default function LoginPage() {
         const provider = new GoogleAuthProvider();
         await signInWithPopup(auth, provider);
         
-        // After any sign-in, redirect to the dashboard.
-        // The main AppLayout is the single source of truth for checking approval status
-        // and will redirect to /pending-approval if necessary.
-        router.push('/dashboard');
+        const redirectUrl = searchParams.get('redirect');
+        router.push(redirectUrl || '/dashboard');
 
     } catch (error: any) {
         console.error("Google Sign-In Error:", error);

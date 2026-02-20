@@ -60,8 +60,9 @@ function AppLayoutClient({ children }: { children: React.ReactNode }) {
     const isAuthPage = pathname === '/' || pathname === '/signup' || pathname === '/forgot-password';
 
     if (!user && !isAuthPage) {
-      // If no user and we're not on an auth page, go to login.
-      router.replace('/');
+      // If no user and we're not on an auth page, go to login, but preserve the
+      // path they were trying to access.
+      router.replace(`/?redirect=${encodeURIComponent(pathname)}`);
     } else if (user && !user.approved) {
         // If user exists but is not approved, go to pending page.
         if (pathname !== '/pending-approval') {
