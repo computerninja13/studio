@@ -39,7 +39,7 @@ import { cn } from "@/lib/utils";
 import { sendWelcomeEmail, sendAlertNotification, sendNewsletterNotification, sendEventNotification } from "./actions";
 import { format } from "date-fns";
 import { useCollection, useFirebase, useMemoFirebase, deleteDocumentNonBlocking, setDocumentNonBlocking, updateDocumentNonBlocking } from "@/firebase";
-import { collection, query, where, doc, getDocs, orderBy, writeBatch } from "firebase/firestore";
+import { collection, query, where, doc, getDocs, orderBy, writeBatch, setDoc, deleteDoc } from "firebase/firestore";
 import { getStorage, ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { User } from "@/context/user-context";
