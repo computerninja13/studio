@@ -52,7 +52,7 @@
       "properties": {
         "id": { "type": "string" },
         "name": { "type": "string" },
-        "pdfUrl": { "type": "string", "format": "uri" },
+        "pdfUrl": { "type": "string" },
         "publishedDate": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "name", "pdfUrl", "publishedDate"]

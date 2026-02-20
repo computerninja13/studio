@@ -40,14 +40,13 @@ import { sendWelcomeEmail, sendAlertNotification, sendNewsletterNotification, se
 import { format } from "date-fns";
 import { useCollection, useFirebase, useMemoFirebase, deleteDocumentNonBlocking, setDocumentNonBlocking, updateDocumentNonBlocking } from "@/firebase";
 import { collection, query, where, doc, getDocs, orderBy, writeBatch, setDoc, deleteDoc } from "firebase/firestore";
-import { getStorage, ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { User } from "@/context/user-context";
 
 
 export default function AdminPage() {
   const { toast } = useToast();
-  const { firestore, storage } = useFirebase();
+  const { firestore } = useFirebase();
   const router = useRouter();
   
   const [isRuleDialogOpen, setIsRuleDialogOpen] = useState(false);
@@ -471,13 +470,12 @@ export default function AdminPage() {
         return;
       }
       setNewNewsletterPdf(file);
-      // For display purposes, show the file name
       setNewNewsletter({...newNewsletter, pdfUrl: file.name}); 
     }
   };
 
   const handleSaveNewsletter = async () => {
-    if (!firestore || !storage) return;
+    if (!firestore) return;
 
     const isEditing = !!editingNewsletter;
     const dataToSave = newNewsletter;
@@ -493,26 +491,12 @@ export default function AdminPage() {
         let finalPdfUrl = isEditing ? editingNewsletter!.pdfUrl : "";
     
         if (newNewsletterPdf) {
-            if (isEditing && editingNewsletter?.pdfUrl) {
-                try {
-                    const oldStorageRef = ref(storage, editingNewsletter.pdfUrl);
-                    await deleteObject(oldStorageRef);
-                } catch(error: any) {
-                    if(error.code !== 'storage/object-not-found'){
-                        console.error("Could not delete old newsletter PDF:", error);
-                    }
-                }
-            }
-            
-            const newStorageRef = ref(storage, `newsletters/${docId}/${newNewsletterPdf.name}`);
-            
-            const uploadPromise = uploadBytes(newStorageRef, newNewsletterPdf).then(snapshot => getDownloadURL(snapshot.ref));
-
-            const timeoutPromise = new Promise<string>((_, reject) =>
-                setTimeout(() => reject(new Error('Upload timed out')), 30000) // 30 second timeout
-            );
-
-            finalPdfUrl = await Promise.race([uploadPromise, timeoutPromise]);
+            finalPdfUrl = await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result as string);
+                reader.onerror = reject;
+                reader.readAsDataURL(newNewsletterPdf);
+            });
         }
     
         const payload = {
@@ -539,54 +523,61 @@ export default function AdminPage() {
         }
     } catch (error: any) {
         console.error("Error saving newsletter:", error);
-        let description = "Could not save the newsletter. Please try again.";
-        
-        if (error.message.includes('Upload timed out')) {
-            description = "The upload timed out. This is usually caused by a security rule issue. Please verify your Firestore and Storage security rules allow writes for administrators.";
-        } else if (error.code) {
-            switch (error.code) {
-                case 'storage/unauthorized':
-                    description = "Permission denied. Please ensure you are logged in as an admin and that storage security rules allow writes for administrators.";
-                    break;
-                case 'storage/retry-limit-exceeded':
-                    description = "The upload timed out. This is often caused by a security rule issue preventing the upload. Please verify your Firestore and Storage security rules.";
-                    break;
-                default:
-                    description = `An unexpected error occurred: ${error.message}`;
-                    break;
-            }
-        } else {
-             description = error.message || description;
-        }
-
-        toast({ title: "Save Failed", description, variant: "destructive" });
+        toast({ title: "Save Failed", description: error.message || "Could not save the newsletter. Please try again.", variant: "destructive" });
     } finally {
         setIsSubmittingNewsletter(false);
     }
   };
 
   const handleDeleteNewsletter = async (newsletter: Newsletter) => {
-      if (!firestore || !storage) return;
-
-      if (newsletter.pdfUrl) {
-        try {
-            const storageRef = ref(storage, newsletter.pdfUrl);
-            await deleteObject(storageRef);
-        } catch (error: any) {
-            if (error.code === 'storage/object-not-found') {
-                console.warn("PDF not found in storage, but deleting Firestore record.");
-            } else {
-                console.error("Error deleting newsletter PDF from storage:", error);
-                toast({ title: "Deletion Failed", description: "Could not remove the PDF file from storage. Please try again.", variant: "destructive" });
-                return;
-            }
-        }
-      }
-      
+      if (!firestore) return;
       await deleteDoc(doc(firestore, 'newsletters', newsletter.id));
       toast({ title: "Newsletter Deleted", description: "The newsletter has been removed.", variant: "destructive" });
   };
   
+  const handleViewPdf = (pdfDataUrl: string) => {
+    if (!pdfDataUrl || !pdfDataUrl.startsWith('data:application/pdf;base64,')) {
+        toast({
+            title: "Cannot View PDF",
+            description: "The PDF data is missing or corrupted.",
+            variant: "destructive",
+        });
+        return;
+    }
+    try {
+        const newWindow = window.open();
+        if (!newWindow) {
+            toast({
+                title: "Pop-up Blocked",
+                description: "Please allow pop-ups for this site to view the PDF.",
+                variant: "destructive",
+            });
+            return;
+        }
+        fetch(pdfDataUrl)
+            .then(res => res.blob())
+            .then(blob => {
+                const url = URL.createObjectURL(blob);
+                newWindow.location.href = url;
+            })
+            .catch(err => {
+                 console.error("Error creating PDF blob:", err);
+                 newWindow.close();
+                 toast({
+                    title: "Failed to load PDF",
+                    description: "There was an error preparing the PDF for viewing.",
+                    variant: "destructive"
+                 });
+            });
+    } catch(e) {
+        console.error("Error opening PDF:", e);
+        toast({
+            title: "Failed to Open PDF",
+            description: "An unexpected error occurred.",
+            variant: "destructive",
+        });
+    }
+  };
 
   const handleSendNewsletterNotification = async () => {
     if (!newsletterToSend || !liveUsers) return;
@@ -935,11 +926,9 @@ export default function AdminPage() {
                                   <Label>PDF File</Label>
                                   {currentNewsletterData.pdfUrl && !newNewsletterPdf ? (
                                       <div className="flex items-center justify-between rounded-md border p-3">
-                                          <Button variant="link" className="p-0 h-auto" asChild>
-                                            <a href={editingNewsletter?.pdfUrl} target="_blank" rel="noopener noreferrer">
-                                              <ExternalLink className="mr-2 h-4 w-4" />
-                                              View Current PDF
-                                            </a>
+                                          <Button variant="link" className="p-0 h-auto" onClick={() => handleViewPdf(editingNewsletter!.pdfUrl)}>
+                                            <ExternalLink className="mr-2 h-4 w-4" />
+                                            View Current PDF
                                           </Button>
                                           <Button variant="outline" size="sm" onClick={() => newsletterPdfInputRef.current?.click()}>Replace</Button>
                                       </div>
@@ -1024,7 +1013,7 @@ export default function AdminPage() {
                                                   <AlertDialogHeader>
                                                   <AlertDialogTitle>Are you sure?</AlertDialogTitle>
                                                   <AlertDialogDescription>
-                                                      This action cannot be undone. This will permanently delete this newsletter and its PDF file.
+                                                      This action cannot be undone. This will permanently delete this newsletter.
                                                   </AlertDialogDescription>
                                                   </AlertDialogHeader>
                                                   <AlertDialogFooter>

@@ -16,6 +16,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Newsletter } from "@/context/residents-context";
+import { useToast } from "@/hooks/use-toast";
 
 function NewsletterDetailSkeleton() {
     return (
@@ -41,8 +42,8 @@ function NewsletterDetailSkeleton() {
 
 export default function NewsletterDetailPage() {
   const params = useParams();
-  const router = useRouter();
   const { firestore } = useFirebase();
+  const { toast } = useToast();
   const newsletterId = Array.isArray(params.id) ? params.id[0] : params.id;
   
   const newsletterRef = useMemoFirebase(() => {
@@ -51,6 +52,73 @@ export default function NewsletterDetailPage() {
   }, [firestore, newsletterId]);
   
   const { data: newsletter, isLoading } = useDoc<Newsletter>(newsletterRef);
+
+  const handleViewPdf = (pdfDataUrl: string) => {
+    if (!pdfDataUrl || !pdfDataUrl.startsWith('data:application/pdf;base64,')) {
+        toast({
+            title: "Cannot View PDF",
+            description: "The PDF data is missing or corrupted.",
+            variant: "destructive",
+        });
+        return;
+    }
+    try {
+        const newWindow = window.open();
+        if (!newWindow) {
+            toast({
+                title: "Pop-up Blocked",
+                description: "Please allow pop-ups for this site to view the PDF.",
+                variant: "destructive",
+            });
+            return;
+        }
+        fetch(pdfDataUrl)
+            .then(res => res.blob())
+            .then(blob => {
+                const url = URL.createObjectURL(blob);
+                newWindow.location.href = url;
+            })
+            .catch(err => {
+                 console.error("Error creating PDF blob:", err);
+                 newWindow.close();
+                 toast({
+                    title: "Failed to load PDF",
+                    description: "There was an error preparing the PDF for viewing.",
+                    variant: "destructive"
+                 });
+            });
+    } catch(e) {
+        console.error("Error opening PDF:", e);
+        toast({
+            title: "Failed to Open PDF",
+            description: "An unexpected error occurred.",
+            variant: "destructive",
+        });
+    }
+  };
+
+  const handleDownloadPdf = (pdfDataUrl: string, fileName: string) => {
+    if (!pdfDataUrl || !pdfDataUrl.startsWith('data:application/pdf;base64,')) {
+      toast({ title: "Cannot Download PDF", description: "The PDF data is missing or corrupted.", variant: "destructive" });
+      return;
+    }
+    fetch(pdfDataUrl)
+      .then(res => res.blob())
+      .then(blob => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${fileName}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      })
+      .catch(err => {
+        console.error("Error creating PDF for download:", err);
+        toast({ title: "Download Failed", description: "There was an error preparing the PDF for download.", variant: "destructive" });
+      });
+  };
 
   if (isLoading) {
     return <NewsletterDetailSkeleton />;
@@ -104,11 +172,12 @@ export default function NewsletterDetailPage() {
                     <FileText className="w-24 h-24 text-muted-foreground" />
                     <p className="text-muted-foreground max-w-md">This newsletter is available as a PDF. Click the button below to open it in a new tab or download it to your device.</p>
                      <div className="flex gap-4 mt-4">
-                        <Button size="lg" asChild>
-                           <a href={pdfUrl} target="_blank" rel="noopener noreferrer">
-                                <Download className="mr-2 h-4 w-4" />
-                                View Newsletter
-                           </a>
+                        <Button size="lg" onClick={() => handleViewPdf(pdfUrl)}>
+                            View Newsletter
+                        </Button>
+                        <Button size="lg" variant="outline" onClick={() => handleDownloadPdf(pdfUrl, name)}>
+                            <Download className="mr-2 h-4 w-4" />
+                            Download
                         </Button>
                     </div>
                 </div>
