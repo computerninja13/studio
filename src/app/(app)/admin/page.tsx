@@ -545,6 +545,7 @@ export default function AdminPage() {
       const [header, data] = dataUri.split(',');
       if (!header || !data) throw new Error("Invalid data URI format");
       const mime = header.match(/:(.*?);/)?.[1];
+      if (!mime) throw new Error("Could not determine MIME type from data URI");
       const byteString = atob(data);
       let n = byteString.length;
       const u8arr = new Uint8Array(n);
@@ -552,22 +553,20 @@ export default function AdminPage() {
           u8arr[n] = byteString.charCodeAt(n);
       }
       return new Blob([u8arr], {type: mime});
-    } catch (e) {
+    } catch (e: any) {
       console.error("Error converting data URI to Blob:", e);
+      toast({
+          title: "Corrupted PDF Data",
+          description: e.message || "Could not process the PDF data stored in the database.",
+          variant: "destructive",
+      });
       return null;
     }
   }
   
   const handleViewPdf = (pdfDataUrl: string) => {
     const blob = dataUriToBlob(pdfDataUrl);
-    if (!blob) {
-      toast({
-          title: "Cannot View PDF",
-          description: "The PDF data is missing or corrupted and could not be opened.",
-          variant: "destructive",
-      });
-      return;
-    }
+    if (!blob) return;
     const url = URL.createObjectURL(blob);
     const newWindow = window.open(url, '_blank', 'noopener,noreferrer');
     if (!newWindow) {

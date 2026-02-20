@@ -61,8 +61,10 @@ export default function NewslettersPage() {
                     <FileText className="w-24 h-24 text-muted-foreground/30" />
                 </CardContent>
                 <CardFooter className="p-4">
-                  <Button className="w-full" variant="outline">
-                      View Newsletter <ArrowRight className="ml-2 h-4 w-4" />
+                  <Button asChild className="w-full" variant="outline">
+                      <Link href={`/newsletters/${newsletter.id}`}>
+                        View Newsletter <ArrowRight className="ml-2 h-4 w-4" />
+                      </Link>
                   </Button>
                 </CardFooter>
               </Card>
