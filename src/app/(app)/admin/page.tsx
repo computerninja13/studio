@@ -554,49 +554,38 @@ export default function AdminPage() {
   
   const handleViewPdf = (pdfDataUri: string) => {
     if (!pdfDataUri || !pdfDataUri.startsWith('data:application/pdf;base64,')) {
-        toast({
-            title: "Invalid PDF Data",
-            description: "The stored file is not a valid PDF. Please try re-uploading.",
-            variant: "destructive",
-        });
-        return;
+      toast({
+        title: "No PDF to display",
+        description: "The newsletter does not have a valid PDF file attached.",
+        variant: "destructive",
+      });
+      return;
     }
-
-    try {
-        const byteCharacters = atob(pdfDataUri.substring('data:application/pdf;base64,'.length));
-        const byteNumbers = new Array(byteCharacters.length);
-        for (let i = 0; i < byteCharacters.length; i++) {
-            byteNumbers[i] = byteCharacters.charCodeAt(i);
-        }
-        const byteArray = new Uint8Array(byteNumbers);
-        const blob = new Blob([byteArray], {type: 'application/pdf'});
-
+  
+    fetch(pdfDataUri)
+      .then(res => res.blob())
+      .then(blob => {
         if (blob.size === 0) {
-           throw new Error("Created Blob is empty.");
+          throw new Error("Created Blob is empty.");
         }
-
         const fileURL = URL.createObjectURL(blob);
         const pdfWindow = window.open(fileURL, '_blank');
-        
-        // Clean up the object URL after a short delay
-        setTimeout(() => URL.revokeObjectURL(fileURL), 100);
-        
         if (!pdfWindow || pdfWindow.closed || typeof pdfWindow.closed === 'undefined') {
-            toast({
-                title: "Pop-up Blocked",
-                description: "Your browser may be blocking new tabs. Please allow pop-ups for this site.",
-                variant: "destructive",
-            });
+          toast({
+            title: "Pop-up Blocked",
+            description: "Your browser may be blocking new tabs. Please allow pop-ups for this site.",
+            variant: "destructive",
+          });
         }
-        
-    } catch (error) {
+      })
+      .catch(error => {
         console.error("Error opening PDF:", error);
         toast({
-            title: "Could not display PDF",
-            description: "An error occurred while trying to display the file. The data may be corrupted.",
-            variant: "destructive",
+          title: "Could not display PDF",
+          description: "An error occurred while trying to open the file. The data might be corrupted.",
+          variant: "destructive",
         });
-    }
+      });
   };
 
   const openEventDialog = (event?: Event) => {
@@ -1494,6 +1483,3 @@ export default function AdminPage() {
     </div>
   );
 }
-
-    
-    

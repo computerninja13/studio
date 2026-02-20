@@ -54,7 +54,8 @@ export default function NewslettersPage() {
         {!isLoading && newsletters && newsletters.map((newsletter) => (
             <Card 
               key={newsletter.id} 
-              className="flex flex-col h-full transition-shadow duration-300 hover:shadow-lg"
+              className="flex flex-col h-full transition-shadow duration-300 hover:shadow-lg cursor-pointer"
+              onClick={() => router.push(`/newsletters/${newsletter.id}`)}
             >
               <CardHeader>
                 <CardTitle className="font-headline tracking-tight text-xl">{newsletter.name}</CardTitle>
@@ -64,7 +65,7 @@ export default function NewslettersPage() {
                   <FileText className="w-24 h-24 text-muted-foreground/30" />
               </CardContent>
               <CardFooter className="p-4">
-                <Button className="w-full" onClick={() => router.push(`/newsletters/${newsletter.id}`)}>
+                <Button className="w-full" variant="outline">
                     View Newsletter <ArrowRight className="ml-2 h-4 w-4" />
                 </Button>
               </CardFooter>
@@ -79,5 +80,3 @@ export default function NewslettersPage() {
     </>
   );
 }
-
-    
