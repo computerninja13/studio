@@ -64,8 +64,8 @@ export function LoginForm() {
     },
   });
 
-  // This effect now only runs on the client after a successful login action.
-  // It is no longer trying to manage redirects for already-logged-in users.
+  // This effect will run ONLY after a user authenticates via this form.
+  // The AppGatekeeper handles redirects for users who are already logged in.
   useEffect(() => {
     if (!isLoading && user) {
       const redirectUrl = searchParams.get('redirect');
@@ -77,8 +77,7 @@ export function LoginForm() {
     }
   }, [isLoading, user, router, searchParams]);
 
-  // Show a loader on this component if the user state is loading,
-  // or if a user object exists (which means a redirect is in progress).
+  // Show a loader while the user object is being resolved after a login action.
   if (isLoading || (!isLoading && user)) {
     return (
       <div className="flex justify-center items-center p-8 h-[550px]">
