@@ -5,6 +5,7 @@ import './globals.css';
 import { FirebaseClientProvider } from '@/firebase';
 import { UserProvider } from '@/context/user-context';
 import { AppGatekeeper } from './app-gatekeeper';
+import { Suspense } from 'react';
 
 
 export const metadata: Metadata = {
@@ -44,7 +45,9 @@ export default function RootLayout({
       <body className="font-body antialiased">
         <FirebaseClientProvider>
           <UserProvider>
-            <AppGatekeeper />
+            <Suspense fallback={null}>
+              <AppGatekeeper />
+            </Suspense>
             {children}
           </UserProvider>
         </FirebaseClientProvider>
