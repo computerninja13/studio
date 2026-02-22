@@ -58,6 +58,7 @@ function AppLayoutClient({ children }: { children: React.ReactNode }) {
     }
 
     const isAuthPage = pathname === '/' || pathname === '/signup' || pathname === '/forgot-password';
+    const hasRedirectParam = typeof window !== 'undefined' && window.location.search.includes('redirect=');
 
     if (!user && !isAuthPage) {
       // If no user and we're not on an auth page, go to login, but preserve the
@@ -68,8 +69,8 @@ function AppLayoutClient({ children }: { children: React.ReactNode }) {
         if (pathname !== '/pending-approval') {
              router.replace('/pending-approval');
         }
-    } else if (user && user.approved && (pathname === '/pending-approval' || pathname === '/')) {
-        // If an approved user lands on the pending page or login page, send them to the dashboard.
+    } else if (user && user.approved && (pathname === '/pending-approval' || (pathname === '/' && !hasRedirectParam))) {
+        // If an approved user lands on the pending page OR the login page without a redirect param, send them to the dashboard.
         router.replace('/dashboard');
     }
 
