@@ -52,25 +52,20 @@ function AppLayoutClient({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
   React.useEffect(() => {
-    // Wait until loading is fully complete before making any routing decisions.
+    // Wait until all loading is truly finished.
     if (isLoading) {
       return;
     }
 
-    // This layout only applies to protected routes. The root layout and UserProvider
-    // are active everywhere. Auth pages (/login, /signup) and the pending-approval
-    // page have their own layouts and redirect logic.
-
-    // Handle logged out users trying to access protected routes.
+    // If loading is finished and there's no user object, they are logged out.
     if (!user) {
-      // The `pathname` will be the protected route they tried to access.
       router.replace(`/?redirect=${encodeURIComponent(pathname)}`);
       return;
     }
 
-    // Handle users who are logged in but not yet approved.
+    // If loading is finished and the user is not approved, send them to the pending page.
     if (!user.approved) {
-      // If they somehow land on a protected route, send them to the pending page.
+      // Only redirect if they aren't already there.
       if (pathname !== '/pending-approval') {
          router.replace('/pending-approval');
       }
@@ -78,84 +73,68 @@ function AppLayoutClient({ children }: { children: React.ReactNode }) {
   }, [isLoading, user, pathname, router]);
 
   // --- RENDER LOGIC ---
-  if (isLoading) {
+  
+  // If we are loading, or the user is not fully authenticated and approved,
+  // show a loader. The useEffect above will handle the correct redirect.
+  // This is the key change to prevent rendering the app with incomplete user data.
+  if (isLoading || !user || !user.approved) {
     return <FullPageLoader />;
   }
   
-  // Render the full app layout for an approved user.
-  if (user && user.approved) {
-    return (
-      <div className="grid min-h-screen w-full md:grid-cols-[220px_1fr] lg:grid-cols-[280px_1fr]">
-        <div className="hidden border-r bg-sidebar md:block">
-          <div className="flex h-full max-h-screen flex-col gap-2">
-            <div className="flex h-14 items-center border-b px-4 lg:h-[60px] lg:px-6">
-              <Link href="/" className="flex items-center gap-2 font-semibold text-sidebar-foreground">
-                <AppLogo className="h-6 w-6" />
-                <span className="">Silver Lake Portal</span>
-              </Link>
-            </div>
-            <div className="flex-1">
-              <MainNav />
-            </div>
+  // By this point, we have a logged-in, approved user. We can safely render the app.
+  return (
+    <div className="grid min-h-screen w-full md:grid-cols-[220px_1fr] lg:grid-cols-[280px_1fr]">
+      <div className="hidden border-r bg-sidebar md:block">
+        <div className="flex h-full max-h-screen flex-col gap-2">
+          <div className="flex h-14 items-center border-b px-4 lg:h-[60px] lg:px-6">
+            <Link href="/" className="flex items-center gap-2 font-semibold text-sidebar-foreground">
+              <AppLogo className="h-6 w-6" />
+              <span className="">Silver Lake Portal</span>
+            </Link>
+          </div>
+          <div className="flex-1">
+            <MainNav />
           </div>
         </div>
-        <div className="flex flex-col">
-          <header className="flex h-14 items-center gap-4 border-b bg-muted/40 px-4 lg:h-[60px] lg:px-6">
-            <Sheet>
-              <SheetTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="shrink-0 md:hidden"
-                >
-                  <Menu className="h-5 w-5" />
-                  <span className="sr-only">Toggle navigation menu</span>
-                </Button>
-              </SheetTrigger>
-              <SheetContent side="left" className="flex flex-col bg-sidebar text-sidebar-foreground p-0">
-                <div className="flex h-14 items-center border-b px-4 lg:h-[60px] lg:px-6">
-                  <Link href="/" className="flex items-center gap-2 font-semibold">
-                    <AppLogo className="h-6 w-6" />
-                    <span className="">Silver Lake Portal</span>
-                  </Link>
-                </div>
-                <MainNav />
-              </SheetContent>
-            </Sheet>
-            <div className="w-full flex-1">
-            </div>
-            <UserNav />
-          </header>
-          <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6 bg-background">
-            {children}
-          </main>
-        </div>
       </div>
-    );
-  }
-
-  // Render a minimal layout for the pending approval page.
-  if (user && !user.approved && pathname === '/pending-approval') {
-    return (
-      <div className="flex min-h-screen items-center justify-center p-4 bg-muted/40">
-        {children}
+      <div className="flex flex-col">
+        <header className="flex h-14 items-center gap-4 border-b bg-muted/40 px-4 lg:h-[60px] lg:px-6">
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button
+                variant="outline"
+                size="icon"
+                className="shrink-0 md:hidden"
+              >
+                <Menu className="h-5 w-5" />
+                <span className="sr-only">Toggle navigation menu</span>
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="left" className="flex flex-col bg-sidebar text-sidebar-foreground p-0">
+              <div className="flex h-14 items-center border-b px-4 lg:h-[60px] lg:px-6">
+                <Link href="/" className="flex items-center gap-2 font-semibold">
+                  <AppLogo className="h-6 w-6" />
+                  <span className="">Silver Lake Portal</span>
+                </Link>
+              </div>
+              <MainNav />
+            </SheetContent>
+          </Sheet>
+          <div className="w-full flex-1">
+          </div>
+          <UserNav />
+        </header>
+        <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6 bg-background">
+          {children}
+        </main>
       </div>
-    );
-  }
-  
-  // Render the auth pages (login, signup) for a logged-out user.
-  const isAuthPage = pathname === '/' || pathname === '/signup' || pathname === '/forgot-password';
-  if (!user && isAuthPage) {
-      return <>{children}</>;
-  }
-  
-  // Fallback to the full page loader if none of the above conditions are met.
-  return <FullPageLoader />;
+    </div>
+  );
 }
 
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
-  return (
-      <AppLayoutClient>{children}</AppLayoutClient>
-  );
+  // This layout now wraps all pages in the (app) group.
+  // The UserProvider is in the root layout, so context is available here.
+  return <AppLayoutClient>{children}</AppLayoutClient>;
 }

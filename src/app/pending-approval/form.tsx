@@ -70,9 +70,16 @@ export function PendingApprovalForm() {
     const router = useRouter();
 
     useEffect(() => {
-        if (!isLoading && user?.approved) {
+        if (isLoading) return; // Wait until user status is resolved
+
+        if (!user) {
+            // Not logged in, redirect to login page
+            router.replace('/');
+        } else if (user.approved) {
+            // Already approved, redirect to the dashboard
             router.replace('/dashboard');
         }
+        // If user exists but is not approved, this component will render the form.
     }, [isLoading, user, router]);
 
     const [phone, setPhone] = useState('');
@@ -136,12 +143,7 @@ export function PendingApprovalForm() {
     };
     
     const isDataLoading = isLoading || addressesLoading;
-    if (isDataLoading) {
-        return <PendingApprovalSkeleton />
-    }
-
-    if (!user) {
-        // This case should be handled by the main layout redirecting to login.
+    if (isDataLoading || !user) { // Show skeleton while loading or before redirect
         return <PendingApprovalSkeleton />
     }
     
