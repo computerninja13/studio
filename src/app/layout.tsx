@@ -4,6 +4,7 @@ import { Toaster } from '@/components/ui/toaster';
 import './globals.css';
 import { FirebaseClientProvider } from '@/firebase';
 import { UserProvider } from '@/context/user-context';
+import { AppGatekeeper } from './app-gatekeeper';
 
 
 export const metadata: Metadata = {
@@ -43,6 +44,7 @@ export default function RootLayout({
       <body className="font-body antialiased">
         <FirebaseClientProvider>
           <UserProvider>
+            <AppGatekeeper />
             {children}
           </UserProvider>
         </FirebaseClientProvider>

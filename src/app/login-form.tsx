@@ -52,7 +52,6 @@ export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const auth = useAuth();
-  const firestore = useFirestore();
   const { user, isLoading } = useUser();
   const { toast } = useToast();
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
@@ -66,13 +65,19 @@ export function LoginForm() {
   });
 
   useEffect(() => {
-    if (!isLoading && user?.approved) {
+    // This effect now specifically handles the post-login redirect for a *newly logged-in* user.
+    // The AppGatekeeper handles redirects for users who are already logged in.
+    if (!isLoading && user) {
       const redirectUrl = searchParams.get('redirect');
-      router.replace(redirectUrl || '/dashboard');
+      if (user.approved) {
+        router.replace(redirectUrl || '/dashboard');
+      } else {
+        router.replace('/pending-approval');
+      }
     }
   }, [isLoading, user, router, searchParams]);
 
-  if (isLoading || (!isLoading && user?.approved)) {
+  if (isLoading || (!isLoading && user)) {
     return (
       <div className="flex justify-center items-center p-8 h-[550px]">
         <Loader2 className="h-8 w-8 animate-spin" />
@@ -83,8 +88,7 @@ export function LoginForm() {
   async function onSubmit(values: z.infer<typeof formSchema>) {
     try {
       await signInWithEmailAndPassword(auth, values.email, values.password);
-      const redirectUrl = searchParams.get('redirect');
-      router.push(redirectUrl || "/dashboard");
+      // The useEffect will handle the redirect upon successful login.
     } catch (error: any) {
       console.error("Login Error:", error);
       let errorMessage = "An unknown error occurred during login.";
@@ -116,10 +120,7 @@ export function LoginForm() {
     try {
         const provider = new GoogleAuthProvider();
         await signInWithPopup(auth, provider);
-        
-        const redirectUrl = searchParams.get('redirect');
-        router.push(redirectUrl || '/dashboard');
-
+        // The useEffect will handle the redirect upon successful login.
     } catch (error: any) {
         console.error("Google Sign-In Error:", error);
         
