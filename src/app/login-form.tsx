@@ -25,7 +25,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { AppLogo } from "@/components/icons";
-import { useAuth, useFirestore } from "@/firebase";
+import { useAuth } from "@/firebase";
 import { signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
@@ -64,9 +64,9 @@ export function LoginForm() {
     },
   });
 
+  // This effect now only runs on the client after a successful login action.
+  // It is no longer trying to manage redirects for already-logged-in users.
   useEffect(() => {
-    // This effect now specifically handles the post-login redirect for a *newly logged-in* user.
-    // The AppGatekeeper handles redirects for users who are already logged in.
     if (!isLoading && user) {
       const redirectUrl = searchParams.get('redirect');
       if (user.approved) {
@@ -77,6 +77,8 @@ export function LoginForm() {
     }
   }, [isLoading, user, router, searchParams]);
 
+  // Show a loader on this component if the user state is loading,
+  // or if a user object exists (which means a redirect is in progress).
   if (isLoading || (!isLoading && user)) {
     return (
       <div className="flex justify-center items-center p-8 h-[550px]">
@@ -88,7 +90,7 @@ export function LoginForm() {
   async function onSubmit(values: z.infer<typeof formSchema>) {
     try {
       await signInWithEmailAndPassword(auth, values.email, values.password);
-      // The useEffect will handle the redirect upon successful login.
+      // The `useUser` hook will update, triggering the useEffect above to handle the redirect.
     } catch (error: any) {
       console.error("Login Error:", error);
       let errorMessage = "An unknown error occurred during login.";
@@ -120,7 +122,7 @@ export function LoginForm() {
     try {
         const provider = new GoogleAuthProvider();
         await signInWithPopup(auth, provider);
-        // The useEffect will handle the redirect upon successful login.
+        // The `useUser` hook will update, triggering the useEffect above to handle the redirect.
     } catch (error: any) {
         console.error("Google Sign-In Error:", error);
         
@@ -205,7 +207,7 @@ export function LoginForm() {
             </div>
         </div>
         <Button variant="outline" className="w-full !mt-6" onClick={handleGoogleSignIn} disabled={isGoogleLoading}>
-            {isGoogleLoading ? 'Signing in...' : (
+            {isGoogleLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : (
                 <>
                     <GoogleIcon className="mr-2 h-4 w-4" />
                     Google

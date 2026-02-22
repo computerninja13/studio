@@ -52,20 +52,21 @@ function AppLayoutClient({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
   React.useEffect(() => {
-    // Wait until all loading is truly finished.
+    // This is the single source of truth for routing logic for the protected app.
+    // It will only run after the user's auth and profile status are fully resolved.
     if (isLoading) {
       return;
     }
 
-    // If loading is finished and there's no user object, they are logged out.
+    // Case 1: User is not logged in. Redirect to login, remembering where they wanted to go.
     if (!user) {
       router.replace(`/?redirect=${encodeURIComponent(pathname)}`);
       return;
     }
 
-    // If loading is finished and the user is not approved, send them to the pending page.
+    // Case 2: User is logged in, but their account has not been approved yet.
     if (!user.approved) {
-      // Only redirect if they aren't already there.
+      // Redirect to the pending page, unless they are already there.
       if (pathname !== '/pending-approval') {
          router.replace('/pending-approval');
       }
@@ -74,9 +75,9 @@ function AppLayoutClient({ children }: { children: React.ReactNode }) {
 
   // --- RENDER LOGIC ---
   
-  // If we are loading, or the user is not fully authenticated and approved,
-  // show a loader. The useEffect above will handle the correct redirect.
-  // This is the key change to prevent rendering the app with incomplete user data.
+  // The gatekeeper: only render the full app layout if we have a fully loaded,
+  // authenticated, and approved user. Otherwise, show a loader.
+  // The useEffect above will handle redirecting away from this state.
   if (isLoading || !user || !user.approved) {
     return <FullPageLoader />;
   }

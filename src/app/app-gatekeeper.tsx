@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect } from 'react';
@@ -18,10 +19,11 @@ export function AppGatekeeper() {
             return; // Wait until user status is known
         }
         
-        // If a logged-in and approved user lands on a public auth page,
-        // redirect them to the dashboard. This prevents them from seeing login/signup pages.
+        // This is the primary redirect for already-logged-in users.
+        // If a logged-in and approved user lands on a public auth page (e.g. login, signup),
+        // this will redirect them to the dashboard.
         if (user && user.approved) {
-            const isOnAuthPage = ['/', '/login', '/signup', '/forgot-password'].includes(pathname);
+            const isOnAuthPage = ['/', '/login', '/signup', '/forgot-password', '/pending-approval'].includes(pathname);
             if (isOnAuthPage) {
                 router.replace('/dashboard');
             }
@@ -29,6 +31,6 @@ export function AppGatekeeper() {
 
     }, [isLoading, user, pathname, router]);
 
-    // This component does not render anything.
+    // This component does not render anything. Its only job is to run the effect.
     return null;
 }
