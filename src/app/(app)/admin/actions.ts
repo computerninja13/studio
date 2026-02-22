@@ -19,7 +19,7 @@ export async function sendWelcomeEmail(to: string, name: string) {
 export async function sendNewsletterNotification(bcc: string[], newsletter: Newsletter) {
     const subject = `New Newsletter Published: ${newsletter.name}`;
     const baseUrl = process.env.APP_BASE_URL || 'http://localhost:3000';
-    const newsletterUrl = `${baseUrl}/newsletters`;
+    const newsletterUrl = `${baseUrl}/?redirect=/newsletters`;
     const text = `A new neighborhood newsletter, "${newsletter.name}", has been published.\n\nYou can find it on the newsletters page: ${newsletterUrl}\n\nTo unsubscribe from these notifications, please update your settings in the Silver Lake Portal.`;
     const html = `<p>A new neighborhood newsletter, "<strong>${newsletter.name}</strong>", has been published.</p><p>You can view all newsletters by clicking the link below:</p><p><a href="${newsletterUrl}">View Newsletters</a></p><hr/><p><small>To unsubscribe from these notifications, please update your settings in the Silver Lake Portal.</small></p>`;
 
@@ -44,7 +44,7 @@ export async function sendNewsletterNotification(bcc: string[], newsletter: News
 export async function sendAlertNotification(bcc: string[], alert: PendingAlert) {
     const subject = `Neighborhood Alert: ${alert.category}`;
     const baseUrl = process.env.APP_BASE_URL || 'http://localhost:3000';
-    const alertUrl = `${baseUrl}/alerts`; 
+    const alertUrl = `${baseUrl}/?redirect=/alerts`; 
     const text = `A new neighborhood alert has been published:\n\nCategory: ${alert.category}\nTitle: ${alert.title}\nDescription: ${alert.description}\n\nView all alerts here: ${alertUrl}\n\nTo unsubscribe from these notifications, please update your settings in the Silver Lake Portal.`;
     const html = `
         <h2>New Neighborhood Alert</h2>
@@ -75,7 +75,7 @@ export async function sendAlertNotification(bcc: string[], alert: PendingAlert) 
 export async function sendEventNotification(bcc: string[], event: Event) {
     const subject = `New Event: ${event.title}`;
     const baseUrl = process.env.APP_BASE_URL || 'http://localhost:3000';
-    const eventUrl = `${baseUrl}/events/${event.id}`;
+    const eventUrl = `${baseUrl}/?redirect=/events/${event.id}`;
     const text = `A new neighborhood event has been announced: "${event.title}"!\n\nWhen: ${event.date} at ${event.time}\nWhere: ${event.location}\n\nFind out more and see details here: ${eventUrl}\n\nTo unsubscribe from these notifications, please update your settings in the Silver Lake Portal.`;
     const html = `
         <h2>New Neighborhood Event: ${event.title}</h2>

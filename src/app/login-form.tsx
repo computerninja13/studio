@@ -2,7 +2,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { z } from "zod";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -28,8 +28,7 @@ import { AppLogo } from "@/components/icons";
 import { useAuth } from "@/firebase";
 import { signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
-import { useState, useEffect } from "react";
-import { useUser } from "@/context/user-context";
+import { useState } from "react";
 import { Loader2 } from "lucide-react";
 
 const formSchema = z.object({
@@ -49,10 +48,7 @@ function GoogleIcon(props: React.SVGProps<SVGSVGElement>) {
 }
 
 export function LoginForm() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
   const auth = useAuth();
-  const { user, isLoading } = useUser();
   const { toast } = useToast();
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
@@ -64,32 +60,10 @@ export function LoginForm() {
     },
   });
 
-  // This effect will run ONLY after a user authenticates via this form.
-  // The AppGatekeeper handles redirects for users who are already logged in.
-  useEffect(() => {
-    if (!isLoading && user) {
-      const redirectUrl = searchParams.get('redirect');
-      if (user.approved) {
-        router.replace(redirectUrl || '/dashboard');
-      } else {
-        router.replace('/pending-approval');
-      }
-    }
-  }, [isLoading, user, router, searchParams]);
-
-  // Show a loader while the user object is being resolved after a login action.
-  if (isLoading || (!isLoading && user)) {
-    return (
-      <div className="flex justify-center items-center p-8 h-[550px]">
-        <Loader2 className="h-8 w-8 animate-spin" />
-      </div>
-    );
-  }
-
   async function onSubmit(values: z.infer<typeof formSchema>) {
     try {
       await signInWithEmailAndPassword(auth, values.email, values.password);
-      // The `useUser` hook will update, triggering the useEffect above to handle the redirect.
+      // After login, the UserProvider will update, and the AppGatekeeper will handle the redirect.
     } catch (error: any) {
       console.error("Login Error:", error);
       let errorMessage = "An unknown error occurred during login.";
@@ -121,7 +95,7 @@ export function LoginForm() {
     try {
         const provider = new GoogleAuthProvider();
         await signInWithPopup(auth, provider);
-        // The `useUser` hook will update, triggering the useEffect above to handle the redirect.
+        // After login, the UserProvider will update, and the AppGatekeeper will handle the redirect.
     } catch (error: any) {
         console.error("Google Sign-In Error:", error);
         
