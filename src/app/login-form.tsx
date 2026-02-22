@@ -28,7 +28,9 @@ import { AppLogo } from "@/components/icons";
 import { useAuth, useFirestore } from "@/firebase";
 import { signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useUser } from "@/context/user-context";
+import { Loader2 } from "lucide-react";
 
 const formSchema = z.object({
   email: z.string().email({ message: "Please enter a valid email." }),
@@ -51,6 +53,7 @@ export function LoginForm() {
   const searchParams = useSearchParams();
   const auth = useAuth();
   const firestore = useFirestore();
+  const { user, isLoading } = useUser();
   const { toast } = useToast();
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
@@ -61,6 +64,21 @@ export function LoginForm() {
       password: "",
     },
   });
+
+  useEffect(() => {
+    if (!isLoading && user?.approved) {
+      const redirectUrl = searchParams.get('redirect');
+      router.replace(redirectUrl || '/dashboard');
+    }
+  }, [isLoading, user, router, searchParams]);
+
+  if (isLoading || (!isLoading && user?.approved)) {
+    return (
+      <div className="flex justify-center items-center p-8 h-[550px]">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
+  }
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     try {

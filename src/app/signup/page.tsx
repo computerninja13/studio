@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -5,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import React, { useEffect } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -27,6 +29,9 @@ import { AppLogo } from "@/components/icons";
 import { useAuth, useFirestore } from "@/firebase";
 import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
+import { useUser } from "@/context/user-context";
+import { Loader2 } from "lucide-react";
+
 
 const formSchema = z
   .object({
@@ -46,6 +51,13 @@ export default function SignupPage() {
   const auth = useAuth();
   const firestore = useFirestore();
   const { toast } = useToast();
+  const { user, isLoading } = useUser();
+
+  useEffect(() => {
+    if (!isLoading && user?.approved) {
+      router.replace('/dashboard');
+    }
+  }, [isLoading, user, router]);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -57,6 +69,14 @@ export default function SignupPage() {
       confirmPassword: "",
     },
   });
+
+  if (isLoading || (!isLoading && user?.approved)) {
+    return (
+      <div className="flex min-h-screen items-center justify-center p-4">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
+  }
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     if (!firestore) {

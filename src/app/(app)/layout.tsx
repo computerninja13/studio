@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -56,33 +57,22 @@ function AppLayoutClient({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    const isAuthPage = pathname === '/' || pathname === '/signup' || pathname === '/forgot-password';
+    // This layout only applies to protected routes. The root layout and UserProvider
+    // are active everywhere. Auth pages (/login, /signup) and the pending-approval
+    // page have their own layouts and redirect logic.
 
-    // Handle logged out users
+    // Handle logged out users trying to access protected routes.
     if (!user) {
-      if (!isAuthPage) {
-        // If no user and we're not on an auth page, go to login, but preserve the
-        // path they were trying to access.
-        router.replace(`/?redirect=${encodeURIComponent(pathname)}`);
-      }
-      return; // Stop processing for logged out users
+      // The `pathname` will be the protected route they tried to access.
+      router.replace(`/?redirect=${encodeURIComponent(pathname)}`);
+      return;
     }
 
-    // From here, we know a 'user' object exists.
-
-    // Handle users pending approval
+    // Handle users who are logged in but not yet approved.
     if (!user.approved) {
+      // If they somehow land on a protected route, send them to the pending page.
       if (pathname !== '/pending-approval') {
-        router.replace('/pending-approval');
-      }
-    }
-    // Handle approved users who land on the wrong pages
-    else { // user.approved is true
-      const isOnPendingPage = pathname === '/pending-approval';
-      if (isOnPendingPage || isAuthPage) {
-        // If an approved user lands on an auth page or the pending page,
-        // they should always be sent to the dashboard.
-        router.replace('/dashboard');
+         router.replace('/pending-approval');
       }
     }
   }, [isLoading, user, pathname, router]);

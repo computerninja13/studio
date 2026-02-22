@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -26,7 +27,10 @@ import { AppLogo } from "@/components/icons";
 import { useAuth } from "@/firebase";
 import { sendPasswordResetEmail } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useUser } from "@/context/user-context";
+import { useRouter } from "next/navigation";
+import { Loader2 } from "lucide-react";
 
 const formSchema = z.object({
   email: z.string().email({ message: "Please enter a valid email." }),
@@ -36,6 +40,8 @@ export default function ForgotPasswordPage() {
   const auth = useAuth();
   const { toast } = useToast();
   const [emailSent, setEmailSent] = useState(false);
+  const { user, isLoading } = useUser();
+  const router = useRouter();
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -43,6 +49,20 @@ export default function ForgotPasswordPage() {
       email: "",
     },
   });
+
+  useEffect(() => {
+    if (!isLoading && user?.approved) {
+      router.replace('/dashboard');
+    }
+  }, [isLoading, user, router]);
+
+  if (isLoading || (!isLoading && user?.approved)) {
+    return (
+      <main className="flex min-h-screen flex-col items-center justify-center p-4 bg-muted/40">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </main>
+    );
+  }
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     try {
