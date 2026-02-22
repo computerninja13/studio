@@ -1,4 +1,3 @@
-
 "use client";
 
 import * as React from "react";
@@ -54,26 +53,38 @@ function AppLayoutClient({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     // Wait until loading is fully complete before making any routing decisions.
     if (isLoading) {
-      return; 
+      return;
     }
 
     const isAuthPage = pathname === '/' || pathname === '/signup' || pathname === '/forgot-password';
-    const hasRedirectParam = typeof window !== 'undefined' && window.location.search.includes('redirect=');
 
-    if (!user && !isAuthPage) {
-      // If no user and we're not on an auth page, go to login, but preserve the
-      // path they were trying to access.
-      router.replace(`/?redirect=${encodeURIComponent(pathname)}`);
-    } else if (user && !user.approved) {
-        // If user exists but is not approved, go to pending page.
-        if (pathname !== '/pending-approval') {
-             router.replace('/pending-approval');
-        }
-    } else if (user && user.approved && (pathname === '/pending-approval' || (pathname === '/' && !hasRedirectParam))) {
-        // If an approved user lands on the pending page OR the login page without a redirect param, send them to the dashboard.
-        router.replace('/dashboard');
+    // Handle logged out users
+    if (!user) {
+      if (!isAuthPage) {
+        // If no user and we're not on an auth page, go to login, but preserve the
+        // path they were trying to access.
+        router.replace(`/?redirect=${encodeURIComponent(pathname)}`);
+      }
+      return; // Stop processing for logged out users
     }
 
+    // From here, we know a 'user' object exists.
+
+    // Handle users pending approval
+    if (!user.approved) {
+      if (pathname !== '/pending-approval') {
+        router.replace('/pending-approval');
+      }
+    }
+    // Handle approved users who land on the wrong pages
+    else { // user.approved is true
+      const isOnPendingPage = pathname === '/pending-approval';
+      if (isOnPendingPage || isAuthPage) {
+        // If an approved user lands on an auth page or the pending page,
+        // they should always be sent to the dashboard.
+        router.replace('/dashboard');
+      }
+    }
   }, [isLoading, user, pathname, router]);
 
   // --- RENDER LOGIC ---
