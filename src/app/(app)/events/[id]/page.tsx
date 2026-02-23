@@ -53,19 +53,22 @@ export default function EventDetailPage() {
   const params = useParams();
   const { firestore } = useFirebase();
   const eventId = Array.isArray(params.id) ? params.id[0] : params.id;
+  console.log("DEBUG: Event ID from URL params:", eventId);
 
   const eventRef = useMemoFirebase(() => {
     if (!firestore || !eventId) return null;
     return doc(firestore, 'events', eventId);
   }, [firestore, eventId]);
 
-  const { data: event, isLoading } = useDoc<Event>(eventRef);
+  const { data: event, isLoading, error } = useDoc<Event>(eventRef);
+  console.log("DEBUG: Result from useDoc hook:", { data: event, isLoading, error });
 
   if (isLoading) {
     return <EventDetailSkeleton />;
   }
 
   if (!event) {
+    console.log("DEBUG: No event data found, triggering notFound().");
     notFound();
   }
 

@@ -54,43 +54,46 @@ export default function EventsPage() {
       </div>
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {eventsLoading && Array.from({ length: 3 }).map((_, i) => <EventCardSkeleton key={i} />)}
-        {!eventsLoading && events && events.map((event) => (
-          <Link href={`/events/${event.id}`} key={event.id}>
-            <Card className="flex flex-col h-full transform transition-all duration-300 hover:shadow-2xl hover:-translate-y-1">
-              <CardHeader className="p-0">
-                {event.image && (
-                    <div className="aspect-[3/2] relative">
-                    <Image
-                        alt={event.title}
-                        className="object-cover rounded-t-lg"
-                        data-ai-hint={event.imageHint}
-                        src={event.image}
-                        fill
-                    />
+        {!eventsLoading && events && events.map((event) => {
+          console.log("DEBUG: Event on list page:", { id: event.id, title: event.title });
+          return (
+            <Link href={`/events/${event.id}`} key={event.id}>
+              <Card className="flex flex-col h-full transform transition-all duration-300 hover:shadow-2xl hover:-translate-y-1">
+                <CardHeader className="p-0">
+                  {event.image && (
+                      <div className="aspect-[3/2] relative">
+                      <Image
+                          alt={event.title}
+                          className="object-cover rounded-t-lg"
+                          data-ai-hint={event.imageHint}
+                          src={event.image}
+                          fill
+                      />
+                      </div>
+                  )}
+                </CardHeader>
+                <CardContent className="p-6 flex-1">
+                  <CardTitle className="font-headline tracking-tight text-xl mb-2">{event.title}</CardTitle>
+                  <CardDescription>{event.description}</CardDescription>
+                </CardContent>
+                <CardFooter className="p-6 pt-0 bg-muted/50 flex flex-col items-start gap-2 rounded-b-lg">
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <Calendar className="w-4 h-4"/>
+                        <span>{format(new Date(event.date.replace(/-/g, '/')), "PP")}</span>
                     </div>
-                )}
-              </CardHeader>
-              <CardContent className="p-6 flex-1">
-                <CardTitle className="font-headline tracking-tight text-xl mb-2">{event.title}</CardTitle>
-                <CardDescription>{event.description}</CardDescription>
-              </CardContent>
-              <CardFooter className="p-6 pt-0 bg-muted/50 flex flex-col items-start gap-2 rounded-b-lg">
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <Calendar className="w-4 h-4"/>
-                      <span>{format(new Date(event.date.replace(/-/g, '/')), "PP")}</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <Clock className="w-4 h-4"/>
-                      <span>{event.time}</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <MapPin className="w-4 h-4"/>
-                      <span>{event.location}</span>
-                  </div>
-              </CardFooter>
-            </Card>
-          </Link>
-        ))}
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <Clock className="w-4 h-4"/>
+                        <span>{event.time}</span>
+                    </div>
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <MapPin className="w-4 h-4"/>
+                        <span>{event.location}</span>
+                    </div>
+                </CardFooter>
+              </Card>
+            </Link>
+          )
+        })}
          {!eventsLoading && events?.length === 0 && (
           <div className="col-span-full text-center py-16">
             <p className="text-muted-foreground">No upcoming events have been scheduled yet.</p>
