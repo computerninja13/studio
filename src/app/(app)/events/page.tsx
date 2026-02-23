@@ -67,6 +67,7 @@ export default function EventsPage() {
                           data-ai-hint={event.imageHint}
                           src={event.image}
                           fill
+                          sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
                       />
                       </div>
                   )}
@@ -102,3 +103,4 @@ export default function EventsPage() {
     </>
   );
 }
+

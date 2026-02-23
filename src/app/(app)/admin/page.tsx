@@ -1123,7 +1123,7 @@ export default function AdminPage() {
                                 <Label>Image (Optional)</Label>
                                 {currentEventData.image ? (
                                     <div className="relative aspect-video w-full">
-                                        <Image src={currentEventData.image} alt="Event preview" fill className="rounded-md object-cover"/>
+                                        <Image src={currentEventData.image} alt="Event preview" fill className="rounded-md object-cover" sizes="100vw"/>
                                         <Button variant="destructive" size="sm" className="absolute top-2 right-2" onClick={() => setCurrentEventData({...currentEventData, image: null})}>Remove</Button>
                                     </div>
                                 ) : (
@@ -1177,7 +1177,7 @@ export default function AdminPage() {
                             liveEvents.map((event) => (
                                 <TableRow key={event.id}>
                                     <TableCell className="font-medium">{event.title}</TableCell>
-                                    <TableCell>{format(new Date(`${event.date}T00:00:00`), "PP")}</TableCell>
+                                    <TableCell>{format(new Date(event.date.replace(/-/g, '/')), "PP")}</TableCell>
                                     <TableCell>{event.location}</TableCell>
                                     <TableCell className="text-right space-x-2">
                                         <Button variant="outline" size="icon" onClick={() => openEventDialog(event)}>
@@ -1540,3 +1540,4 @@ export default function AdminPage() {
     </div>
   );
 }
+
