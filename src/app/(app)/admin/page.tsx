@@ -651,7 +651,7 @@ export default function AdminPage() {
     }
   };
   
-  const handleSaveEvent = () => {
+  const handleSaveEvent = async () => {
     if (!firestore) return;
     const eventToSave = editingEvent || newEvent;
     if (!eventToSave.title || !eventToSave.description || !eventToSave.date || !eventToSave.time || !eventToSave.location) {
@@ -673,19 +673,23 @@ export default function AdminPage() {
       imageHint: eventToSave.imageHint,
     };
 
-    setDoc(eventRef, payload, { merge: true });
-
-    closeEventDialog();
-  
-    if (isEditing) {
-      toast({ title: "Event Updated", description: "The event has been successfully updated." });
-    } else {
-      const eventForNotification: Event = {
-        id: docId,
-        ...payload
-      };
-      setEventToSend(eventForNotification);
-      setIsNotifyEventDialogOpen(true);
+    try {
+        await setDoc(eventRef, payload, { merge: true });
+        closeEventDialog();
+    
+        if (isEditing) {
+          toast({ title: "Event Updated", description: "The event has been successfully updated." });
+        } else {
+          const eventForNotification: Event = {
+            id: docId,
+            ...payload
+          };
+          setEventToSend(eventForNotification);
+          setIsNotifyEventDialogOpen(true);
+        }
+    } catch (error) {
+        console.error("Failed to save event:", error);
+        toast({ title: "Save Failed", description: "Could not save the event. Please try again.", variant: "destructive" });
     }
   };
   
