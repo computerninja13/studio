@@ -55,7 +55,6 @@ export default function EventsPage() {
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {eventsLoading && Array.from({ length: 3 }).map((_, i) => <EventCardSkeleton key={i} />)}
         {!eventsLoading && events && events.map((event) => {
-          console.log("DEBUG: Event on list page:", { id: event.id, title: event.title });
           return (
             <Link href={`/events/${event.id}`} key={event.id}>
               <Card className="flex flex-col h-full transform transition-all duration-300 hover:shadow-2xl hover:-translate-y-1">

@@ -1,4 +1,3 @@
-
 "use client";
 
 import Image from "next/image";
@@ -13,8 +12,8 @@ import { Calendar, Clock, MapPin, ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { format } from "date-fns";
-import { useDoc, useFirebase, useMemoFirebase } from "@/firebase";
-import { doc } from "firebase/firestore";
+import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
+import { collection, query, where, documentId } from "firebase/firestore";
 import type { Event } from "@/context/residents-context";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -53,22 +52,22 @@ export default function EventDetailPage() {
   const params = useParams();
   const { firestore } = useFirebase();
   const eventId = Array.isArray(params.id) ? params.id[0] : params.id;
-  console.log("DEBUG: Event ID from URL params:", eventId);
 
-  const eventRef = useMemoFirebase(() => {
+  const eventQuery = useMemoFirebase(() => {
     if (!firestore || !eventId) return null;
-    return doc(firestore, 'events', eventId);
+    // Use a query with useCollection to fetch the single document by its ID.
+    // This works around a data consistency issue seen with useDoc.
+    return query(collection(firestore, 'events'), where(documentId(), '==', eventId));
   }, [firestore, eventId]);
 
-  const { data: event, isLoading, error } = useDoc<Event>(eventRef);
-  console.log("DEBUG: Result from useDoc hook:", { data: event, isLoading, error });
+  const { data: events, isLoading, error } = useCollection<Event>(eventQuery);
+  const event = events && events.length > 0 ? events[0] : null;
 
   if (isLoading) {
     return <EventDetailSkeleton />;
   }
 
   if (!event) {
-    console.log("DEBUG: No event data found, triggering notFound().");
     notFound();
   }
 
