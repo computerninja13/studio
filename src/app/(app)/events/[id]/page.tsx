@@ -108,7 +108,7 @@ export default function EventDetailPage() {
                     <Calendar className="w-5 h-5 text-muted-foreground"/>
                     <div>
                         <p className="font-medium">Date</p>
-                        <p className="text-muted-foreground">{format(new Date(`${event.date}T00:00:00`), "PPP")}</p>
+                        <p className="text-muted-foreground">{format(new Date(event.date.replace(/-/g, '/')), "PPP")}</p>
                     </div>
                 </div>
                 <div className="flex items-center gap-3 text-sm">
