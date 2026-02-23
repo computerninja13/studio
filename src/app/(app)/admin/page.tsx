@@ -1122,8 +1122,8 @@ export default function AdminPage() {
                             <div className="space-y-2">
                                 <Label>Image (Optional)</Label>
                                 {currentEventData.image ? (
-                                    <div className="relative aspect-video w-full">
-                                        <Image src={currentEventData.image} alt="Event preview" fill className="rounded-md object-cover" sizes="100vw"/>
+                                    <div className="relative aspect-video w-full overflow-hidden rounded-md">
+                                        <Image src={currentEventData.image} alt="Event preview" width={576} height={324} className="object-cover w-full h-full"/>
                                         <Button variant="destructive" size="sm" className="absolute top-2 right-2" onClick={() => setCurrentEventData({...currentEventData, image: null})}>Remove</Button>
                                     </div>
                                 ) : (
@@ -1540,4 +1540,5 @@ export default function AdminPage() {
     </div>
   );
 }
+
 
