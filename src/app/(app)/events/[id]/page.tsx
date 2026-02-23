@@ -12,10 +12,11 @@ import { Calendar, Clock, MapPin, ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { format } from "date-fns";
-import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
-import { collection, query, where, documentId } from "firebase/firestore";
+import { useFirebase } from "@/firebase";
+import { doc, getDoc, type DocumentData } from "firebase/firestore";
 import type { Event } from "@/context/residents-context";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useEffect, useState } from "react";
 
 function EventDetailSkeleton() {
     return (
@@ -52,19 +53,59 @@ export default function EventDetailPage() {
   const params = useParams();
   const { firestore } = useFirebase();
   const eventId = Array.isArray(params.id) ? params.id[0] : params.id;
+  
+  const [event, setEvent] = useState<(Event & {id: string}) | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<Error | null>(null);
 
-  const eventQuery = useMemoFirebase(() => {
-    if (!firestore || !eventId) return null;
-    // Use a query with useCollection to fetch the single document by its ID.
-    // This works around a data consistency issue seen with useDoc.
-    return query(collection(firestore, 'events'), where(documentId(), '==', eventId));
+
+  useEffect(() => {
+    if (!firestore || !eventId) {
+      setIsLoading(false);
+      return;
+    };
+    
+    const fetchEvent = async () => {
+      setIsLoading(true);
+      setError(null);
+      
+      const eventRef = doc(firestore, "events", eventId);
+      
+      try {
+        const docSnap = await getDoc(eventRef);
+        if (docSnap.exists()) {
+          setEvent({ id: docSnap.id, ...docSnap.data() } as Event & {id: string});
+        } else {
+          setEvent(null);
+        }
+      } catch (err: any) {
+        console.error("Error fetching event document:", err);
+        setError(err);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    
+    fetchEvent();
+    
   }, [firestore, eventId]);
-
-  const { data: events, isLoading, error } = useCollection<Event>(eventQuery);
-  const event = events && events.length > 0 ? events[0] : null;
 
   if (isLoading) {
     return <EventDetailSkeleton />;
+  }
+  
+  if (error) {
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>Error</CardTitle>
+            </CardHeader>
+            <CardContent>
+                <p>Could not load the event. Please try again later.</p>
+                <p className="text-sm text-muted-foreground mt-2">{error.message}</p>
+            </CardContent>
+        </Card>
+    )
   }
 
   if (!event) {
