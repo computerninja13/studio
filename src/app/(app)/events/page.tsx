@@ -77,7 +77,7 @@ export default function EventsPage() {
               <CardFooter className="p-6 pt-0 bg-muted/50 flex flex-col items-start gap-2 rounded-b-lg">
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                       <Calendar className="w-4 h-4"/>
-                      <span>{format(new Date(event.date), "PP")}</span>
+                      <span>{format(new Date(`${event.date}T00:00:00`), "PP")}</span>
                   </div>
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                       <Clock className="w-4 h-4"/>

@@ -660,12 +660,17 @@ export default function AdminPage() {
     }
   
     const isEditing = !!editingEvent;
-    const docId = isEditing ? editingEvent.id : doc(collection(firestore, 'events')).id;
+    const docId = isEditing ? editingEvent!.id : doc(collection(firestore, 'events')).id;
     const eventRef = doc(firestore, 'events', docId);
 
-    const payload: Event = {
-      id: docId,
-      ...eventToSave
+    const payload: Omit<Event, 'id'> = {
+      title: eventToSave.title,
+      description: eventToSave.description,
+      date: eventToSave.date,
+      time: eventToSave.time,
+      location: eventToSave.location,
+      image: eventToSave.image,
+      imageHint: eventToSave.imageHint,
     };
 
     setDoc(eventRef, payload, { merge: true });
@@ -675,7 +680,11 @@ export default function AdminPage() {
     if (isEditing) {
       toast({ title: "Event Updated", description: "The event has been successfully updated." });
     } else {
-      setEventToSend(payload);
+      const eventForNotification: Event = {
+        id: docId,
+        ...payload
+      };
+      setEventToSend(eventForNotification);
       setIsNotifyEventDialogOpen(true);
     }
   };
@@ -1161,7 +1170,7 @@ export default function AdminPage() {
                             liveEvents.map((event) => (
                                 <TableRow key={event.id}>
                                     <TableCell className="font-medium">{event.title}</TableCell>
-                                    <TableCell>{format(new Date(event.date), "PP")}</TableCell>
+                                    <TableCell>{format(new Date(`${event.date}T00:00:00`), "PP")}</TableCell>
                                     <TableCell>{event.location}</TableCell>
                                     <TableCell className="text-right space-x-2">
                                         <Button variant="outline" size="icon" onClick={() => openEventDialog(event)}>
