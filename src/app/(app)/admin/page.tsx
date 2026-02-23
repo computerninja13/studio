@@ -39,7 +39,7 @@ import { cn } from "@/lib/utils";
 import { sendWelcomeEmail, sendAlertNotification, sendNewsletterNotification, sendEventNotification } from "./actions";
 import { format } from "date-fns";
 import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
-import { collection, query, where, doc, getDocs, orderBy, writeBatch, setDoc, deleteDoc, serverTimestamp } from "firebase/firestore";
+import { collection, query, where, doc, getDocs, orderBy, writeBatch, setDoc, deleteDoc, serverTimestamp, addDoc } from "firebase/firestore";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { User } from "@/context/user-context";
 
@@ -660,9 +660,7 @@ export default function AdminPage() {
     }
   
     const isEditing = !!editingEvent;
-    const docId = isEditing ? editingEvent!.id : doc(collection(firestore, 'events')).id;
-    const eventRef = doc(firestore, 'events', docId);
-
+    
     const payload: Omit<Event, 'id'> = {
       title: eventToSave.title,
       description: eventToSave.description,
@@ -674,19 +672,20 @@ export default function AdminPage() {
     };
 
     try {
-        await setDoc(eventRef, payload, { merge: true });
-        closeEventDialog();
-    
         if (isEditing) {
+          const eventRef = doc(firestore, 'events', editingEvent.id);
+          await setDoc(eventRef, payload, { merge: true });
           toast({ title: "Event Updated", description: "The event has been successfully updated." });
         } else {
+          const docRef = await addDoc(collection(firestore, 'events'), payload);
           const eventForNotification: Event = {
-            id: docId,
+            id: docRef.id,
             ...payload
           };
           setEventToSend(eventForNotification);
           setIsNotifyEventDialogOpen(true);
         }
+        closeEventDialog();
     } catch (error) {
         console.error("Failed to save event:", error);
         toast({ title: "Save Failed", description: "Could not save the event. Please try again.", variant: "destructive" });
@@ -1537,3 +1536,5 @@ export default function AdminPage() {
     </div>
   );
 }
+
+    
