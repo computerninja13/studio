@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import Image from "next/image";
@@ -101,8 +100,8 @@ export default function EventDetailPage() {
   }
 
   return (
-    <>
-      <div className="flex items-center gap-4">
+    <div className="max-w-5xl mx-auto w-full">
+      <div className="flex items-center gap-4 mb-4">
         <Button asChild variant="outline" size="icon">
           <Link href="/events">
             <ArrowLeft className="h-4 w-4" />
@@ -115,19 +114,17 @@ export default function EventDetailPage() {
       </div>
       <Card className="overflow-hidden">
         {event.image && (
-          <CardHeader className="p-0">
-            <div className="relative w-full aspect-video overflow-hidden">
-              <Image
-                alt={event.title}
-                className="object-cover"
-                src={event.image}
-                data-ai-hint={event.imageHint}
-                fill
-                sizes="100vw"
-                priority
-              />
-            </div>
-          </CardHeader>
+          <div className="relative w-full">
+            <Image
+              alt={event.title}
+              src={event.image}
+              data-ai-hint={event.imageHint}
+              width={1280}
+              height={720}
+              style={{ width: '100%', height: 'auto' }}
+              priority
+            />
+          </div>
         )}
         <CardContent className="p-6">
           <div className="grid gap-6 md:grid-cols-3">
@@ -162,6 +159,6 @@ export default function EventDetailPage() {
           </div>
         </CardContent>
       </Card>
-    </>
+    </div>
   );
 }

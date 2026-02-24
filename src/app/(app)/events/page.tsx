@@ -59,20 +59,19 @@ export default function EventsPage() {
           return (
             <Link href={`/events/${event.id}`} key={event.id} className="block group">
               <Card className="flex flex-col h-full overflow-hidden transform transition-all duration-300 group-hover:shadow-2xl group-hover:-translate-y-1">
-                <CardHeader className="p-0">
-                  {event.image && (
-                      <div className="relative w-full aspect-[3/2] overflow-hidden">
-                      <Image
-                          alt={event.title}
-                          className="object-cover transition-transform duration-300 group-hover:scale-105"
-                          data-ai-hint={event.imageHint}
-                          src={event.image}
-                          fill
-                          sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                      />
-                      </div>
-                  )}
-                </CardHeader>
+                {event.image && (
+                  <div className="relative w-full overflow-hidden rounded-t-lg">
+                    <Image
+                        alt={event.title}
+                        className="transition-transform duration-300 group-hover:scale-105"
+                        data-ai-hint={event.imageHint}
+                        src={event.image}
+                        width={800}
+                        height={600}
+                        style={{ width: '100%', height: 'auto' }}
+                    />
+                  </div>
+                )}
                 <CardContent className="p-6 flex-1">
                   <CardTitle className="font-headline tracking-tight text-xl mb-2">{event.title}</CardTitle>
                   <CardDescription>{event.description}</CardDescription>
