@@ -129,14 +129,13 @@ export default function EventDetailPage() {
       <Card className="overflow-hidden">
         {event.image && (
           <CardHeader className="p-0">
-            <div className="aspect-[16/9] w-full overflow-hidden">
+            <div className="relative aspect-[16/9] w-full overflow-hidden">
               <Image
                 alt={event.title}
-                className="object-cover h-full w-full"
+                className="object-cover"
                 src={event.image}
                 data-ai-hint={event.imageHint}
-                width={1280}
-                height={720}
+                fill
               />
             </div>
           </CardHeader>
