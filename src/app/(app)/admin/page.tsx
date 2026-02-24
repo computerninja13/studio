@@ -643,8 +643,13 @@ export default function AdminPage() {
       const reader = new FileReader();
       reader.onloadend = () => {
         const result = reader.result as string;
+        // When editing, we need to update both the full 'editingEvent' object
+        // and the 'newEvent' object which is bound to the form, to ensure
+        // the preview updates correctly.
         if (editingEvent) {
-          setEditingEvent({ ...editingEvent, image: result });
+          const updatedEvent = { ...editingEvent, image: result };
+          setEditingEvent(updatedEvent);
+          setNewEvent(updatedEvent);
         } else {
           setNewEvent({ ...newEvent, image: result });
         }
@@ -657,13 +662,15 @@ export default function AdminPage() {
     if (!firestore) return;
     
     const isEditing = !!editingEvent;
-    const eventToSave = isEditing ? editingEvent : newEvent;
+    // Use `newEvent` as the source of truth for saving, as it's directly bound to form fields.
+    const eventToSave = newEvent;
   
     if (!eventToSave.title || !eventToSave.description || !eventToSave.date || !eventToSave.time || !eventToSave.location) {
       toast({ title: "Missing Information", description: "Please fill out all event details.", variant: "destructive" });
       return;
     }
   
+    // Construct the payload from `eventToSave`, ensuring we don't include the `id`.
     const payload: Omit<Event, 'id'> = {
       title: eventToSave.title,
       description: eventToSave.description,
@@ -675,9 +682,9 @@ export default function AdminPage() {
     };
   
     try {
-      if (isEditing) {
-        // Update existing document
-        const eventRef = doc(firestore, 'events', eventToSave.id);
+      if (isEditing && editingEvent) {
+        // Update existing document using the original `editingEvent.id`.
+        const eventRef = doc(firestore, 'events', editingEvent.id);
         await setDoc(eventRef, payload, { merge: true });
         toast({ title: "Event Updated", description: "The event has been successfully updated." });
       } else {
@@ -685,7 +692,7 @@ export default function AdminPage() {
         const docRef = await addDoc(collection(firestore, 'events'), payload);
         toast({ title: "Event Added", description: "The new event has been successfully created." });
         
-        // Prepare for notification
+        // Prepare for notification, including the new ID.
         const newEventForNotification: Event = { ...payload, id: docRef.id };
         setEventToSend(newEventForNotification);
         setIsNotifyEventDialogOpen(true);
@@ -741,14 +748,29 @@ export default function AdminPage() {
 
   const currentNewsletterData = newNewsletter;
   const setCurrentNewsletterData = setNewNewsletter as React.Dispatch<React.SetStateAction<any>>;
-
-  const currentEventData = editingEvent || newEvent;
-  const setCurrentEventData = (editingEvent ? setEditingEvent : setNewEvent) as React.Dispatch<React.SetStateAction<any>>;
+  
+  // `newEvent` is always the source of truth for the form fields.
+  // When editing, `editingEvent` holds the original state, but `newEvent` is what the user modifies.
+  const currentEventData = newEvent;
+  const setCurrentEventData = setNewEvent;
 
   const isEditingBoardMember = !!editingBoardMember;
   const boardMemberData = isEditingBoardMember ? editingBoardMember : newBoardMember;
   const setBoardMemberData = isEditingBoardMember ? setEditingBoardMember : setNewBoardMember as any;
   const getUserAddress = (userId: string) => approvedUsersForDropdown.find(u => u.id === userId)?.address || 'Unknown Address';
+  
+  const handleRemoveEventImage = () => {
+    // When editing, this needs to clear the image from both 'newEvent' (the form state)
+    // and 'editingEvent' (the conceptual object being edited)
+    if (editingEvent) {
+      const updatedEvent = { ...editingEvent, image: null };
+      setEditingEvent(updatedEvent);
+      setNewEvent(updatedEvent);
+    } else {
+      setNewEvent({ ...newEvent, image: null });
+    }
+  };
+
 
   return (
     <div className="flex flex-col flex-1">
@@ -1089,7 +1111,7 @@ export default function AdminPage() {
                 </div>
             </CardHeader>
             <CardContent>
-                <Dialog open={isEventDialogOpen} onOpenChange={setIsEventDialogOpen}>
+                <Dialog open={isEventDialogOpen} onOpenChange={closeEventDialog}>
                     <DialogContent className="sm:max-w-2xl">
                         <DialogHeader>
                             <DialogTitle>{editingEvent ? 'Edit' : 'Add New'} Event</DialogTitle>
@@ -1123,9 +1145,15 @@ export default function AdminPage() {
                             <div className="space-y-2">
                                 <Label>Image (Optional)</Label>
                                 {currentEventData.image ? (
-                                    <div className="relative aspect-video w-full overflow-hidden rounded-md">
-                                        <Image src={currentEventData.image} alt="Event preview" fill className="object-cover"/>
-                                        <Button variant="destructive" size="sm" className="absolute top-2 right-2" onClick={() => setCurrentEventData({...currentEventData, image: null})}>Remove</Button>
+                                    <div className="relative w-full">
+                                        <Image 
+                                            src={currentEventData.image} 
+                                            alt="Event preview" 
+                                            width={800} 
+                                            height={600} 
+                                            className="w-full h-auto rounded-md object-contain"
+                                        />
+                                        <Button variant="destructive" size="sm" className="absolute top-2 right-2" onClick={handleRemoveEventImage}>Remove</Button>
                                     </div>
                                 ) : (
                                     <Button variant="outline" className="w-full" onClick={() => eventImageInputRef.current?.click()}>
@@ -1541,6 +1569,7 @@ export default function AdminPage() {
     </div>
   );
 }
+
 
 
 
