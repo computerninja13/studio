@@ -61,14 +61,14 @@ export default function EventsPage() {
               <Card className="flex flex-col h-full transform transition-all duration-300 hover:shadow-2xl hover:-translate-y-1">
                 <CardHeader className="p-0">
                   {event.image && (
-                      <div className="aspect-[3/2] w-full overflow-hidden rounded-t-lg relative">
+                      <div className="w-full overflow-hidden rounded-t-lg">
                       <Image
                           alt={event.title}
-                          className="object-cover"
+                          className="object-cover w-full h-auto"
                           data-ai-hint={event.imageHint}
                           src={event.image}
-                          fill
-                          sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                          width={600}
+                          height={400}
                       />
                       </div>
                   )}
@@ -104,6 +104,7 @@ export default function EventsPage() {
     </>
   );
 }
+
 
 
 
