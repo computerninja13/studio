@@ -14,7 +14,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { format } from "date-fns";
 import { useFirebase } from "@/firebase";
-import { doc, getDoc, type DocumentData } from "firebase/firestore";
+import { doc, getDoc } from "firebase/firestore";
 import type { Event } from "@/context/residents-context";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useEffect, useState } from "react";
@@ -129,14 +129,14 @@ export default function EventDetailPage() {
       <Card className="overflow-hidden">
         {event.image && (
           <CardHeader className="p-0">
-            <div className="aspect-[16/9] relative">
+            <div className="aspect-[16/9] w-full overflow-hidden">
               <Image
                 alt={event.title}
-                className="object-cover"
+                className="object-cover h-full w-full"
                 src={event.image}
                 data-ai-hint={event.imageHint}
-                fill
-                sizes="100vw"
+                width={1280}
+                height={720}
               />
             </div>
           </CardHeader>
