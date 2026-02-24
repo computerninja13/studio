@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import Image from "next/image";
@@ -60,14 +61,14 @@ export default function EventsPage() {
               <Card className="flex flex-col h-full transform transition-all duration-300 hover:shadow-2xl hover:-translate-y-1">
                 <CardHeader className="p-0">
                   {event.image && (
-                      <div className="aspect-[3/2] w-full overflow-hidden rounded-t-lg">
+                      <div className="aspect-[3/2] w-full overflow-hidden rounded-t-lg relative">
                       <Image
                           alt={event.title}
-                          className="object-cover h-full w-full"
+                          className="object-cover"
                           data-ai-hint={event.imageHint}
                           src={event.image}
-                          width={600}
-                          height={400}
+                          fill
+                          sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                       />
                       </div>
                   )}
@@ -103,5 +104,6 @@ export default function EventsPage() {
     </>
   );
 }
+
 
 

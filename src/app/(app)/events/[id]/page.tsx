@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import Image from "next/image";
@@ -136,6 +137,8 @@ export default function EventDetailPage() {
                 src={event.image}
                 data-ai-hint={event.imageHint}
                 fill
+                sizes="100vw"
+                priority
               />
             </div>
           </CardHeader>
@@ -176,3 +179,4 @@ export default function EventDetailPage() {
     </>
   );
 }
+

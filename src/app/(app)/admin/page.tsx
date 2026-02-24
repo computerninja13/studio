@@ -1,4 +1,5 @@
 
+
 "use client"
 
 import Link from "next/link";
@@ -1123,7 +1124,7 @@ export default function AdminPage() {
                                 <Label>Image (Optional)</Label>
                                 {currentEventData.image ? (
                                     <div className="relative aspect-video w-full overflow-hidden rounded-md">
-                                        <Image src={currentEventData.image} alt="Event preview" width={576} height={324} className="object-cover w-full h-full"/>
+                                        <Image src={currentEventData.image} alt="Event preview" fill className="object-cover"/>
                                         <Button variant="destructive" size="sm" className="absolute top-2 right-2" onClick={() => setCurrentEventData({...currentEventData, image: null})}>Remove</Button>
                                     </div>
                                 ) : (
@@ -1540,5 +1541,6 @@ export default function AdminPage() {
     </div>
   );
 }
+
 
 
