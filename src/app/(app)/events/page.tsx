@@ -57,17 +57,18 @@ export default function EventsPage() {
         {eventsLoading && Array.from({ length: 3 }).map((_, i) => <EventCardSkeleton key={i} />)}
         {!eventsLoading && events && events.map((event) => {
           return (
-            <Link href={`/events/${event.id}`} key={event.id}>
-              <Card className="flex flex-col h-full transform transition-all duration-300 hover:shadow-2xl hover:-translate-y-1">
+            <Link href={`/events/${event.id}`} key={event.id} className="block group">
+              <Card className="flex flex-col h-full overflow-hidden transform transition-all duration-300 group-hover:shadow-2xl group-hover:-translate-y-1">
                 <CardHeader className="p-0">
                   {event.image && (
-                      <div className="relative w-full aspect-[3/2] overflow-hidden rounded-t-lg">
+                      <div className="relative w-full aspect-[3/2] overflow-hidden">
                       <Image
                           alt={event.title}
-                          className="object-cover"
+                          className="object-cover transition-transform duration-300 group-hover:scale-105"
                           data-ai-hint={event.imageHint}
                           src={event.image}
                           fill
+                          sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
                       />
                       </div>
                   )}
@@ -103,8 +104,3 @@ export default function EventsPage() {
     </>
   );
 }
-
-
-
-
-

@@ -28,7 +28,7 @@ function EventDetailSkeleton() {
                 <Skeleton className="h-8 w-64" />
             </div>
             <Card className="overflow-hidden">
-                <Skeleton className="aspect-[16/9] w-full" />
+                <Skeleton className="aspect-video w-full" />
                 <CardContent className="p-6">
                   <div className="grid gap-6 md:grid-cols-3">
                       <div className="md:col-span-2 space-y-4">
@@ -96,21 +96,7 @@ export default function EventDetailPage() {
     return <EventDetailSkeleton />;
   }
   
-  if (error) {
-    return (
-        <Card>
-            <CardHeader>
-                <CardTitle>Error</CardTitle>
-            </CardHeader>
-            <CardContent>
-                <p>Could not load the event. Please try again later.</p>
-                <p className="text-sm text-muted-foreground mt-2">{error.message}</p>
-            </CardContent>
-        </Card>
-    )
-  }
-
-  if (!event) {
+  if (error || !event) {
     notFound();
   }
 
@@ -137,6 +123,7 @@ export default function EventDetailPage() {
                 src={event.image}
                 data-ai-hint={event.imageHint}
                 fill
+                sizes="100vw"
                 priority
               />
             </div>
@@ -178,6 +165,3 @@ export default function EventDetailPage() {
     </>
   );
 }
-
-
-
