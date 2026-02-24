@@ -23,7 +23,7 @@ function EventCardSkeleton() {
   return (
     <Card className="flex flex-col h-full">
       <CardHeader className="p-0">
-        <Skeleton className="aspect-[3/2] w-full rounded-t-lg" />
+        <Skeleton className="aspect-[4/3] w-full rounded-t-lg" />
       </CardHeader>
       <CardContent className="p-6 flex-1">
         <Skeleton className="h-6 w-3/4 mb-2" />
