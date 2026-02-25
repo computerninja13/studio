@@ -1,6 +1,6 @@
 "use client";
 import { useFirebase } from "@/firebase";
-import { doc, onSnapshot } from 'firebase/firestore';
+import { doc, getDoc } from 'firebase/firestore';
 import Image from "next/image";
 import { notFound, useParams } from "next/navigation";
 import {
@@ -54,22 +54,24 @@ export default function RuleDetailPage() {
     }
 
     setIsLoading(true);
-    const ruleRef = doc(firestore, 'rules', ruleId);
-
-    const unsubscribe = onSnapshot(ruleRef, (docSnap) => {
+    const fetchRule = async () => {
+      const ruleRef = doc(firestore, 'rules', ruleId);
+      try {
+        const docSnap = await getDoc(ruleRef);
         if (docSnap.exists()) {
             setRule({ id: docSnap.id, ...docSnap.data() } as RuleAndTip & { id: string });
         } else {
             setRule(null);
         }
-        setIsLoading(false);
-    }, (err) => {
+      } catch (err: any) {
         console.error("Error fetching rule:", err);
         setError(err);
+      } finally {
         setIsLoading(false);
-    });
-
-    return () => unsubscribe();
+      }
+    };
+    
+    fetchRule();
 }, [firestore, ruleId]);
 
 
@@ -102,14 +104,14 @@ export default function RuleDetailPage() {
       </div>
       <Card className="overflow-hidden">
         {rule.image && (
-            <div className="relative w-full aspect-video">
+            <div className="relative w-full">
               <Image
                 alt={rule.title}
-                className="object-cover"
+                className="w-full h-auto object-cover"
                 src={rule.image}
                 data-ai-hint={rule.imageHint}
-                fill
-                sizes="(max-width: 768px) 100vw, 50vw"
+                width={800}
+                height={600}
               />
             </div>
         )}
