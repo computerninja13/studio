@@ -1,4 +1,3 @@
-
 "use client";
 import { useDoc, useFirebase, useMemoFirebase } from "@/firebase";
 import { doc } from 'firebase/firestore';
@@ -52,6 +51,8 @@ export default function RuleDetailPage() {
   if (!rule) {
     notFound();
   }
+  
+  const processedDescription = rule.description ? rule.description.replace(/\n/g, '<br />') : '';
 
   return (
     <>
@@ -85,10 +86,10 @@ export default function RuleDetailPage() {
             </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          {rule.description && typeof rule.description === 'string' ? (
+          {processedDescription ? (
             <div
               className="prose max-w-none prose-sm text-foreground/90 prose-p:my-2 prose-li:my-1"
-              dangerouslySetInnerHTML={{ __html: rule.description }}
+              dangerouslySetInnerHTML={{ __html: processedDescription }}
             />
           ) : (
             <p className="text-muted-foreground">No description provided for this rule.</p>
