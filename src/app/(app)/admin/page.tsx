@@ -43,6 +43,8 @@ import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
 import { collection, query, where, doc, getDocs, orderBy, writeBatch, setDoc, deleteDoc, serverTimestamp, addDoc } from "firebase/firestore";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { User } from "@/context/user-context";
+import dynamic from "next/dynamic";
+import 'react-quill/dist/quill.snow.css';
 
 
 export default function AdminPage() {
@@ -111,6 +113,7 @@ export default function AdminPage() {
   
   const [isNotifyEventDialogOpen, setIsNotifyEventDialogOpen] = useState(false);
   const [eventToSend, setEventToSend] = useState<Event | null>(null);
+  const ReactQuill = useMemo(() => dynamic(() => import('react-quill'), { ssr: false }), []);
 
   // Firestore Queries
   const pendingAlertsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, "alerts"), where("approved", "==", false), orderBy("timestamp", "desc")) : null, [firestore]);
@@ -1277,9 +1280,14 @@ export default function AdminPage() {
                                   <Input id="rule-title" value={currentRuleData.title} onChange={(e) => setCurrentRuleData({ ...currentRuleData, title: e.target.value })} />
                               </div>
                               <div className="space-y-2">
-                                  <Label htmlFor="rule-description">Description</Label>
-                                  <Textarea id="rule-description" value={currentRuleData.description} onChange={(e) => setCurrentRuleData({ ...currentRuleData, description: e.target.value })} rows={5} />
-                                  <p className="text-xs text-muted-foreground">You can use basic HTML for formatting, like &lt;b&gt;bold&lt;/b&gt;, &lt;i&gt;italics&lt;/i&gt;, and &lt;ul&gt;&lt;li&gt;lists&lt;/li&gt;&lt;/ul&gt;.</p>
+                                  <Label>Description</Label>
+                                  <div className="bg-card rounded-md">
+                                    <ReactQuill 
+                                      theme="snow"
+                                      value={currentRuleData.description || ''}
+                                      onChange={(value) => setCurrentRuleData({ ...currentRuleData, description: value })}
+                                    />
+                                  </div>
                               </div>
                               <div className="space-y-2">
                                   <Label>Image (Optional)</Label>
@@ -1569,6 +1577,7 @@ export default function AdminPage() {
     </div>
   );
 }
+
 
 
 
