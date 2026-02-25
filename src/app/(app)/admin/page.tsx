@@ -1145,7 +1145,7 @@ export default function AdminPage() {
                             <div className="space-y-2">
                                 <Label>Image (Optional)</Label>
                                 {currentEventData.image ? (
-                                    <div className="relative aspect-video w-full rounded-md bg-muted">
+                                    <div className="relative w-full h-64 rounded-md bg-muted">
                                         <Image
                                             src={currentEventData.image}
                                             alt="Event preview"
@@ -1569,6 +1569,7 @@ export default function AdminPage() {
     </div>
   );
 }
+
 
 
 
