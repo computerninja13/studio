@@ -32,7 +32,7 @@ import { useUser } from "@/context/user-context";
 import { Skeleton } from '@/components/ui/skeleton';
 import { useMemo } from 'react';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
-import { collection, query, where, orderBy, limit } from 'firebase/firestore';
+import { collection, query, where, orderBy, limit, Timestamp } from 'firebase/firestore';
 import type { User } from '@/context/user-context';
 
 function DashboardSkeleton() {
@@ -54,16 +54,29 @@ function DashboardSkeleton() {
 }
 
 function FullDashboardView({ stats, recentAlerts }: { stats: { residents: number; events: number; newsletters: number; alerts: number; }; recentAlerts: Alert[] | null; }) {
-  const getAlertDate = (timestamp: any) => {
-    if (!timestamp) return "Pending...";
-    if (typeof timestamp.toDate === 'function') {
-        return timestamp.toDate().toLocaleDateString();
+  const getAlertDate = (timestamp: any): string => {
+    if (!timestamp) {
+      return "Pending...";
     }
-    const date = new Date(timestamp);
-    if (isNaN(date.getTime())) {
-        return "Invalid Date";
+    // Most reliable: check for Firestore Timestamp object
+    if (timestamp instanceof Timestamp) {
+      return timestamp.toDate().toLocaleDateString();
     }
-    return date.toLocaleDateString();
+    // Fallback for object with toDate method (older SDK versions or different structures)
+    if (timestamp && typeof timestamp.toDate === 'function') {
+      return timestamp.toDate().toLocaleDateString();
+    }
+    // Fallback for string or number representation
+    try {
+      const date = new Date(timestamp);
+      // Check if the created date is valid
+      if (!isNaN(date.getTime())) {
+        return date.toLocaleDateString();
+      }
+    } catch (e) {
+      // The constructor failed, fall through to invalid
+    }
+    return "Invalid Date";
   };
   
   return (

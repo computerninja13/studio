@@ -38,7 +38,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
 import { useUser } from "@/context/user-context";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { collection, addDoc, query, where, orderBy, doc, deleteDoc, serverTimestamp } from "firebase/firestore";
+import { collection, addDoc, query, where, orderBy, doc, deleteDoc, serverTimestamp, Timestamp } from "firebase/firestore";
 import { Skeleton } from "@/components/ui/skeleton";
 
 function AlertSkeleton() {
@@ -159,18 +159,29 @@ function AlertsPageContents() {
     }
   }
 
-  const getAlertDate = (timestamp: any) => {
-    if (!timestamp) return "Pending...";
-    // Check for Firestore Timestamp
-    if (typeof timestamp.toDate === 'function') {
-        return timestamp.toDate().toLocaleDateString();
+  const getAlertDate = (timestamp: any): string => {
+    if (!timestamp) {
+      return "Pending...";
     }
-    // Handle ISO string from older data or local creation
-    const date = new Date(timestamp);
-    if (isNaN(date.getTime())) {
-        return "Invalid Date";
+    // Most reliable: check for Firestore Timestamp object
+    if (timestamp instanceof Timestamp) {
+      return timestamp.toDate().toLocaleDateString();
     }
-    return date.toLocaleDateString();
+    // Fallback for object with toDate method (older SDK versions or different structures)
+    if (timestamp && typeof timestamp.toDate === 'function') {
+      return timestamp.toDate().toLocaleDateString();
+    }
+    // Fallback for string or number representation
+    try {
+      const date = new Date(timestamp);
+      // Check if the created date is valid
+      if (!isNaN(date.getTime())) {
+        return date.toLocaleDateString();
+      }
+    } catch (e) {
+      // The constructor failed, fall through to invalid
+    }
+    return "Invalid Date";
   };
 
   const getBadgeVariant = (category: string) => {
@@ -286,15 +297,13 @@ function AlertsPageContents() {
             className="overflow-hidden transform transition-all duration-300 hover:shadow-xl hover:scale-105 flex flex-col"
           >
             {alert.image && (
-              <div className="relative w-full overflow-hidden">
+              <div className="relative w-full aspect-[4/3] overflow-hidden">
                 <Image
                   alt={alert.title}
                   className="object-cover"
                   src={alert.image}
                   data-ai-hint={alert.imageHint}
-                  width={800}
-                  height={600}
-                  style={{ width: '100%', height: 'auto' }}
+                  fill
                 />
               </div>
             )}
