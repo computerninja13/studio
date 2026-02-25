@@ -2,6 +2,8 @@
 @tailwind components;
 @tailwind utilities;
 
+@import 'suneditor/dist/css/suneditor.min.css';
+
 body {
   font-family: var(--font-body), sans-serif;
 }
