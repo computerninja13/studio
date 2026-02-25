@@ -1,4 +1,3 @@
-
 "use client";
 import { useDoc, useFirebase, useMemoFirebase } from "@/firebase";
 import { doc } from 'firebase/firestore';
@@ -10,7 +9,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { ArrowLeft, FileText, ImageIcon } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -75,6 +74,7 @@ export default function RuleDetailPage() {
                 src={rule.image}
                 data-ai-hint={rule.imageHint}
                 fill
+                sizes="(max-width: 768px) 100vw, 50vw"
               />
             </div>
         )}
@@ -84,10 +84,9 @@ export default function RuleDetailPage() {
             </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-            <div
-            className="prose dark:prose-invert max-w-none text-muted-foreground"
-            dangerouslySetInnerHTML={{ __html: rule.description || "" }}
-            />
+            <div className="text-muted-foreground" style={{ whiteSpace: "pre-wrap" }}>
+              {rule.description}
+            </div>
         </CardContent>
       </Card>
     </>
