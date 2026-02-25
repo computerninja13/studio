@@ -86,18 +86,3 @@ body {
     @apply bg-background text-foreground;
   }
 }
-
-/* Add styles for react-quill */
-.ql-toolbar {
-    @apply rounded-t-md border-input bg-card;
-}
-.ql-container {
-    @apply rounded-b-md border-input text-base;
-    min-height: 150px;
-}
-.ql-editor {
-    @apply text-base;
-}
-.ql-editor.ql-blank::before {
-    @apply text-muted-foreground not-italic;
-}

@@ -43,14 +43,6 @@ import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
 import { collection, query, where, doc, getDocs, orderBy, writeBatch, setDoc, deleteDoc, serverTimestamp, addDoc } from "firebase/firestore";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { User } from "@/context/user-context";
-import dynamic from 'next/dynamic';
-import 'react-quill/dist/quill.snow.css';
-
-const ReactQuill = dynamic(() => import('react-quill'), { 
-  ssr: false,
-  loading: () => <Skeleton className="h-[150px] rounded-md" />
-});
-
 
 export default function AdminPage() {
   const { toast } = useToast();
@@ -1284,14 +1276,14 @@ export default function AdminPage() {
                                   <Input id="rule-title" value={currentRuleData.title} onChange={(e) => setCurrentRuleData({ ...currentRuleData, title: e.target.value })} />
                               </div>
                               <div className="space-y-2">
-                                  <Label>Description</Label>
-                                    <div className="bg-card rounded-md">
-                                    <ReactQuill
-                                      theme="snow"
-                                      value={currentRuleData.description || ''}
-                                      onChange={(value) => setCurrentRuleData({ ...currentRuleData, description: value })}
-                                    />
-                                    </div>
+                                <Label htmlFor="rule-description">Description</Label>
+                                <Textarea
+                                    id="rule-description"
+                                    value={currentRuleData.description}
+                                    onChange={(e) => setCurrentRuleData({ ...currentRuleData, description: e.target.value })}
+                                    rows={5}
+                                    placeholder="Use HTML for formatting (e.g., <b>bold</b>)."
+                                />
                               </div>
                               <div className="space-y-2">
                                   <Label>Image (Optional)</Label>
@@ -1581,6 +1573,7 @@ export default function AdminPage() {
     </div>
   );
 }
+
 
 
 
