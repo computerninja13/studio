@@ -18,7 +18,10 @@ import type { RuleAndTip } from "@/context/residents-context";
 import { Skeleton } from "@/components/ui/skeleton";
 
 // Function to create a plain text excerpt from HTML
-const createExcerpt = (html: string, length = 150) => {
+const createExcerpt = (html: unknown, length = 150) => {
+  if (typeof html !== 'string') {
+    return ''; // Guard against non-string inputs
+  }
   const text = html.replace(/<[^>]+>/g, ''); // Strip HTML tags
   if (text.length <= length) return text;
   return text.substring(0, length) + '...';
