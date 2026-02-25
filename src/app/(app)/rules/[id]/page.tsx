@@ -104,7 +104,7 @@ export default function RuleDetailPage() {
       </div>
       <Card className="overflow-hidden">
         {rule.image && (
-            <div className="relative w-full">
+            <div className="relative w-full max-w-2xl mx-auto my-6 rounded-lg overflow-hidden">
               <Image
                 alt={rule.title}
                 className="w-full h-auto object-cover"
