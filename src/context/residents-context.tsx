@@ -11,7 +11,7 @@ export type Alert = {
     authorPhone?: string;
     category: string;
     title: string;
-    timestamp: string;
+    timestamp: any;
     description: string;
     image?: string | null;
     imageHint?: string;

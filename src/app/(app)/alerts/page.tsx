@@ -38,7 +38,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
 import { useUser } from "@/context/user-context";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { collection, addDoc, query, where, orderBy, doc, deleteDoc } from "firebase/firestore";
+import { collection, addDoc, query, where, orderBy, doc, deleteDoc, serverTimestamp } from "firebase/firestore";
 import { Skeleton } from "@/components/ui/skeleton";
 
 function AlertSkeleton() {
@@ -128,7 +128,7 @@ function AlertsPageContents() {
             image: newAlert.image,
             imageHint: newAlert.imageHint,
             approved: false,
-            timestamp: new Date().toISOString(),
+            timestamp: serverTimestamp(),
         });
 
         toast({
@@ -158,6 +158,20 @@ function AlertsPageContents() {
         toast({ title: "Deletion Failed", description: "Could not delete the alert.", variant: "destructive" });
     }
   }
+
+  const getAlertDate = (timestamp: any) => {
+    if (!timestamp) return "Pending...";
+    // Check for Firestore Timestamp
+    if (typeof timestamp.toDate === 'function') {
+        return timestamp.toDate().toLocaleDateString();
+    }
+    // Handle ISO string from older data or local creation
+    const date = new Date(timestamp);
+    if (isNaN(date.getTime())) {
+        return "Invalid Date";
+    }
+    return date.toLocaleDateString();
+  };
 
   const getBadgeVariant = (category: string) => {
     switch (category) {
@@ -272,13 +286,15 @@ function AlertsPageContents() {
             className="overflow-hidden transform transition-all duration-300 hover:shadow-xl hover:scale-105 flex flex-col"
           >
             {alert.image && (
-              <div className="aspect-[4/3] relative">
+              <div className="relative w-full overflow-hidden">
                 <Image
                   alt={alert.title}
                   className="object-cover"
                   src={alert.image}
                   data-ai-hint={alert.imageHint}
-                  fill
+                  width={800}
+                  height={600}
+                  style={{ width: '100%', height: 'auto' }}
                 />
               </div>
             )}
@@ -292,7 +308,7 @@ function AlertsPageContents() {
                 </Badge>
               </div>
               <CardDescription>
-                Posted on {new Date(alert.timestamp).toLocaleDateString()}
+                Posted on {getAlertDate(alert.timestamp)}
               </CardDescription>
             </CardHeader>
             <CardContent className="flex-1 space-y-4">

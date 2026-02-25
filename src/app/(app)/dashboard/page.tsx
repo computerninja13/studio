@@ -54,6 +54,18 @@ function DashboardSkeleton() {
 }
 
 function FullDashboardView({ stats, recentAlerts }: { stats: { residents: number; events: number; newsletters: number; alerts: number; }; recentAlerts: Alert[] | null; }) {
+  const getAlertDate = (timestamp: any) => {
+    if (!timestamp) return "Pending...";
+    if (typeof timestamp.toDate === 'function') {
+        return timestamp.toDate().toLocaleDateString();
+    }
+    const date = new Date(timestamp);
+    if (isNaN(date.getTime())) {
+        return "Invalid Date";
+    }
+    return date.toLocaleDateString();
+  };
+  
   return (
       <div
         className="flex flex-1 rounded-lg border border-dashed shadow-sm"
@@ -153,7 +165,7 @@ function FullDashboardView({ stats, recentAlerts }: { stats: { residents: number
                                     {alert.category}
                                 </Badge>
                             </TableCell>
-                            <TableCell className="text-right">{new Date(alert.timestamp).toLocaleDateString()}</TableCell>
+                            <TableCell className="text-right">{getAlertDate(alert.timestamp)}</TableCell>
                         </TableRow>
                       ))
                     ) : (
