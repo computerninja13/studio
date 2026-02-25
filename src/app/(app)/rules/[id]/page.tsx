@@ -1,3 +1,4 @@
+
 "use client";
 import { useDoc, useFirebase, useMemoFirebase } from "@/firebase";
 import { doc } from 'firebase/firestore';
@@ -86,7 +87,7 @@ export default function RuleDetailPage() {
         <CardContent className="space-y-4">
           {rule.description && typeof rule.description === 'string' ? (
             <div
-              className="prose-sm"
+              className="prose max-w-none prose-sm text-foreground/90 prose-p:my-2 prose-li:my-1"
               dangerouslySetInnerHTML={{ __html: rule.description }}
             />
           ) : (

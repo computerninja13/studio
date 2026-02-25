@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -20,7 +21,9 @@ import Image from "next/image";
 function RuleCardSkeleton() {
     return (
         <Card className="flex flex-col h-full">
-            <Skeleton className="aspect-video w-full" />
+            <div className="aspect-video w-full bg-muted flex items-center justify-center rounded-t-lg">
+                <Gavel className="w-16 h-16 text-muted-foreground/30" />
+            </div>
             <CardHeader>
                 <Skeleton className="h-6 w-3/4" />
             </CardHeader>
@@ -40,6 +43,16 @@ export default function RulesAndTipsPage() {
   const rulesQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'rules'), orderBy('title')) : null, [firestore]);
   const { data: rulesAndTips, isLoading } = useCollection<RuleAndTip>(rulesQuery);
   
+  // A safe function to create a text-only preview.
+  const createPreview = (htmlString: string | null | undefined) => {
+    if (!htmlString || typeof htmlString !== 'string') {
+      return "";
+    }
+    // Strip HTML tags and limit to 150 characters.
+    const plainText = htmlString.replace(/<[^>]*>?/gm, '');
+    return plainText.length > 150 ? `${plainText.substring(0, 150)}...` : plainText;
+  }
+
   return (
     <>
       <div className="flex items-center">
@@ -62,7 +75,7 @@ export default function RulesAndTipsPage() {
                     />
                 </div>
               ) : (
-                <div className="aspect-video w-full bg-muted flex items-center justify-center">
+                <div className="aspect-video w-full bg-muted flex items-center justify-center rounded-t-lg">
                     <Gavel className="w-16 h-16 text-muted-foreground/30" />
                 </div>
               )}
@@ -70,12 +83,9 @@ export default function RulesAndTipsPage() {
                 <CardTitle className="font-headline tracking-tight text-xl">{rule.title}</CardTitle>
               </CardHeader>
               <CardContent className="flex-1">
-                {rule.description && (
-                    <p className="text-sm text-muted-foreground line-clamp-3">
-                        {/* Strip HTML for the preview */}
-                        {rule.description.replace(/<[^>]*>?/gm, '')}
-                    </p>
-                )}
+                <p className="text-sm text-muted-foreground line-clamp-3">
+                    {createPreview(rule.description)}
+                </p>
               </CardContent>
               <CardFooter className="p-4 bg-muted/50">
                 <Button as="div" className="w-full" variant="outline">
