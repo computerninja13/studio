@@ -1145,15 +1145,15 @@ export default function AdminPage() {
                             <div className="space-y-2">
                                 <Label>Image (Optional)</Label>
                                 {currentEventData.image ? (
-                                    <div className="relative w-full">
-                                        <Image 
-                                            src={currentEventData.image} 
-                                            alt="Event preview" 
-                                            width={800} 
-                                            height={600} 
-                                            className="w-full h-auto rounded-md object-contain"
+                                    <div className="relative aspect-video w-full rounded-md bg-muted">
+                                        <Image
+                                            src={currentEventData.image}
+                                            alt="Event preview"
+                                            fill
+                                            sizes="40rem"
+                                            className="rounded-md object-contain"
                                         />
-                                        <Button variant="destructive" size="sm" className="absolute top-2 right-2" onClick={handleRemoveEventImage}>Remove</Button>
+                                        <Button variant="destructive" size="sm" className="absolute top-2 right-2 z-10" onClick={handleRemoveEventImage}>Remove</Button>
                                     </div>
                                 ) : (
                                     <Button variant="outline" className="w-full" onClick={() => eventImageInputRef.current?.click()}>
@@ -1569,6 +1569,7 @@ export default function AdminPage() {
     </div>
   );
 }
+
 
 
 
