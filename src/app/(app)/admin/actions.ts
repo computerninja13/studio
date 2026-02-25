@@ -3,6 +3,7 @@
 
 import { sendEmail } from '@/ai/flows/send-email-flow';
 import type { PendingAlert, Newsletter, Event } from '@/context/residents-context';
+import { format } from 'date-fns';
 
 export async function sendWelcomeEmail(to: string, name: string) {
   const baseUrl = process.env.APP_BASE_URL || 'http://localhost:3000';
@@ -76,13 +77,14 @@ export async function sendEventNotification(bcc: string[], event: Event) {
     const subject = `New Event: ${event.title}`;
     const baseUrl = process.env.APP_BASE_URL || 'http://localhost:3000';
     const eventUrl = `${baseUrl}/?redirect=/events/${event.id}`;
-    const text = `A new neighborhood event has been announced: "${event.title}"!\n\nWhen: ${event.date} at ${event.time}\nWhere: ${event.location}\n\nFind out more and see details here: ${eventUrl}\n\nTo unsubscribe from these notifications, please update your settings in the Silver Lake Portal.`;
+    const formattedDate = format(new Date(event.date.replace(/-/g, '/')), 'MM-dd-yyyy');
+    const text = `A new neighborhood event has been announced: "${event.title}"!\n\nWhen: ${formattedDate} at ${event.time}\nWhere: ${event.location}\n\nFind out more and see details here: ${eventUrl}\n\nTo unsubscribe from these notifications, please update your settings in the Silver Lake Portal.`;
     const html = `
         <h2>New Neighborhood Event: ${event.title}</h2>
         <p>A new event has been added to the calendar!</p>
         <ul>
             <li><strong>What:</strong> ${event.title}</li>
-            <li><strong>When:</strong> ${event.date} at ${event.time}</li>
+            <li><strong>When:</strong> ${formattedDate} at ${event.time}</li>
             <li><strong>Where:</strong> ${event.location}</li>
         </ul>
         <p>You can find more details and add it to your calendar by clicking the link below:</p>
