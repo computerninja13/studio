@@ -170,7 +170,6 @@ function AlertsPageContents() {
       return timestamp.toDate().toLocaleDateString();
     }
     try {
-      // Handle cases where timestamp might be a string from Firestore
       const date = new Date(timestamp);
       if (!isNaN(date.getTime())) {
         return date.toLocaleDateString();
@@ -294,13 +293,13 @@ function AlertsPageContents() {
             className="overflow-hidden transform transition-all duration-300 hover:shadow-xl hover:scale-105 flex flex-col"
           >
             {alert.image && (
-              <div className="relative w-full overflow-hidden rounded-t-lg">
+              <div className="relative w-full overflow-hidden rounded-t-lg aspect-[4/3]">
                 <Image
                   alt={alert.title}
                   src={alert.image}
                   data-ai-hint={alert.imageHint}
-                  width={600}
-                  height={450}
+                  fill
+                  className="object-cover"
                 />
               </div>
             )}
