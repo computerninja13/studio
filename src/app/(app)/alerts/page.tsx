@@ -163,23 +163,19 @@ function AlertsPageContents() {
     if (!timestamp) {
       return "Pending...";
     }
-    // Most reliable: check for Firestore Timestamp object
     if (timestamp instanceof Timestamp) {
       return timestamp.toDate().toLocaleDateString();
     }
-    // Fallback for object with toDate method (older SDK versions or different structures)
     if (timestamp && typeof timestamp.toDate === 'function') {
       return timestamp.toDate().toLocaleDateString();
     }
-    // Fallback for string or number representation
     try {
       const date = new Date(timestamp);
-      // Check if the created date is valid
       if (!isNaN(date.getTime())) {
         return date.toLocaleDateString();
       }
     } catch (e) {
-      // The constructor failed, fall through to invalid
+      // Fall through to invalid
     }
     return "Invalid Date";
   };
@@ -297,13 +293,15 @@ function AlertsPageContents() {
             className="overflow-hidden transform transition-all duration-300 hover:shadow-xl hover:scale-105 flex flex-col"
           >
             {alert.image && (
-              <div className="relative w-full aspect-[4/3] overflow-hidden">
+              <div className="relative w-full overflow-hidden rounded-t-lg">
                 <Image
                   alt={alert.title}
                   className="object-cover"
                   src={alert.image}
                   data-ai-hint={alert.imageHint}
-                  fill
+                  width={800}
+                  height={600}
+                  style={{ width: '100%', height: 'auto' }}
                 />
               </div>
             )}
