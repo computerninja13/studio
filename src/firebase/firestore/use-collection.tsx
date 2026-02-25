@@ -83,12 +83,9 @@ export function useCollection<T = any>(
         setIsLoading(false);
       },
       (error: FirestoreError) => {
-        // DIAGNOSTIC CHANGE: Log the raw error and throw it directly.
-        console.error("RAW useCollection Error:", error);
         setError(error);
         setData(null);
         setIsLoading(false);
-        throw error; // Throw the raw error to be caught by Next.js
       }
     );
 
