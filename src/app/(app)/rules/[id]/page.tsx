@@ -84,10 +84,13 @@ export default function RuleDetailPage() {
             </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-            <div 
-              className="text-muted-foreground" 
-              dangerouslySetInnerHTML={{ __html: rule.description || '' }}
-            />
+            <div className="border-2 border-dashed border-destructive p-4 rounded-md">
+              <h3 className="font-bold text-lg mb-2">Troubleshooting Information</h3>
+              <p className="text-sm text-muted-foreground mb-4">The page was crashing. To help diagnose the issue, please copy the content below and provide it in your next message.</p>
+              <pre className="text-xs bg-muted p-4 rounded-md overflow-x-auto whitespace-pre-wrap font-mono">
+                {JSON.stringify(rule.description, null, 2)}
+              </pre>
+            </div>
         </CardContent>
       </Card>
     </>
