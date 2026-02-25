@@ -14,6 +14,7 @@ import { ArrowLeft, FileText, ImageIcon } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { RuleAndTip } from "@/context/residents-context";
 
 function RuleDetailSkeleton() {
   return (
@@ -42,7 +43,7 @@ export default function RuleDetailPage() {
   const { firestore } = useFirebase();
   const ruleId = Array.isArray(params.id) ? params.id[0] : params.id;
   const ruleRef = useMemoFirebase(() => firestore && ruleId ? doc(firestore, 'rules', ruleId) : null, [firestore, ruleId]);
-  const { data: rule, isLoading } = useDoc(ruleRef);
+  const { data: rule, isLoading } = useDoc<RuleAndTip>(ruleRef);
 
   if (isLoading) {
     return <RuleDetailSkeleton />;
@@ -85,7 +86,7 @@ export default function RuleDetailPage() {
         <CardContent className="space-y-4">
             <div
             className="prose dark:prose-invert max-w-none text-muted-foreground"
-            dangerouslySetInnerHTML={{ __html: rule.description }}
+            dangerouslySetInnerHTML={{ __html: rule.description || "" }}
             />
         </CardContent>
       </Card>
