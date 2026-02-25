@@ -1,6 +1,6 @@
 "use client";
-import { useDoc, useFirebase, useMemoFirebase } from "@/firebase";
-import { doc } from 'firebase/firestore';
+import { useFirebase } from "@/firebase";
+import { doc, onSnapshot } from 'firebase/firestore';
 import Image from "next/image";
 import { notFound, useParams } from "next/navigation";
 import {
@@ -14,6 +14,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { RuleAndTip } from "@/context/residents-context";
+import { useEffect, useState } from "react";
 
 function RuleDetailSkeleton() {
   return (
@@ -41,14 +42,42 @@ export default function RuleDetailPage() {
   const params = useParams();
   const { firestore } = useFirebase();
   const ruleId = Array.isArray(params.id) ? params.id[0] : params.id;
-  const ruleRef = useMemoFirebase(() => firestore && ruleId ? doc(firestore, 'rules', ruleId) : null, [firestore, ruleId]);
-  const { data: rule, isLoading } = useDoc<RuleAndTip>(ruleRef);
+  
+  const [rule, setRule] = useState<(RuleAndTip & { id: string }) | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<Error | null>(null);
+
+  useEffect(() => {
+    if (!firestore || !ruleId) {
+        setIsLoading(false);
+        return;
+    }
+
+    setIsLoading(true);
+    const ruleRef = doc(firestore, 'rules', ruleId);
+
+    const unsubscribe = onSnapshot(ruleRef, (docSnap) => {
+        if (docSnap.exists()) {
+            setRule({ id: docSnap.id, ...docSnap.data() } as RuleAndTip & { id: string });
+        } else {
+            setRule(null);
+        }
+        setIsLoading(false);
+    }, (err) => {
+        console.error("Error fetching rule:", err);
+        setError(err);
+        setIsLoading(false);
+    });
+
+    return () => unsubscribe();
+}, [firestore, ruleId]);
+
 
   if (isLoading) {
     return <RuleDetailSkeleton />;
   }
 
-  if (!rule) {
+  if (error || !rule) {
     notFound();
   }
   
