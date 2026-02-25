@@ -84,9 +84,10 @@ export default function RuleDetailPage() {
             </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-            <div className="text-muted-foreground" style={{ whiteSpace: "pre-wrap" }}>
-              {rule.description}
-            </div>
+            <div 
+              className="text-muted-foreground" 
+              dangerouslySetInnerHTML={{ __html: rule.description || '' }}
+            />
         </CardContent>
       </Card>
     </>
