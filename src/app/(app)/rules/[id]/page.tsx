@@ -52,7 +52,11 @@ export default function RuleDetailPage() {
     notFound();
   }
   
-  const processedDescription = rule.description ? rule.description.replace(/\n/g, '<br />') : '';
+  let processedDescription = '';
+  // This robust check prevents crashes if the description is not a string.
+  if (typeof rule.description === 'string' && rule.description) {
+      processedDescription = rule.description.replace(/\n/g, '<br />');
+  }
 
   return (
     <>
