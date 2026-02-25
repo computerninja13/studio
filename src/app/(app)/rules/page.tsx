@@ -19,8 +19,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 // Function to create a plain text excerpt from HTML
 const createExcerpt = (html: unknown, length = 150) => {
-  if (typeof html !== 'string') {
-    return ''; // Guard against non-string inputs
+  // Guard against null, undefined, or non-string inputs
+  if (!html || typeof html !== 'string') {
+    return '';
   }
   const text = html.replace(/<[^>]+>/g, ''); // Strip HTML tags
   if (text.length <= length) return text;
