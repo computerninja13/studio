@@ -71,7 +71,7 @@ service cloud.firestore {
     
     // Lock down the admins collection from client-side changes for security.
     match /admins/{adminId} {
-      allow read, write: if false;
+      allow write: if false;
     }
 
     match /alerts/{alertId} {
