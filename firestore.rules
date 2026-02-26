@@ -4,17 +4,23 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // This function is the ONLY reliable way to check for admin status during a write operation.
+    // This function is the ONLY reliable way to check for admin status.
     // It checks for the existence of a document in a separate /admins collection.
     function isAdmin() {
       return request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
+    // This function checks if a user's account has been approved.
+    function isApproved() {
+      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.approved == true;
+    }
+
     match /users/{userId} {
+      // Any authenticated user can read profiles (for the directory).
       allow read: if request.auth != null;
 
-      // Allow write if user is admin OR if user is writing to their own document.
-      // This covers create, update, and delete for admins, and update/delete for users on their own doc.
+      // An admin can write to any user document.
+      // A user can only write to their own document.
       allow write: if isAdmin() || request.auth.uid == userId;
     }
 
@@ -25,65 +31,44 @@ service cloud.firestore {
     
     // A separate collection to reliably check for admin status.
     match /admins/{userId} {
-      // Allow any client to read the list of admins. This is safe as it only contains UIDs.
-      // This ensures the isAdmin() function will always have permission to read.
+      // It MUST be readable by anyone for the exists() call in isAdmin() to work reliably.
+      // This is secure as it only contains UIDs.
       allow read: if true;
-      // Only allow existing admins to add or remove other admins.
+      // Only existing admins can add or remove other admins.
       allow write: if isAdmin();
     }
 
     match /events/{eventId} {
-      allow read: if (
-        request.auth != null &&
-        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.approved == true
-      ) || isAdmin();
+      allow read: if isApproved() || isAdmin();
       allow write: if isAdmin();
     }
 
     match /newsletters/{newsletterId} {
-       allow read: if (
-        request.auth != null &&
-        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.approved == true
-      ) || isAdmin();
-      allow write: if isAdmin();
+       allow read: if isApproved() || isAdmin();
+       allow write: if isAdmin();
     }
 
     match /rules/{ruleId} {
-       allow read: if (
-        request.auth != null &&
-        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.approved == true
-      ) || isAdmin();
-      allow write: if isAdmin();
+       allow read: if isApproved() || isAdmin();
+       allow write: if isAdmin();
     }
 
     match /boardMembers/{memberId} {
-       allow read: if (
-        request.auth != null &&
-        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.approved == true
-      ) || isAdmin();
-      allow write: if isAdmin();
+       allow read: if isApproved() || isAdmin();
+       allow write: if isAdmin();
     }
 
     match /alerts/{alertId} {
-      allow read: if (
-        request.auth != null &&
-        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.approved == true
-      ) || isAdmin();
+      allow read: if isApproved() || isAdmin();
 
-      allow create: if request.auth != null &&
-                       exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-                       get(/databases/$(database)/documents/users/$(request.auth.uid)).data.approved == true;
+      // Any approved user can create an alert.
+      allow create: if isApproved();
 
+      // Only admins can approve (update) an alert.
       allow update: if isAdmin();
         
-      allow delete: if isAdmin() || (
-        request.auth != null && resource.data.authorId == request.auth.uid
-      );
+      // An admin can delete any alert. A user can only delete their own.
+      allow delete: if isAdmin() || (request.auth != null && resource.data.authorId == request.auth.uid);
     }
   }
 }
