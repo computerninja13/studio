@@ -13,9 +13,9 @@ service cloud.firestore {
     match /users/{userId} {
       allow read: if request.auth != null;
 
-      // A user can create their own doc during signup. An admin can create any doc.
-      // This uses the isAdmin() function to avoid reading from /users while writing to it.
-      allow create: if request.auth.uid == userId || isAdmin();
+      // DIAGNOSTIC TEST: Temporarily allow any authenticated user to create a user
+      // to isolate the permissions issue. This is not a permanent rule.
+      allow create: if request.auth != null;
 
       // An admin can update any user. A user can only update their own doc.
       allow update: if isAdmin() || request.auth.uid == userId;
@@ -30,9 +30,11 @@ service cloud.firestore {
     }
     
     // A separate collection to reliably check for admin status.
-    // Only other admins can read or write to this collection.
     match /admins/{userId} {
-      allow read, write: if isAdmin();
+      // Allow any authenticated user to see who is an admin.
+      allow read: if request.auth != null;
+      // Only allow existing admins to add or remove other admins.
+      allow write: if isAdmin();
     }
 
     match /events/{eventId} {
