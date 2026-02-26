@@ -44,8 +44,6 @@ import { collection, query, where, doc, getDocs, orderBy, writeBatch, setDoc, de
 import { Skeleton } from "@/components/ui/skeleton";
 import type { User } from "@/context/user-context";
 import dynamic from 'next/dynamic';
-import { errorEmitter } from "@/firebase/error-emitter";
-import { FirestorePermissionError } from "@/firebase/errors";
 
 const SunEditor = dynamic(() => import("suneditor-react"), {
   ssr: false,
@@ -770,7 +768,7 @@ export default function AdminPage() {
       setManagedUserData(initialManagedUserState);
   };
 
-  const handleSaveManagedUser = () => {
+  const handleSaveManagedUser = async () => {
     if (!firestore || !auth.currentUser) {
         toast({ title: "Error", description: "Firestore not available or user not logged in.", variant: "destructive"});
         return;
@@ -791,25 +789,23 @@ export default function AdminPage() {
         phone: managedUserData.phone || null,
     };
     
-    setDoc(newResidentRef, residentPayload)
-      .then(() => {
+    try {
+        await setDoc(newResidentRef, residentPayload);
         toast({
             title: "Offline Resident Added",
             description: `${residentPayload.name} has been successfully added to the directory.`
         });
         closeManagedUserDialog();
-      })
-      .catch((serverError) => {
-          console.error("Error saving managed user:", serverError);
-          toast({
-            title: "Permission Denied",
-            description: "Could not save the new resident. Check security rules and ensure you have the correct admin role in your user document.",
-            variant: "destructive",
-          });
-      })
-      .finally(() => {
-          setIsSavingManagedUser(false);
-      });
+    } catch (serverError) {
+        console.error("Error saving managed user:", serverError);
+        toast({
+          title: "Save Failed",
+          description: "Could not save the new resident. Check Firestore rules and ensure you have admin permissions.",
+          variant: "destructive",
+        });
+    } finally {
+        setIsSavingManagedUser(false);
+    }
   };
 
 
