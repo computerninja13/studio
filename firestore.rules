@@ -4,66 +4,57 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    function isAdmin() {
+      return request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
     match /users/{userId} {
-      // Any authenticated user can read profiles (for the directory).
       allow read: if request.auth != null;
-
-      // A new user can create their own user document upon signup.
-      allow create: if request.auth != null && request.auth.uid == userId;
-
-      // An admin can update any user, and a user can update their own document.
-      allow update: if (request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid))) || (request.auth != null && request.auth.uid == userId);
-      
-      // An admin can delete any user, and a user can delete their own document.
-      allow delete: if (request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid))) || (request.auth != null && request.auth.uid == userId);
+      allow create: if request.auth.uid == userId;
+      allow update: if isAdmin() || request.auth.uid == userId;
+      allow delete: if isAdmin() || request.auth.uid == userId;
     }
     
     match /residents/{residentId} {
-      // Any authenticated user can read offline resident info for the directory.
       allow read: if request.auth != null;
-      // TEMPORARY DIAGNOSTIC: Allow any authenticated user to write.
-      allow write: if request.auth != null;
+      allow write: if isAdmin();
     }
 
     match /addresses/{addressId} {
       allow read: if request.auth != null;
-      allow write: if request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+      allow write: if isAdmin();
     }
     
-    // A separate collection to reliably check for admin status.
     match /admins/{userId} {
-      // This MUST be readable by anyone for the exists() call to work reliably.
-      // This is secure as it only contains UIDs.
       allow read: if true;
-      // Only existing admins can add or remove other admins.
-      allow write: if request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+      allow write: if isAdmin();
     }
 
     match /events/{eventId} {
       allow read: if request.auth != null;
-      allow write: if request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+      allow write: if isAdmin();
     }
 
     match /newsletters/{newsletterId} {
        allow read: if request.auth != null;
-       allow write: if request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+       allow write: if isAdmin();
     }
 
     match /rules/{ruleId} {
        allow read: if request.auth != null;
-       allow write: if request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+       allow write: if isAdmin();
     }
 
     match /boardMembers/{memberId} {
        allow read: if request.auth != null;
-       allow write: if request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+       allow write: if isAdmin();
     }
 
     match /alerts/{alertId} {
       allow read: if request.auth != null;
       allow create: if request.auth != null;
-      allow update: if request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
-      allow delete: if (request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid))) || (request.auth != null && resource.data.authorId == request.auth.uid);
+      allow update: if isAdmin();
+      allow delete: if isAdmin() || (request.auth != null && resource.data.authorId == request.auth.uid);
     }
   }
 }
