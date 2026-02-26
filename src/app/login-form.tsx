@@ -188,7 +188,7 @@ export function LoginForm() {
             )}
         </Button>
       </CardContent>
-      <CardFooter className="flex-col">
+      <CardFooter className="flex-col gap-2 pt-4">
         <p className="text-sm text-muted-foreground">
           Don&apos;t have an account?{" "}
           <Link
@@ -198,6 +198,12 @@ export function LoginForm() {
             Sign up
           </Link>
         </p>
+        <Link
+            href="/privacy-policy"
+            className="text-xs text-muted-foreground hover:underline"
+        >
+            Privacy Policy
+        </Link>
       </CardFooter>
     </Card>
   );

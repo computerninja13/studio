@@ -22,6 +22,7 @@ import {
   Card,
   CardContent,
   CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -177,14 +178,20 @@ export default function SignupPage() {
             </form>
           </Form>
         </CardContent>
-        <CardContent className="mt-4 text-center text-sm">
-          <p className="text-muted-foreground">
-            Already have an account?{" "}
-            <Link href="/" className="font-semibold text-primary hover:underline">
-              Log In
+        <CardFooter className="flex-col gap-2 pt-4">
+            <p className="text-sm text-muted-foreground">
+              Already have an account?{" "}
+              <Link href="/" className="font-semibold text-primary hover:underline">
+                Log In
+              </Link>
+            </p>
+            <Link
+                href="/privacy-policy"
+                className="text-xs text-muted-foreground hover:underline"
+            >
+                Privacy Policy
             </Link>
-          </p>
-        </CardContent>
+        </CardFooter>
       </Card>
     </div>
   );
