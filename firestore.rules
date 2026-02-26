@@ -4,24 +4,23 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function isAdmin() {
-      // An admin is a user whose UID exists as a document in the 'admins' collection.
-      // This is a simple, non-conflicting check.
-      return request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
-    }
-
     function isOwner(userId) {
       return request.auth != null && request.auth.uid == userId;
     }
     
     function isApprovedUser() {
-        // Safely check if a user is approved by reading their own document.
-        return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.approved == true;
+      // Safely check if a user is approved by reading their own document.
+      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.approved == true;
+    }
+
+    function isAdmin() {
+      // Admin check is now based on the 'role' field in the user's own document.
+      // The get() function does not re-trigger rule evaluation, so this is safe.
+      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
     match /users/{userId} {
-      // A user can always read their own document. isOwner() must be first to break dependency cycles.
-      // An admin can also read any user document.
+      // A user can always read their own document, or an admin can read any document.
       allow read: if isOwner(userId) || isAdmin();
       
       // Approved users can list other users for the directory.
@@ -69,8 +68,8 @@ service cloud.firestore {
        allow write: if isAdmin();
     }
     
-    // Lock down the admins collection from client-side changes for security.
     match /admins/{adminId} {
+      // This collection is no longer used for rule checks, but we'll keep it secure.
       allow write: if false;
     }
 
