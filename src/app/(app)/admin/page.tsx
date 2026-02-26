@@ -823,7 +823,7 @@ const handleSaveManagedUser = async () => {
                 notifications: { emailNotifications: false, notificationFrequency: "never" },
                 subscriptions: { newsletters: false, events: false, alerts: false },
                 email: managedUserData.email || `managed-${docRef.id.substring(0, 8)}@placeholder.user`,
-                phone: managedUserData.phone || undefined,
+                phone: managedUserData.phone || null,
             };
 
             await setDoc(docRef, payload);

@@ -13,7 +13,7 @@ export type User = {
   avatar: string | null;
   role: 'admin' | 'user';
   providerId: string;
-  phone?: string;
+  phone?: string | null;
   address?: string;
   approved: boolean;
   isPending: boolean; // Derived state, true if user has address but is not approved
@@ -87,7 +87,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
           baseUser.email = userDoc.email ?? baseUser.email;
           baseUser.avatar = userDoc.avatar ?? baseUser.avatar;
           baseUser.role = userDoc.role ?? 'user';
-          baseUser.phone = userDoc.phone ?? "";
+          baseUser.phone = userDoc.phone ?? null;
           baseUser.address = userDoc.address;
           baseUser.approved = isApproved;
           baseUser.isPending = isPending;
