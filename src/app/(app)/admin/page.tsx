@@ -803,11 +803,18 @@ export default function AdminPage() {
         closeManagedUserDialog();
       })
       .catch((serverError) => {
-          console.error("Error saving managed user:", serverError);
+          // Construct a detailed error object that mimics the security rule request context.
+          const permissionError = new FirestorePermissionError({
+            path: newResidentRef.path,
+            operation: 'create', // This is a create operation
+            requestResourceData: residentPayload,
+          });
+          // Log the detailed error to the console. This will provide a rich JSON object for debugging.
+          console.error("Error saving managed user:", permissionError);
           toast({
-              title: "Permission Denied",
-              description: "Could not save the new resident. Please check the console for details.",
-              variant: "destructive",
+            title: "Permission Denied",
+            description: "Could not save the new resident. See console for detailed security rule context.",
+            variant: "destructive",
           });
       })
       .finally(() => {
@@ -830,7 +837,7 @@ export default function AdminPage() {
 
   const isEditingBoardMember = !!editingBoardMember;
   const boardMemberData = isEditingBoardMember ? editingBoardMember : newBoardMember;
-  const setBoardMemberData = isEditingBoardMember ? setEditingBoardMember : setNewBoardMember as any;
+  const setBoardMemberData = isEditingBoardMember ? setEditingBoardMember : setNewMember as any;
   const getUserAddress = (userId: string) => approvedUsersForDropdown.find(u => u.id === userId)?.address || 'Unknown Address';
   
   const handleRemoveEventImage = () => {
