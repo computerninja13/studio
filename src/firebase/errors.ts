@@ -1,3 +1,4 @@
+
 'use client';
 import { getAuth, type User } from 'firebase/auth';
 
@@ -103,7 +104,9 @@ function buildRequestObject(context: SecurityRuleContext): SecurityRuleRequest {
  */
 function buildErrorMessage(requestObject: SecurityRuleRequest): string {
   return `Missing or insufficient permissions: The following request was denied by Firestore Security Rules:
-${JSON.stringify(requestObject, null, 2)}`;
+${"```json"}
+${JSON.stringify(requestObject, null, 2)}
+${"```"}`;
 }
 
 /**

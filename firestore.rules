@@ -5,14 +5,9 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     match /users/{userId} {
-      function isAdmin() {
-        // Check the role of the user making the request by looking at their user document.
-        return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
-      }
-
       // Admins are granted full read/write access to all user documents.
       // This allows them to create/manage offline users and change roles.
-      allow read, write: if request.auth != null && isAdmin();
+      allow read, write: if request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
 
       // Non-admin authenticated users are granted more limited permissions.
       // Allow any authenticated user to read profiles (for the directory).

@@ -265,7 +265,6 @@ function DirectoryPageContents() {
                 .catch((serverError) => {
                     const permissionError = new FirestorePermissionError({ path: userDocRef.path, operation: 'update', requestResourceData: payload });
                     errorEmitter.emit('permission-error', permissionError);
-                    toast({ title: "Failed to Update Resident", description: "A permissions error occurred. Check the console for details.", variant: "destructive"});
                 })
                 .finally(() => {
                     setIsSavingManagedUser(false);
@@ -303,10 +302,8 @@ function DirectoryPageContents() {
                     closeManagedUserDialog();
                 })
                 .catch((serverError) => {
-                    console.error("Failed to add resident:", serverError);
                     const permissionError = new FirestorePermissionError({ path: docRef.path, operation: 'create', requestResourceData: payload });
                     errorEmitter.emit('permission-error', permissionError);
-                    toast({ title: "Failed to Add Resident", description: "A permissions error occurred. Check the console for details.", variant: "destructive" });
                 })
                 .finally(() => {
                     setIsSavingManagedUser(false);
