@@ -772,7 +772,7 @@ export default function AdminPage() {
 
   const handleSaveManagedUser = () => {
     if (!firestore) {
-        console.error("Firestore not available");
+        toast({ title: "Error", description: "Firestore not available.", variant: "destructive"});
         return;
     }
     if (!managedUserData.name || !managedUserData.address) {
@@ -781,11 +781,8 @@ export default function AdminPage() {
     }
 
     setIsSavingManagedUser(true);
-    
     const newResidentRef = doc(collection(firestore, 'residents'));
     
-    console.log("Attempting to write to path:", newResidentRef.path);
-
     const residentPayload = {
         id: newResidentRef.id,
         name: managedUserData.name,
@@ -803,17 +800,10 @@ export default function AdminPage() {
         closeManagedUserDialog();
       })
       .catch((serverError) => {
-          // Construct a detailed error object that mimics the security rule request context.
-          const permissionError = new FirestorePermissionError({
-            path: newResidentRef.path,
-            operation: 'create', // This is a create operation
-            requestResourceData: residentPayload,
-          });
-          // Log the detailed error to the console. This will provide a rich JSON object for debugging.
-          console.error("Error saving managed user:", permissionError);
+          console.error("Error saving managed user:", serverError);
           toast({
             title: "Permission Denied",
-            description: "Could not save the new resident. See console for detailed security rule context.",
+            description: "Could not save the new resident. Check security rules and ensure you are an admin.",
             variant: "destructive",
           });
       })

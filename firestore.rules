@@ -9,38 +9,31 @@ service cloud.firestore {
     }
     
     function isApprovedUser() {
-      // Safely check if a user is approved by reading their own document.
       return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.approved == true;
     }
 
     function isAdmin() {
-      // Admin check is now based on the 'role' field in the user's own document.
-      // The get() function does not re-trigger rule evaluation, so this is safe.
-      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      return request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
     match /users/{userId} {
-      // A user can always read their own document, or an admin can read any document.
       allow read: if isOwner(userId) || isAdmin();
-      
-      // Approved users can list other users for the directory.
       allow list: if isApprovedUser() || isAdmin();
-      
-      // A user can create their own document on signup.
       allow create: if isOwner(userId);
-
-      // A user can update their own document, or an admin can update any document.
       allow update: if isOwner(userId) || isAdmin();
-      
-      // A user can delete their own account, or an admin can delete any account.
       allow delete: if isOwner(userId) || isAdmin();
     }
     
     match /residents/{residentId} {
-      // Approved users or admins can see the offline residents in the directory.
       allow read: if isApprovedUser() || isAdmin();
-      // ONLY admins can create, update, or delete offline residents.
       allow write: if isAdmin();
+    }
+
+    match /admins/{adminId} {
+      // Allow the isAdmin() function's `exists()` check to work by allowing reads.
+      allow read: if request.auth != null;
+      // Block all write operations from the client. Admins should be managed in the console.
+      allow write: if false;
     }
 
     match /addresses/{addressId} {
@@ -66,11 +59,6 @@ service cloud.firestore {
     match /boardMembers/{memberId} {
        allow read: if isApprovedUser() || isAdmin();
        allow write: if isAdmin();
-    }
-    
-    match /admins/{adminId} {
-      // This collection is no longer used for rule checks, but we'll keep it secure.
-      allow write: if false;
     }
 
     match /alerts/{alertId} {
