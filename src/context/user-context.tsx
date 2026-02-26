@@ -2,8 +2,9 @@
 "use client";
 
 import React, { createContext, useContext, useMemo, useState, useEffect } from "react";
-import { doc, setDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
-import { useUser as useFirebaseAuth, useDoc, useFirebase, useMemoFirebase } from '@/firebase';
+import { doc, setDoc, getDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { useUser as useFirebaseAuth, useFirebase } from '@/firebase';
+import type { User as AuthUser } from 'firebase/auth';
 
 export type User = {
   id: string;
@@ -41,78 +42,101 @@ type UserContextType = {
 const UserContext = createContext<UserContextType | undefined>(undefined);
 
 export function UserProvider({ children }: { children: React.ReactNode }) {
+  const { auth, firestore } = useFirebase();
   const { user: authUser, isUserLoading: authLoading } = useFirebaseAuth();
-  const { firestore } = useFirebase();
+  const [user, setUser] = useState<User | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const userDocRef = useMemoFirebase(() => authUser?.uid && firestore ? doc(firestore, 'users', authUser.uid) : null, [authUser?.uid, firestore]);
-  const { data: userDoc, isLoading: profileLoading } = useDoc<any>(userDocRef);
-  
-  const isLoading = authLoading || (!!authUser && profileLoading);
-
-  const user = useMemo<User | null>(() => {
-    if (!authUser || isLoading) {
-      return null;
+  useEffect(() => {
+    if (authLoading) {
+      setIsLoading(true);
+      return;
     }
 
-    const isApproved = userDoc?.approved === true;
-    const isPending = userDoc?.address && userDoc?.approved === false;
+    if (!authUser) {
+      setUser(null);
+      setIsLoading(false);
+      return;
+    }
 
-    // Base user object from auth state
-    const safeUser: User = {
-        id: authUser.uid,
-        email: authUser.email || "",
-        name: authUser.displayName || "New User",
-        avatar: authUser.photoURL || `https://picsum.photos/seed/${authUser.uid}/100/100`,
-        providerId: authUser.providerData?.[0]?.providerId || 'password',
-        role: 'user', 
-        phone: authUser.phoneNumber || "",
-        approved: false, // Default to false
-        isPending: false, // Default to false
-        isManaged: false,
-        notifications: { 
-            emailNotifications: true,
-            notificationFrequency: 'immediately',
-        },
-        subscriptions: { 
-            newsletters: true,
-            events: true,
-            alerts: true,
-        },
+    const fetchUserDoc = async (firebaseUser: AuthUser) => {
+      const userDocRef = doc(firestore, 'users', firebaseUser.uid);
+      try {
+        const userDocSnap = await getDoc(userDocRef);
+
+        const baseUser: User = {
+          id: firebaseUser.uid,
+          email: firebaseUser.email || "",
+          name: firebaseUser.displayName || "New User",
+          avatar: firebaseUser.photoURL || `https://picsum.photos/seed/${firebaseUser.uid}/100/100`,
+          providerId: firebaseUser.providerData?.[0]?.providerId || 'password',
+          role: 'user', 
+          approved: false,
+          isPending: false,
+          isManaged: false,
+          notifications: { emailNotifications: true, notificationFrequency: 'immediately' },
+          subscriptions: { newsletters: true, events: true, alerts: true },
+        };
+
+        if (userDocSnap.exists()) {
+          const userDoc = userDocSnap.data();
+          const isApproved = userDoc.approved === true;
+          const isPending = userDoc.address && userDoc.approved === false;
+          
+          baseUser.name = userDoc.name ?? baseUser.name;
+          baseUser.email = userDoc.email ?? baseUser.email;
+          baseUser.avatar = userDoc.avatar ?? baseUser.avatar;
+          baseUser.role = userDoc.role ?? 'user';
+          baseUser.phone = userDoc.phone ?? "";
+          baseUser.address = userDoc.address;
+          baseUser.approved = isApproved;
+          baseUser.isPending = isPending;
+          baseUser.isManaged = userDoc.isManaged ?? false;
+          baseUser.requestDate = userDoc.requestDate;
+          baseUser.createdAt = userDoc.createdAt;
+          if (userDoc.notifications) baseUser.notifications = { ...baseUser.notifications, ...userDoc.notifications };
+          if (userDoc.subscriptions) baseUser.subscriptions = { ...baseUser.subscriptions, ...userDoc.subscriptions };
+        }
+        
+        setUser(baseUser);
+      } catch (error) {
+        console.error("Error fetching user document:", error);
+        setUser(null);
+      } finally {
+        setIsLoading(false);
+      }
     };
+    
+    fetchUserDoc(authUser);
 
-    // If a user document exists in Firestore, merge its data
-    if (userDoc) {
-        safeUser.name = userDoc.name ?? safeUser.name;
-        safeUser.email = userDoc.email ?? safeUser.email;
-        safeUser.avatar = userDoc.avatar ?? safeUser.avatar;
-        safeUser.role = userDoc.role ?? 'user';
-        safeUser.phone = userDoc.phone ?? "";
-        safeUser.address = userDoc.address;
-        safeUser.approved = isApproved;
-        safeUser.isPending = isPending;
-        safeUser.isManaged = userDoc.isManaged ?? false;
-        safeUser.requestDate = userDoc.requestDate;
-        safeUser.createdAt = userDoc.createdAt;
-        if (userDoc.notifications) safeUser.notifications = { ...safeUser.notifications, ...userDoc.notifications };
-        if (userDoc.subscriptions) safeUser.subscriptions = { ...safeUser.subscriptions, ...userDoc.subscriptions };
-    }
-
-    return safeUser;
-  }, [authUser, isLoading, userDoc]);
+  }, [authUser, authLoading, firestore]);
 
   const updateProfile = (payload: Partial<User>) => {
-    if (!userDocRef) return;
+    if (!user) return;
+    const userDocRef = doc(firestore, 'users', user.id);
     setDoc(userDocRef, payload, { merge: true });
+    setUser(prevUser => prevUser ? { ...prevUser, ...payload } : null);
   };
   
-  const updateSettings = (payload: Partial<User['notifications']>, key: 'notifications' | 'subscriptions') => {
-      if (!userDocRef) return;
+  const updateSettings = (payload: Partial<User['notifications'] | User['subscriptions']>, key: 'notifications' | 'subscriptions') => {
+      if (!user) return;
+      const userDocRef = doc(firestore, 'users', user.id);
       setDoc(userDocRef, { [key]: payload }, { merge: true });
+      setUser(prevUser => {
+        if (!prevUser) return null;
+        return {
+          ...prevUser,
+          [key]: {
+            ...prevUser[key],
+            ...payload
+          }
+        }
+      });
   }
 
   const value = {
     user,
-    isLoading: isLoading,
+    isLoading,
     updateProfile,
     updateNotificationSettings: (payload: Partial<User['notifications']>) => updateSettings(payload, 'notifications'),
     updateSubscriptionSettings: (payload: Partial<User['subscriptions']>) => updateSettings(payload, 'subscriptions')
