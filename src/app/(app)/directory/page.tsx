@@ -5,7 +5,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Search, Shield, Settings as SettingsIcon, Trash2, Download, Mail, Phone, PlusCircle, ChevronsUpDown, Check, Pencil } from 'lucide-react';
+import { Search, Shield, Settings as SettingsIcon, Trash2, Download, Mail, Phone, PlusCircle, ChevronsUpDown, Check, Pencil, Loader2 } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -19,7 +19,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
 import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList, CommandInput } from '@/components/ui/command';
+import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -152,6 +152,7 @@ function DirectoryPageContents() {
     const [editingManagedUser, setEditingManagedUser] = useState<User | null>(null);
     const [managedUserData, setManagedUserData] = useState(initialManagedUserState);
     const [openAddressSelect, setOpenAddressSelect] = useState(false);
+    const [isSavingManagedUser, setIsSavingManagedUser] = useState(false);
 
 
     const { firestore } = useFirebase();
@@ -241,6 +242,7 @@ function DirectoryPageContents() {
             return;
         }
     
+        setIsSavingManagedUser(true);
         const isEditing = !!editingManagedUser;
         
         if (isEditing) {
@@ -266,11 +268,13 @@ function DirectoryPageContents() {
                         requestResourceData: payload,
                     });
                     errorEmitter.emit('permission-error', permissionError);
+                })
+                .finally(() => {
+                    setIsSavingManagedUser(false);
                 });
         } else {
-            const payload = {
+            const payload: any = {
                 name: managedUserData.name,
-                email: managedUserData.email,
                 phone: managedUserData.phone,
                 address: managedUserData.address,
                 avatar: `https://picsum.photos/seed/${managedUserData.name.replace(/\s/g, '')}/100/100`,
@@ -279,9 +283,18 @@ function DirectoryPageContents() {
                 isManaged: true,
                 providerId: 'managed',
                 createdAt: serverTimestamp(),
+                requestDate: serverTimestamp(),
                 notifications: { emailNotifications: false, notificationFrequency: "never" },
                 subscriptions: { newsletters: false, events: false, alerts: false },
             };
+
+            if (managedUserData.email) {
+                payload.email = managedUserData.email;
+            } else {
+                const randomId = doc(collection(firestore, 'users')).id.substring(0, 8);
+                payload.email = `managed-${randomId}@placeholder.user`;
+            }
+
             const usersColRef = collection(firestore, 'users');
             addDoc(usersColRef, payload)
                 .then(() => {
@@ -298,6 +311,9 @@ function DirectoryPageContents() {
                         requestResourceData: payload,
                     });
                     errorEmitter.emit('permission-error', permissionError);
+                })
+                .finally(() => {
+                    setIsSavingManagedUser(false);
                 });
         }
     };
@@ -525,7 +541,10 @@ function DirectoryPageContents() {
                 </div>
                 <DialogFooter>
                     <Button variant="outline" onClick={closeManagedUserDialog}>Cancel</Button>
-                    <Button onClick={handleSaveManagedUser}>{editingManagedUser ? 'Save Changes' : 'Add Resident'}</Button>
+                    <Button onClick={handleSaveManagedUser} disabled={isSavingManagedUser}>
+                        {isSavingManagedUser ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                        {isSavingManagedUser ? 'Saving...' : editingManagedUser ? 'Save Changes' : 'Add Resident'}
+                    </Button>
                 </DialogFooter>
             </DialogContent>
           </Dialog>
