@@ -4,21 +4,35 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // This function is the ONLY reliable way to check for admin status during a write operation
+    // to a different collection, due to a documented limitation in Firestore rules.
     function isAdmin() {
-      // This is the new, reliable way to check for admin status.
       return request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
     match /users/{userId} {
       allow read: if request.auth != null;
 
-      // Users can write to their own document, or an admin can write to any document.
-      allow write: if (request.auth.uid == userId) || isAdmin();
+      // A user can create their own doc during signup. An admin can create any doc.
+      // This uses the isAdmin() function to avoid reading from /users while writing to it.
+      allow create: if request.auth.uid == userId || isAdmin();
+
+      // An admin can update any user. A user can only update their own doc.
+      allow update: if isAdmin() || request.auth.uid == userId;
+        
+      // An admin can delete any user. A user can only delete their own doc.
+      allow delete: if isAdmin() || request.auth.uid == userId;
     }
 
     match /addresses/{addressId} {
       allow read: if request.auth != null;
       allow write: if isAdmin();
+    }
+    
+    // A separate collection to reliably check for admin status.
+    // Only other admins can read or write to this collection.
+    match /admins/{userId} {
+      allow read, write: if isAdmin();
     }
 
     match /events/{eventId} {
