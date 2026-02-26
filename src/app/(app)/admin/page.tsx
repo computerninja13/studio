@@ -49,13 +49,6 @@ const SunEditor = dynamic(() => import("suneditor-react"), {
   ssr: false,
 });
 
-const initialManagedUserState: Omit<Resident, 'id'> = {
-    name: '',
-    email: '',
-    phone: '',
-    address: '',
-};
-
 export default function AdminPage() {
   const { toast } = useToast();
   const { firestore, auth } = useFirebase();
@@ -122,11 +115,6 @@ export default function AdminPage() {
   
   const [isNotifyEventDialogOpen, setIsNotifyEventDialogOpen] = useState(false);
   const [eventToSend, setEventToSend] = useState<Event | null>(null);
-  
-  const [isManagedUserDialogOpen, setIsManagedUserDialogOpen] = useState(false);
-  const [managedUserData, setManagedUserData] = useState(initialManagedUserState);
-  const [openAddressSelectForManagedUser, setOpenAddressSelectForManagedUser] = useState(false);
-  const [isSavingManagedUser, setIsSavingManagedUser] = useState(false);
 
   // Firestore Queries
   const pendingAlertsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, "alerts"), where("approved", "==", false), orderBy("timestamp", "desc")) : null, [firestore]);
@@ -757,58 +745,6 @@ export default function AdminPage() {
     setIsNotifyEventDialogOpen(false);
     setEventToSend(null);
   };
-  
-  const openManagedUserDialog = () => {
-    setManagedUserData(initialManagedUserState);
-    setIsManagedUserDialogOpen(true);
-  };
-
-  const closeManagedUserDialog = () => {
-      setIsManagedUserDialogOpen(false);
-      setManagedUserData(initialManagedUserState);
-  };
-
-  const handleSaveManagedUser = async () => {
-    if (!firestore || !auth.currentUser) {
-        toast({ title: "Error", description: "Firestore not available or user not logged in.", variant: "destructive"});
-        return;
-    }
-    if (!managedUserData.name || !managedUserData.address) {
-        toast({ title: "Missing Information", description: "Name and address are required.", variant: "destructive" });
-        return;
-    }
-
-    setIsSavingManagedUser(true);
-    const newResidentRef = doc(collection(firestore, 'residents'));
-    
-    const residentPayload = {
-        id: newResidentRef.id,
-        name: managedUserData.name,
-        address: managedUserData.address,
-        email: managedUserData.email || null,
-        phone: managedUserData.phone || null,
-    };
-    
-    try {
-        await setDoc(newResidentRef, residentPayload);
-        toast({
-            title: "Offline Resident Added",
-            description: `${residentPayload.name} has been successfully added to the directory.`
-        });
-        closeManagedUserDialog();
-    } catch (serverError) {
-        console.error("Error saving managed user:", serverError);
-        toast({
-          title: "Save Failed",
-          description: "Could not save the new resident. Check Firestore rules and ensure you have admin permissions.",
-          variant: "destructive",
-        });
-    } finally {
-        setIsSavingManagedUser(false);
-    }
-  };
-
-
 
   const currentRuleData = editingRule || newRule;
   const setCurrentRuleData = (editingRule ? setEditingRule : setNewRule) as React.Dispatch<React.SetStateAction<any>>;
@@ -1592,64 +1528,6 @@ export default function AdminPage() {
                   </div>
               </CardHeader>
               <CardContent>
-                    <Dialog open={isManagedUserDialogOpen} onOpenChange={closeManagedUserDialog}>
-                        <DialogContent>
-                            <DialogHeader>
-                                <DialogTitle>Add Offline Resident</DialogTitle>
-                                <DialogDescription>
-                                    Create a directory entry for a resident who does not have a login. Name and address are required.
-                                </DialogDescription>
-                            </DialogHeader>
-                            <div className="grid gap-4 py-4">
-                                <div className="space-y-2">
-                                    <Label htmlFor="managed-name">Full Name</Label>
-                                    <Input id="managed-name" value={managedUserData.name} onChange={(e) => setManagedUserData({...managedUserData, name: e.target.value})} />
-                                </div>
-                                <div className="space-y-2">
-                                    <Label htmlFor="managed-email">Email (Optional)</Label>
-                                    <Input id="managed-email" type="email" value={managedUserData.email || ''} onChange={(e) => setManagedUserData({...managedUserData, email: e.target.value})} />
-                                </div>
-                                <div className="space-y-2">
-                                    <Label htmlFor="managed-phone">Phone (Optional)</Label>
-                                    <Input id="managed-phone" type="tel" value={managedUserData.phone || ''} onChange={(e) => setManagedUserData({...managedUserData, phone: e.target.value})} />
-                                </div>
-                                <div className="space-y-2">
-                                    <Label>Address</Label>
-                                    <Popover open={openAddressSelectForManagedUser} onOpenChange={setOpenAddressSelectForManagedUser}>
-                                        <PopoverTrigger asChild>
-                                        <Button variant="outline" role="combobox" className="w-full justify-between">
-                                            {managedUserData.address ? managedUserData.address : "Select address..."}
-                                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                        </Button>
-                                        </PopoverTrigger>
-                                        <PopoverContent className="w-[--radix-popover-trigger-width)] p-0">
-                                        <Command>
-                                            <CommandInput placeholder="Search address..." />
-                                            <CommandList>
-                                            <CommandEmpty>No available addresses found.</CommandEmpty>
-                                            <CommandGroup>
-                                                {addresses.map((address) => (
-                                                <CommandItem key={address} value={address} onSelect={(currentValue) => { setManagedUserData({...managedUserData, address: currentValue }); setOpenAddressSelectForManagedUser(false); }}>
-                                                    <Check className={cn("mr-2 h-4 w-4", managedUserData.address === address ? "opacity-100" : "opacity-0")}/>
-                                                    {address}
-                                                </CommandItem>
-                                                ))}
-                                            </CommandGroup>
-                                            </CommandList>
-                                        </Command>
-                                        </PopoverContent>
-                                    </Popover>
-                                </div>
-                            </div>
-                            <DialogFooter>
-                                <Button variant="outline" onClick={closeManagedUserDialog}>Cancel</Button>
-                                <Button onClick={handleSaveManagedUser} disabled={isSavingManagedUser}>
-                                    {isSavingManagedUser ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                                    {isSavingManagedUser ? 'Saving...' : 'Add Resident'}
-                                </Button>
-                            </DialogFooter>
-                        </DialogContent>
-                    </Dialog>
                   <div className="flex gap-2 mb-4">
                       <Input 
                           placeholder="Enter new address" 
@@ -1662,10 +1540,6 @@ export default function AdminPage() {
                       </Button>
                       <Button variant="outline" onClick={() => addressCsvInputRef.current?.click()}>
                          <Upload className="mr-2 h-4 w-4" /> Upload CSV
-                      </Button>
-                      <Button onClick={() => openManagedUserDialog()}>
-                            <PlusCircle className="mr-2 h-4 w-4"/>
-                            Add Offline Resident
                       </Button>
                       <Input 
                         type="file" 

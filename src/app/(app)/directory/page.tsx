@@ -13,7 +13,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
 import { useUser, type User } from '@/context/user-context';
-import { type Resident } from '@/context/residents-context';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
 import { collection, doc, deleteDoc, setDoc, query, where } from 'firebase/firestore';
@@ -21,17 +20,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
-
-type DirectoryMember = {
-    id: string;
-    name: string;
-    address: string;
-    email: string | null;
-    phone: string | null;
-    avatar: string | null;
-    role: 'admin' | 'user' | 'offline';
-    sourceCollection: 'users' | 'residents';
-}
 
 function ManageUserDialog({ userToManage, open, onOpenChange }: { userToManage: User; open: boolean; onOpenChange: (open: boolean) => void; }) {
     const { firestore } = useFirebase();
@@ -145,7 +133,7 @@ function ResidentCardSkeleton() {
 function DirectoryPageContents() {
     const [searchTerm, setSearchTerm] = useState("");
     const [userToManage, setUserToManage] = useState<User | null>(null);
-    const [userToDelete, setUserToDelete] = useState<DirectoryMember | null>(null);
+    const [userToDelete, setUserToDelete] = useState<User | null>(null);
     
     const { firestore } = useFirebase();
     const { user } = useUser();
@@ -157,38 +145,11 @@ function DirectoryPageContents() {
     }, [firestore]);
     const { data: approvedUsers, isLoading: usersLoading } = useCollection<User>(usersQuery);
 
-    const residentsQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return collection(firestore, 'residents');
-    }, [firestore]);
-    const { data: offlineResidents, isLoading: residentsLoading } = useCollection<Resident>(residentsQuery);
 
-    const isLoading = usersLoading || residentsLoading;
+    const isLoading = usersLoading;
 
     const households = useMemo(() => {
-        const onlineDirectoryMembers: DirectoryMember[] = (approvedUsers || []).map(u => ({
-            id: u.id,
-            name: u.name,
-            address: u.address || 'Unknown Address',
-            email: u.email || null,
-            phone: u.phone || null,
-            avatar: u.avatar || null,
-            role: u.role,
-            sourceCollection: 'users',
-        }));
-
-        const offlineDirectoryMembers: DirectoryMember[] = (offlineResidents || []).map(r => ({
-            id: r.id,
-            name: r.name,
-            address: r.address,
-            email: r.email || null,
-            phone: r.phone || null,
-            avatar: `https://picsum.photos/seed/${r.name.replace(/\s/g, '')}/100/100`, // Generate placeholder avatar
-            role: 'offline',
-            sourceCollection: 'residents',
-        }));
-
-        const allMembers: DirectoryMember[] = [...onlineDirectoryMembers, ...offlineDirectoryMembers];
+        const allMembers: User[] = approvedUsers || [];
         
         const groupedByAddress = allMembers.reduce((acc, member) => {
             const address = member.address || 'Unknown Address';
@@ -197,11 +158,11 @@ function DirectoryPageContents() {
             }
             acc[address].push(member);
             return acc;
-        }, {} as Record<string, DirectoryMember[]>);
+        }, {} as Record<string, User[]>);
 
         const sortedAddresses = Object.keys(groupedByAddress).sort();
         
-        const sortedHouseholds: Record<string, DirectoryMember[]> = {};
+        const sortedHouseholds: Record<string, User[]> = {};
         for(const address of sortedAddresses) {
             sortedHouseholds[address] = groupedByAddress[address];
         }
@@ -209,7 +170,7 @@ function DirectoryPageContents() {
         if (!searchTerm) return sortedHouseholds;
 
         const lowercasedTerm = searchTerm.toLowerCase();
-        const filteredHouseholds: Record<string, DirectoryMember[]> = {};
+        const filteredHouseholds: Record<string, User[]> = {};
 
         for (const address in sortedHouseholds) {
             const membersInHousehold = sortedHouseholds[address];
@@ -228,7 +189,7 @@ function DirectoryPageContents() {
         
         return filteredHouseholds;
 
-    }, [searchTerm, approvedUsers, offlineResidents]);
+    }, [searchTerm, approvedUsers]);
     
     const handleDownloadCsv = () => {
         const headers = ["Name", "Email", "Phone", "Address", "Role"];
@@ -258,10 +219,10 @@ function DirectoryPageContents() {
         document.body.removeChild(link);
     };
 
-    const handleDeleteUser = (userToDelete: DirectoryMember) => {
+    const handleDeleteUser = (userToDelete: User) => {
         if (!firestore) return;
         
-        const docRef = doc(firestore, userToDelete.sourceCollection, userToDelete.id);
+        const docRef = doc(firestore, 'users', userToDelete.id);
         
         deleteDoc(docRef)
             .then(() => {
@@ -329,7 +290,6 @@ function DirectoryPageContents() {
                                                 <div className="font-medium flex items-center gap-1.5">
                                                   {resident.name}
                                                   {resident.role === 'admin' && <Badge variant="secondary" className="gap-1"><Shield className="h-3 w-3"/>Admin</Badge>}
-                                                  {resident.role === 'offline' && <Badge variant="outline">Offline</Badge>}
                                                 </div>
                                                 {resident.email && !resident.email.includes('@placeholder.user') && <a href={`mailto:${resident.email}`} className="flex items-center gap-1.5 text-sm text-primary hover:underline">
                                                     <Mail className="w-3 h-3"/> {resident.email}
@@ -341,17 +301,15 @@ function DirectoryPageContents() {
                                         </div>
                                          {user && user.role === 'admin' && (
                                             <div className="flex items-center justify-end gap-2">
-                                                {resident.role !== 'offline' && (
-                                                    <Button size="sm" variant="ghost" onClick={() => {
-                                                        const userToManage = approvedUsers?.find(u => u.id === resident.id);
-                                                        if (userToManage) {
-                                                            setUserToManage(userToManage);
-                                                        }
-                                                    }}>
-                                                        <SettingsIcon className="mr-2 h-4 w-4"/>
-                                                        Manage Role
-                                                    </Button>
-                                                )}
+                                                <Button size="sm" variant="ghost" onClick={() => {
+                                                    const userToManage = approvedUsers?.find(u => u.id === resident.id);
+                                                    if (userToManage) {
+                                                        setUserToManage(userToManage);
+                                                    }
+                                                }}>
+                                                    <SettingsIcon className="mr-2 h-4 w-4"/>
+                                                    Manage Role
+                                                </Button>
                                                 <Button size="sm" variant="destructive" onClick={() => setUserToDelete(resident)}>
                                                     <Trash2 className="mr-2 h-4 w-4" />
                                                     Delete
