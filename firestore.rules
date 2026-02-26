@@ -13,14 +13,9 @@ service cloud.firestore {
     match /users/{userId} {
       allow read: if request.auth != null;
 
-      // Allow create only if the user is an admin.
-      allow create: if isAdmin();
-
-      // An admin can update any user. A user can only update their own doc.
-      allow update: if isAdmin() || request.auth.uid == userId;
-        
-      // An admin can delete any user. A user can only delete their own doc.
-      allow delete: if isAdmin() || request.auth.uid == userId;
+      // Allow write if user is admin OR if user is writing to their own document.
+      // This covers create, update, and delete for admins, and update/delete for users on their own doc.
+      allow write: if isAdmin() || request.auth.uid == userId;
     }
 
     match /addresses/{addressId} {
