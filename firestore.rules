@@ -5,14 +5,14 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     function isAdmin() {
-      // Check for admin status in a separate 'admins' collection
-      // This avoids self-referential 'get' issues in the /users collection rules.
+      // This is the new, reliable way to check for admin status.
       return request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
     match /users/{userId} {
       allow read: if request.auth != null;
 
+      // Users can write to their own document, or an admin can write to any document.
       allow write: if (request.auth.uid == userId) || isAdmin();
     }
 
