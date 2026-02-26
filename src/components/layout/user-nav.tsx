@@ -18,6 +18,7 @@ import { useRouter } from "next/navigation";
 import { LogOut, Settings, User } from "lucide-react";
 import { useAuth } from "@/firebase";
 import { signOut } from "firebase/auth";
+import { Badge } from "@/components/ui/badge";
 
 
 export function UserNav() {
@@ -47,7 +48,10 @@ export function UserNav() {
       <DropdownMenuContent className="w-56" align="end" forceMount>
         <DropdownMenuLabel className="font-normal">
           <div className="flex flex-col space-y-1">
-            <p className="text-sm font-medium leading-none">{user.name}</p>
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-medium leading-none">{user.name}</p>
+              <Badge variant={user.role === 'admin' ? 'secondary' : 'outline'} className="capitalize">{user.role}</Badge>
+            </div>
             <p className="text-xs leading-none text-muted-foreground">
               {user.email}
             </p>
