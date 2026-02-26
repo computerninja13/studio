@@ -5,14 +5,20 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     match /users/{userId} {
-      // Allow any authenticated user to read user profiles.
+      function isOwner() {
+        return request.auth.uid == userId;
+      }
+      function isAdmin() {
+        // Defensively check for existence before accessing data
+        return request.auth != null &&
+               exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+               get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      }
+
       allow read: if request.auth != null;
-
-      // Allow users to create or update their own record.
-      allow create, update: if request.auth.uid == userId;
-
-      // Allow admins to perform any write operation on any user record.
-      allow write: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      allow create: if isOwner() || isAdmin();
+      allow update: if isOwner() || isAdmin();
+      allow delete: if isAdmin();
     }
 
     match /addresses/{addressId} {
