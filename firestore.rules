@@ -6,19 +6,19 @@ service cloud.firestore {
 
     match /users/{userId} {
       function isAdmin() {
-        // An admin role must exist on the user's document in Firestore.
-        return request.auth != null &&
-               exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-               get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+        // Check the role of the user making the request by looking at their user document.
+        return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
       }
 
-      // Admins can do anything to any user document.
-      allow read, write: if isAdmin();
+      // Admins are granted full read/write access to all user documents.
+      // This allows them to create/manage offline users and change roles.
+      allow read, write: if request.auth != null && isAdmin();
 
-      // Non-admins have more limited permissions.
-      // 1. Any authenticated user can read user profiles (for the directory).
+      // Non-admin authenticated users are granted more limited permissions.
+      // Allow any authenticated user to read profiles (for the directory).
       allow read: if request.auth != null;
-      // 2. A user can create and update their OWN document.
+      
+      // Allow a user to create their OWN document upon signup, or update it.
       allow create, update: if request.auth.uid == userId;
     }
 
