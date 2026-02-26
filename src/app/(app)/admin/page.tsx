@@ -837,7 +837,7 @@ export default function AdminPage() {
 
   const isEditingBoardMember = !!editingBoardMember;
   const boardMemberData = isEditingBoardMember ? editingBoardMember : newBoardMember;
-  const setBoardMemberData = isEditingBoardMember ? setEditingBoardMember : setNewMember as any;
+  const setBoardMemberData = isEditingBoardMember ? setEditingBoardMember : setNewBoardMember as any;
   const getUserAddress = (userId: string) => approvedUsersForDropdown.find(u => u.id === userId)?.address || 'Unknown Address';
   
   const handleRemoveEventImage = () => {
