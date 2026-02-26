@@ -240,24 +240,16 @@ function DirectoryPageContents() {
             toast({ title: "Missing Information", description: "Name and address are required.", variant: "destructive" });
             return;
         }
-
+    
         const isEditing = !!editingManagedUser;
-        const payload = {
-            name: managedUserData.name,
-            email: managedUserData.email,
-            phone: managedUserData.phone,
-            address: managedUserData.address,
-            avatar: `https://picsum.photos/seed/${managedUserData.name}/100/100`,
-            role: 'user',
-            approved: true,
-            isManaged: true,
-            providerId: 'managed',
-            createdAt: serverTimestamp(),
-            notifications: { emailNotifications: false, notificationFrequency: "never" },
-            subscriptions: { newsletters: false, events: false, alerts: false },
-        };
         
         if (isEditing) {
+            const payload = {
+                name: managedUserData.name,
+                email: managedUserData.email,
+                phone: managedUserData.phone,
+                address: managedUserData.address,
+            };
             const userDocRef = doc(firestore, 'users', managedUserData.id);
             setDoc(userDocRef, payload, { merge: true })
                 .then(() => {
@@ -267,7 +259,7 @@ function DirectoryPageContents() {
                     });
                     closeManagedUserDialog();
                 })
-                .catch(async (serverError) => {
+                .catch((serverError) => {
                     const permissionError = new FirestorePermissionError({
                         path: userDocRef.path,
                         operation: 'update',
@@ -276,16 +268,30 @@ function DirectoryPageContents() {
                     errorEmitter.emit('permission-error', permissionError);
                 });
         } else {
+            const payload = {
+                name: managedUserData.name,
+                email: managedUserData.email,
+                phone: managedUserData.phone,
+                address: managedUserData.address,
+                avatar: `https://picsum.photos/seed/${managedUserData.name.replace(/\s/g, '')}/100/100`,
+                role: 'user',
+                approved: true,
+                isManaged: true,
+                providerId: 'managed',
+                createdAt: serverTimestamp(),
+                notifications: { emailNotifications: false, notificationFrequency: "never" },
+                subscriptions: { newsletters: false, events: false, alerts: false },
+            };
             const usersColRef = collection(firestore, 'users');
             addDoc(usersColRef, payload)
                 .then(() => {
                     toast({
-                        title: "Offline Resident Added",
+                        title: "Resident Added",
                         description: `The resident has been successfully added to the directory.`
                     });
                     closeManagedUserDialog();
                 })
-                .catch(async (serverError) => {
+                .catch((serverError) => {
                     const permissionError = new FirestorePermissionError({
                         path: usersColRef.path,
                         operation: 'create',
@@ -366,7 +372,7 @@ function DirectoryPageContents() {
                         </Button>
                          <Button onClick={() => openManagedUserDialog()}>
                             <PlusCircle className="mr-2 h-4 w-4"/>
-                            Add Offline
+                            Add Resident
                         </Button>
                     </>
                 )}
@@ -471,7 +477,7 @@ function DirectoryPageContents() {
           <Dialog open={isManagedUserDialogOpen} onOpenChange={closeManagedUserDialog}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>{editingManagedUser ? 'Edit' : 'Add'} Offline Resident</DialogTitle>
+                    <DialogTitle>{editingManagedUser ? 'Edit' : 'Add'} Resident</DialogTitle>
                     <DialogDescription>
                         Enter the resident's information. Name and address are required.
                     </DialogDescription>
