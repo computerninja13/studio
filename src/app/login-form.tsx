@@ -124,7 +124,7 @@ export function LoginForm() {
           </CardTitle>
         </div>
         <CardDescription>
-          Welcome back! Please enter your details.
+          The private portal for residents of the Silver Lake community. Connect with neighbors, view announcements, and stay up-to-date with events.
         </CardDescription>
       </CardHeader>
       <CardContent>
