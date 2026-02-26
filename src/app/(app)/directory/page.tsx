@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import React, { useState, useMemo, useEffect } from 'react';
@@ -14,7 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { useUser, type User } from '@/context/user-context';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
-import { collection, doc, deleteDoc, setDoc, query, where, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, deleteDoc, setDoc, query, where, serverTimestamp } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
 import { Label } from '@/components/ui/label';
@@ -245,14 +246,14 @@ function DirectoryPageContents() {
         setIsSavingManagedUser(true);
         const isEditing = !!editingManagedUser;
         
-        if (isEditing) {
+        if (isEditing && editingManagedUser) {
             const payload = {
                 name: managedUserData.name,
                 email: managedUserData.email,
                 phone: managedUserData.phone,
                 address: managedUserData.address,
             };
-            const userDocRef = doc(firestore, 'users', managedUserData.id);
+            const userDocRef = doc(firestore, 'users', editingManagedUser.id);
             setDoc(userDocRef, payload, { merge: true })
                 .then(() => {
                     toast({
@@ -262,12 +263,9 @@ function DirectoryPageContents() {
                     closeManagedUserDialog();
                 })
                 .catch((serverError) => {
-                    console.error("Failed to update resident:", serverError);
-                    toast({
-                        title: "Failed to Update Resident",
-                        description: "An error occurred while saving changes. Please check your permissions and try again.",
-                        variant: "destructive",
-                    });
+                    const permissionError = new FirestorePermissionError({ path: userDocRef.path, operation: 'update', requestResourceData: payload });
+                    errorEmitter.emit('permission-error', permissionError);
+                    toast({ title: "Failed to Update Resident", description: "A permissions error occurred. Check the console for details.", variant: "destructive"});
                 })
                 .finally(() => {
                     setIsSavingManagedUser(false);
@@ -306,11 +304,9 @@ function DirectoryPageContents() {
                 })
                 .catch((serverError) => {
                     console.error("Failed to add resident:", serverError);
-                    toast({
-                        title: "Failed to Add Resident",
-                        description: "An error occurred while saving the new resident. Please try again.",
-                        variant: "destructive",
-                    });
+                    const permissionError = new FirestorePermissionError({ path: docRef.path, operation: 'create', requestResourceData: payload });
+                    errorEmitter.emit('permission-error', permissionError);
+                    toast({ title: "Failed to Add Resident", description: "A permissions error occurred. Check the console for details.", variant: "destructive" });
                 })
                 .finally(() => {
                     setIsSavingManagedUser(false);

@@ -5,22 +5,14 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     match /users/{userId} {
-      // Allow authenticated users to read user profiles for directory and cross-service rules.
-      allow get, list: if request.auth != null;
+      // Allow any authenticated user to read user profiles.
+      allow read: if request.auth != null;
 
-      // A user can update their own profile, or an admin can update any profile.
-      allow update: if request.auth != null &&
-        (request.auth.uid == userId ||
-         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin');
+      // Allow users to create or update their own record.
+      allow create, update: if request.auth.uid == userId;
 
-      // A user can create their own user document during signup, or an admin can create any user.
-      allow create: if request.auth != null && 
-        (request.auth.uid == userId || 
-         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin');
-
-      // Only an admin can delete a user.
-      allow delete: if request.auth != null &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      // Allow admins to perform any write operation on any user record.
+      allow write: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
     match /addresses/{addressId} {
