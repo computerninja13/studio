@@ -124,7 +124,6 @@ export function PendingApprovalForm() {
             createdAt: serverTimestamp(),
             address: selectedAddress,
             approved: false,
-            isManaged: false,
             requestDate: serverTimestamp(),
         };
 
@@ -150,7 +149,7 @@ export function PendingApprovalForm() {
     }
     
     // User has submitted a request and is waiting for approval
-    if (user.isPending) {
+    if ((user as any).isPending) {
       return (
           <Card className="w-full max-w-lg shadow-2xl text-center">
               <CardHeader>
@@ -169,7 +168,7 @@ export function PendingApprovalForm() {
     }
     
     // New user who needs to select their address
-    if (!user.approved && !user.isPending) {
+    if (!user.approved && !(user as any).isPending) {
         return (
           <Card className="w-full max-w-lg shadow-2xl">
               <CardHeader className="text-center">

@@ -16,8 +16,6 @@ export type User = {
   phone?: string | null;
   address?: string;
   approved: boolean;
-  isPending: boolean; // Derived state, true if user has address but is not approved
-  isManaged: boolean;
   requestDate?: Timestamp;
   createdAt?: Timestamp;
   notifications: {
@@ -64,6 +62,10 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
       try {
         const userDocSnap = await getDoc(userDocRef);
 
+        // This derived state is now only calculated on the client, inside the pending-approval page.
+        // The base user object does not need to know about it.
+        const isPending = userDocSnap.exists() && userDocSnap.data().address && userDocSnap.data().approved === false;
+
         const baseUser: User = {
           id: firebaseUser.uid,
           email: firebaseUser.email || "",
@@ -72,16 +74,12 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
           providerId: firebaseUser.providerData?.[0]?.providerId || 'password',
           role: 'user', 
           approved: false,
-          isPending: false,
-          isManaged: false,
           notifications: { emailNotifications: true, notificationFrequency: 'immediately' },
           subscriptions: { newsletters: true, events: true, alerts: true },
         };
 
         if (userDocSnap.exists()) {
           const userDoc = userDocSnap.data();
-          const isApproved = userDoc.approved === true;
-          const isPending = userDoc.address && userDoc.approved === false;
           
           baseUser.name = userDoc.name ?? baseUser.name;
           baseUser.email = userDoc.email ?? baseUser.email;
@@ -89,13 +87,17 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
           baseUser.role = userDoc.role ?? 'user';
           baseUser.phone = userDoc.phone ?? null;
           baseUser.address = userDoc.address;
-          baseUser.approved = isApproved;
-          baseUser.isPending = isPending;
-          baseUser.isManaged = userDoc.isManaged ?? false;
+          baseUser.approved = userDoc.approved ?? false;
           baseUser.requestDate = userDoc.requestDate;
           baseUser.createdAt = userDoc.createdAt;
           if (userDoc.notifications) baseUser.notifications = { ...baseUser.notifications, ...userDoc.notifications };
           if (userDoc.subscriptions) baseUser.subscriptions = { ...baseUser.subscriptions, ...userDoc.subscriptions };
+
+          // Add a special property just for the pending-approval page to use
+          if (isPending) {
+            (baseUser as any).isPending = true;
+          }
+
         }
         
         setUser(baseUser);
