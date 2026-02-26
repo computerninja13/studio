@@ -4,6 +4,26 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // --- Start of /users/ rules ---
+    match /users/{userId} {
+      // READ: Any authenticated user can read any document in the /users collection.
+      // This is necessary for the directory to function AND it is necessary
+      // to allow the 'get' call in the write rule to succeed.
+      allow read: if request.auth != null;
+
+      // WRITE: An admin can write (create, update, delete) to any user document,
+      // OR a regular user can write to their own document.
+      allow write: if (
+        request.auth != null &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+      ) || (
+        request.auth != null && request.auth.uid == userId
+      );
+    }
+    // --- End of /users/ rules ---
+
+    // The functions below are used by other collection rules.
+    // They rely on the `allow read` rule for /users/{userId} above to function correctly.
     function getUserData() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
@@ -13,22 +33,12 @@ service cloud.firestore {
     }
 
     function isAdmin() {
+      // Note: This relies on the global read rule for the /users collection.
       return request.auth != null && userExists() && getUserData().role == 'admin';
     }
 
     function isApproved() {
       return request.auth != null && userExists() && getUserData().approved == true;
-    }
-
-    match /users/{userId} {
-      // Admins can read and write any user document.
-      allow read, write: if isAdmin();
-      
-      // Any authenticated user can read the user directory.
-      allow read: if request.auth != null;
-
-      // A user can only write to their own document.
-      allow write: if request.auth != null && request.auth.uid == userId;
     }
 
     match /addresses/{addressId} {
