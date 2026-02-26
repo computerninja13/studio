@@ -1,4 +1,5 @@
 
+
 "use client"
 
 import Link from "next/link";
@@ -770,7 +771,10 @@ export default function AdminPage() {
   };
 
   const handleSaveManagedUser = () => {
-    if (!firestore) return;
+    if (!firestore) {
+        console.error("Firestore not available");
+        return;
+    }
     if (!managedUserData.name || !managedUserData.address) {
         toast({ title: "Missing Information", description: "Name and address are required.", variant: "destructive" });
         return;
@@ -780,6 +784,8 @@ export default function AdminPage() {
     
     const newResidentRef = doc(collection(firestore, 'residents'));
     
+    console.log("Attempting to write to path:", newResidentRef.path);
+
     const residentPayload = {
         id: newResidentRef.id,
         name: managedUserData.name,
@@ -796,14 +802,13 @@ export default function AdminPage() {
         });
         closeManagedUserDialog();
       })
-      .catch(async (serverError) => {
+      .catch((serverError) => {
           console.error("Error saving managed user:", serverError);
-          const permissionError = new FirestorePermissionError({
-              path: newResidentRef.path,
-              operation: 'create',
-              requestResourceData: residentPayload,
+          toast({
+              title: "Permission Denied",
+              description: "Could not save the new resident. Please check the console for details.",
+              variant: "destructive",
           });
-          errorEmitter.emit('permission-error', permissionError);
       })
       .finally(() => {
           setIsSavingManagedUser(false);

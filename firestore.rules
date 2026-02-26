@@ -5,7 +5,8 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     function isApprovedAdmin() {
-      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      // An admin must be an approved user with the 'admin' role.
+      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.approved == true;
     }
 
     function isOwner(userId) {
@@ -17,9 +18,17 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow read: if isApprovedUser() || isApprovedAdmin();
+      // A user can always read their own document.
+      // An admin or an approved user can also read any user document.
+      allow read: if isOwner(userId) || isApprovedAdmin() || isApprovedUser();
+      
+      // A user can create their own user document (e.g., on signup).
       allow create: if isOwner(userId);
+
+      // A user can update their own document, or an admin can update any document.
       allow update: if isOwner(userId) || isApprovedAdmin();
+      
+      // A user can delete their own account, or an admin can delete any account.
       allow delete: if isOwner(userId) || isApprovedAdmin();
     }
     
