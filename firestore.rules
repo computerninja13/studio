@@ -8,8 +8,8 @@ service cloud.firestore {
       // Any authenticated user can read profiles (for the directory).
       allow read: if request.auth != null;
 
-      // ONLY an admin can create a new user document.
-      allow create: if request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+      // [DIAGNOSTIC] Temporarily allow ANY authenticated user to create a new user document.
+      allow create: if request.auth != null;
 
       // An admin can update any user, and a user can update their own document.
       allow update: if (request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid))) || (request.auth != null && request.auth.uid == userId);
