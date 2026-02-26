@@ -10,11 +10,6 @@ service cloud.firestore {
       return request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
-    // This function checks if a user's account has been approved.
-    function isApproved() {
-      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.approved == true;
-    }
-
     match /users/{userId} {
       // Any authenticated user can read profiles (for the directory).
       allow read: if request.auth != null;
@@ -39,30 +34,35 @@ service cloud.firestore {
     }
 
     match /events/{eventId} {
-      allow read: if isApproved() || isAdmin();
+      // Temporarily simplified for diagnostics
+      allow read: if request.auth != null;
       allow write: if isAdmin();
     }
 
     match /newsletters/{newsletterId} {
-       allow read: if isApproved() || isAdmin();
+       // Temporarily simplified for diagnostics
+       allow read: if request.auth != null;
        allow write: if isAdmin();
     }
 
     match /rules/{ruleId} {
-       allow read: if isApproved() || isAdmin();
+       // Temporarily simplified for diagnostics
+       allow read: if request.auth != null;
        allow write: if isAdmin();
     }
 
     match /boardMembers/{memberId} {
-       allow read: if isApproved() || isAdmin();
+       // Temporarily simplified for diagnostics
+       allow read: if request.auth != null;
        allow write: if isAdmin();
     }
 
     match /alerts/{alertId} {
-      allow read: if isApproved() || isAdmin();
+      // Temporarily simplified for diagnostics
+      allow read: if request.auth != null;
 
-      // Any approved user can create an alert.
-      allow create: if isApproved();
+      // Any authenticated user can create an alert during this test.
+      allow create: if request.auth != null;
 
       // Only admins can approve (update) an alert.
       allow update: if isAdmin();
