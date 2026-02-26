@@ -4,57 +4,56 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function isAdmin() {
-      return request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    function isApprovedAdmin() {
+      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
     }
 
     match /users/{userId} {
       allow read: if request.auth != null;
-      allow create: if request.auth.uid == userId;
-      allow update: if isAdmin() || request.auth.uid == userId;
-      allow delete: if isAdmin() || request.auth.uid == userId;
+      allow create: if isOwner(userId);
+      allow update: if isOwner(userId) || isApprovedAdmin();
+      allow delete: if isOwner(userId) || isApprovedAdmin();
     }
     
     match /residents/{residentId} {
       allow read: if request.auth != null;
-      allow write: if isAdmin();
+      allow write: if isApprovedAdmin();
     }
 
     match /addresses/{addressId} {
       allow read: if request.auth != null;
-      allow write: if isAdmin();
-    }
-    
-    match /admins/{userId} {
-      allow read: if true;
-      allow write: if isAdmin();
+      allow write: if isApprovedAdmin();
     }
 
     match /events/{eventId} {
       allow read: if request.auth != null;
-      allow write: if isAdmin();
+      allow write: if isApprovedAdmin();
     }
 
     match /newsletters/{newsletterId} {
        allow read: if request.auth != null;
-       allow write: if isAdmin();
+       allow write: if isApprovedAdmin();
     }
 
     match /rules/{ruleId} {
        allow read: if request.auth != null;
-       allow write: if isAdmin();
+       allow write: if isApprovedAdmin();
     }
 
     match /boardMembers/{memberId} {
        allow read: if request.auth != null;
-       allow write: if isAdmin();
+       allow write: if isApprovedAdmin();
     }
 
     match /alerts/{alertId} {
       allow read: if request.auth != null;
       allow create: if request.auth != null;
-      allow update: if isAdmin();
-      allow delete: if isAdmin() || (request.auth != null && resource.data.authorId == request.auth.uid);
+      allow update: if isApprovedAdmin();
+      allow delete: if isApprovedAdmin() || (request.auth != null && resource.data.authorId == request.auth.uid);
     }
   }
 }

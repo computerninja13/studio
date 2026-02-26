@@ -777,15 +777,16 @@ export default function AdminPage() {
     setIsSavingManagedUser(true);
     
     try {
-        const docRef = doc(collection(firestore, 'residents'));
-        const payload: Omit<Resident, 'id'> = {
+        const newResidentRef = doc(collection(firestore, 'residents'));
+        
+        await setDoc(newResidentRef, {
+            id: newResidentRef.id,
             name: managedUserData.name,
             address: managedUserData.address,
             email: managedUserData.email || null,
             phone: managedUserData.phone || null,
-        };
+        });
 
-        await setDoc(docRef, { ...payload, id: docRef.id });
         toast({
             title: "Offline Resident Added",
             description: `The resident has been successfully added to the directory.`
