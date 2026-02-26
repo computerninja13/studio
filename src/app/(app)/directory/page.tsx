@@ -21,6 +21,8 @@ import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList, CommandInput } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 function ManageUserDialog({ userToManage, open, onOpenChange }: { userToManage: User; open: boolean; onOpenChange: (open: boolean) => void; }) {
     const { firestore } = useFirebase();
@@ -35,22 +37,31 @@ function ManageUserDialog({ userToManage, open, onOpenChange }: { userToManage: 
 
     const handleRoleChange = async (newRole: 'admin' | 'user') => {
         if (!firestore) return;
-        setCurrentRole(newRole);
 
         const userDocRef = doc(firestore, 'users', userToManage.id);
+        const payload = { role: newRole };
         
-        try {
-            await setDoc(userDocRef, { role: newRole }, { merge: true });
+        // Optimistically update the UI
+        const previousRole = userToManage.role;
+        setCurrentRole(newRole);
 
-            toast({
-                title: "Role Updated",
-                description: `${userToManage.name}'s role has been changed to ${newRole}.`
+        setDoc(userDocRef, payload, { merge: true })
+            .then(() => {
+                 toast({
+                    title: "Role Updated",
+                    description: `${userToManage.name}'s role has been changed to ${newRole}.`
+                });
+            })
+            .catch(async (serverError) => {
+                // Revert on failure
+                setCurrentRole(previousRole); 
+                const permissionError = new FirestorePermissionError({
+                    path: userDocRef.path,
+                    operation: 'update',
+                    requestResourceData: payload
+                });
+                errorEmitter.emit('permission-error', permissionError);
             });
-        } catch (error) {
-            setCurrentRole(userToManage.role); // Revert on failure
-            toast({ title: "Error", description: "Could not update user role.", variant: "destructive" });
-            console.error("Error updating role:", error);
-        }
     };
     
     return (
@@ -223,7 +234,7 @@ function DirectoryPageContents() {
         setManagedUserData(initialManagedUserState);
     };
     
-    const handleSaveManagedUser = async () => {
+    const handleSaveManagedUser = () => {
         if (!firestore) return;
         if (!managedUserData.name || !managedUserData.address) {
             toast({ title: "Missing Information", description: "Name and address are required.", variant: "destructive" });
@@ -245,21 +256,43 @@ function DirectoryPageContents() {
             notifications: { emailNotifications: false, notificationFrequency: "never" },
             subscriptions: { newsletters: false, events: false, alerts: false },
         };
-
-        try {
-            if (isEditing) {
-                await setDoc(doc(firestore, 'users', managedUserData.id), payload, { merge: true });
-            } else {
-                await addDoc(collection(firestore, 'users'), payload);
-            }
-            toast({
-                title: isEditing ? "Resident Updated" : "Offline Resident Added",
-                description: `The resident has been successfully ${isEditing ? 'updated' : 'added to the directory'}.`
-            });
-            closeManagedUserDialog();
-        } catch (error) {
-            console.error("Error saving managed user:", error);
-            toast({ title: "Save Failed", description: "Could not save the resident's information.", variant: "destructive" });
+        
+        if (isEditing) {
+            const userDocRef = doc(firestore, 'users', managedUserData.id);
+            setDoc(userDocRef, payload, { merge: true })
+                .then(() => {
+                    toast({
+                        title: "Resident Updated",
+                        description: `The resident has been successfully updated.`
+                    });
+                    closeManagedUserDialog();
+                })
+                .catch(async (serverError) => {
+                    const permissionError = new FirestorePermissionError({
+                        path: userDocRef.path,
+                        operation: 'update',
+                        requestResourceData: payload,
+                    });
+                    errorEmitter.emit('permission-error', permissionError);
+                });
+        } else {
+            const usersColRef = collection(firestore, 'users');
+            addDoc(usersColRef, payload)
+                .then(() => {
+                    toast({
+                        title: "Offline Resident Added",
+                        description: `The resident has been successfully added to the directory.`
+                    });
+                    closeManagedUserDialog();
+                })
+                .catch(async (serverError) => {
+                    const permissionError = new FirestorePermissionError({
+                        path: usersColRef.path,
+                        operation: 'create',
+                        requestResourceData: payload,
+                    });
+                    errorEmitter.emit('permission-error', permissionError);
+                });
         }
     };
 
@@ -288,22 +321,26 @@ function DirectoryPageContents() {
         document.body.removeChild(link);
     };
 
-    const handleDeleteUser = async (userToDelete: User) => {
+    const handleDeleteUser = (userToDelete: User) => {
         if (!firestore) return;
         
         const userDocRef = doc(firestore, 'users', userToDelete.id);
         
-        try {
-            await deleteDoc(userDocRef);
-            toast({
-                title: "Resident Deleted",
-                description: `${userToDelete.name} has been removed from the directory.`,
-                variant: "destructive"
+        deleteDoc(userDocRef)
+            .then(() => {
+                toast({
+                    title: "Resident Deleted",
+                    description: `${userToDelete.name} has been removed from the directory.`,
+                    variant: "destructive"
+                });
+            })
+            .catch(async (serverError) => {
+                const permissionError = new FirestorePermissionError({
+                    path: userDocRef.path,
+                    operation: 'delete',
+                });
+                errorEmitter.emit('permission-error', permissionError);
             });
-        } catch (error) {
-            console.error("Error deleting user:", error);
-            toast({ title: "Error", description: "Could not delete resident.", variant: "destructive" });
-        }
     };
     
     return (
@@ -422,7 +459,7 @@ function DirectoryPageContents() {
                     <AlertDialogFooter>
                         <AlertDialogCancel onClick={() => setUserToDelete(null)}>Cancel</AlertDialogCancel>
                         <AlertDialogAction onClick={() => {
-                            handleDeleteUser(userToDelete);
+                            if(userToDelete) handleDeleteUser(userToDelete);
                             setUserToDelete(null);
                         }}>
                             Continue
@@ -510,5 +547,3 @@ export default function DirectoryPage() {
 
     return <DirectoryPageContents />;
 }
-
-    
