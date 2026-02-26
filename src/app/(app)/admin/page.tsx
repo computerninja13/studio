@@ -49,8 +49,7 @@ const SunEditor = dynamic(() => import("suneditor-react"), {
   ssr: false,
 });
 
-const initialManagedUserState = {
-    id: '',
+const initialManagedUserState: Omit<Resident, 'id'> = {
     name: '',
     email: '',
     phone: '',
@@ -1601,11 +1600,11 @@ export default function AdminPage() {
                                 </div>
                                 <div className="space-y-2">
                                     <Label htmlFor="managed-email">Email (Optional)</Label>
-                                    <Input id="managed-email" type="email" value={managedUserData.email} onChange={(e) => setManagedUserData({...managedUserData, email: e.target.value})} />
+                                    <Input id="managed-email" type="email" value={managedUserData.email || ''} onChange={(e) => setManagedUserData({...managedUserData, email: e.target.value})} />
                                 </div>
                                 <div className="space-y-2">
                                     <Label htmlFor="managed-phone">Phone (Optional)</Label>
-                                    <Input id="managed-phone" type="tel" value={managedUserData.phone} onChange={(e) => setManagedUserData({...managedUserData, phone: e.target.value})} />
+                                    <Input id="managed-phone" type="tel" value={managedUserData.phone || ''} onChange={(e) => setManagedUserData({...managedUserData, phone: e.target.value})} />
                                 </div>
                                 <div className="space-y-2">
                                     <Label>Address</Label>

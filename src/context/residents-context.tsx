@@ -57,6 +57,6 @@ export type Resident = {
     id: string;
     name: string;
     address: string;
-    email?: string | null;
-    phone?: string | null;
+    email: string | null;
+    phone: string | null;
 };
