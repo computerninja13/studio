@@ -274,7 +274,6 @@ function DirectoryPageContents() {
             const payload: any = {
                 id: docRef.id,
                 name: managedUserData.name,
-                phone: managedUserData.phone,
                 address: managedUserData.address,
                 avatar: `https://picsum.photos/seed/${managedUserData.name.replace(/\s/g, '')}/100/100`,
                 role: 'user',
@@ -286,6 +285,10 @@ function DirectoryPageContents() {
                 notifications: { emailNotifications: false, notificationFrequency: "never" },
                 subscriptions: { newsletters: false, events: false, alerts: false },
             };
+
+            if (managedUserData.phone) {
+                payload.phone = managedUserData.phone;
+            }
 
             if (managedUserData.email) {
                 payload.email = managedUserData.email;
