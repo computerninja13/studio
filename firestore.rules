@@ -4,9 +4,10 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function isApprovedAdmin() {
-      // An admin must be an approved user with the 'admin' role.
-      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.approved == true;
+    function isAdmin() {
+      // An admin is a user whose UID exists as a document in the 'admins' collection.
+      // This is a simple, non-conflicting check.
+      return request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
     function isOwner(userId) {
@@ -14,59 +15,70 @@ service cloud.firestore {
     }
     
     function isApprovedUser() {
+        // Safely check if a user is approved by reading their own document.
         return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.approved == true;
     }
 
     match /users/{userId} {
-      // A user can always read their own document.
-      // An admin or an approved user can also read any user document.
-      allow read: if isOwner(userId) || isApprovedAdmin() || isApprovedUser();
+      // A user can always read their own document. isOwner() must be first to break dependency cycles.
+      // An admin can also read any user document.
+      allow read: if isOwner(userId) || isAdmin();
       
-      // A user can create their own user document (e.g., on signup).
+      // Approved users can list other users for the directory.
+      allow list: if isApprovedUser() || isAdmin();
+      
+      // A user can create their own document on signup.
       allow create: if isOwner(userId);
 
       // A user can update their own document, or an admin can update any document.
-      allow update: if isOwner(userId) || isApprovedAdmin();
+      allow update: if isOwner(userId) || isAdmin();
       
       // A user can delete their own account, or an admin can delete any account.
-      allow delete: if isOwner(userId) || isApprovedAdmin();
+      allow delete: if isOwner(userId) || isAdmin();
     }
     
     match /residents/{residentId} {
-      allow read: if isApprovedUser() || isApprovedAdmin();
-      allow write: if isApprovedAdmin();
+      // Approved users or admins can see the offline residents in the directory.
+      allow read: if isApprovedUser() || isAdmin();
+      // ONLY admins can create, update, or delete offline residents.
+      allow write: if isAdmin();
     }
 
     match /addresses/{addressId} {
-      allow read: if isApprovedUser() || isApprovedAdmin();
-      allow write: if isApprovedAdmin();
+      allow read: if isApprovedUser() || isAdmin();
+      allow write: if isAdmin();
     }
 
     match /events/{eventId} {
-      allow read: if isApprovedUser() || isApprovedAdmin();
-      allow write: if isApprovedAdmin();
+      allow read: if isApprovedUser() || isAdmin();
+      allow write: if isAdmin();
     }
 
     match /newsletters/{newsletterId} {
-       allow read: if isApprovedUser() || isApprovedAdmin();
-       allow write: if isApprovedAdmin();
+       allow read: if isApprovedUser() || isAdmin();
+       allow write: if isAdmin();
     }
 
     match /rules/{ruleId} {
-       allow read: if isApprovedUser() || isApprovedAdmin();
-       allow write: if isApprovedAdmin();
+       allow read: if isApprovedUser() || isAdmin();
+       allow write: if isAdmin();
     }
 
     match /boardMembers/{memberId} {
-       allow read: if isApprovedUser() || isApprovedAdmin();
-       allow write: if isApprovedAdmin();
+       allow read: if isApprovedUser() || isAdmin();
+       allow write: if isAdmin();
+    }
+    
+    // Lock down the admins collection from client-side changes for security.
+    match /admins/{adminId} {
+      allow read, write: if false;
     }
 
     match /alerts/{alertId} {
-      allow read: if isApprovedUser() || isApprovedAdmin();
+      allow read: if isApprovedUser() || isAdmin();
       allow create: if isApprovedUser();
-      allow update: if isApprovedAdmin();
-      allow delete: if isApprovedAdmin() || (request.resource.data.authorId == request.auth.uid && isApprovedUser());
+      allow update: if isAdmin();
+      allow delete: if isAdmin() || (resource.data.authorId == request.auth.uid && isApprovedUser());
     }
   }
 }
