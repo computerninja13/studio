@@ -185,12 +185,20 @@ export default function SignupPage() {
                 Log In
               </Link>
             </p>
-            <Link
-                href="/privacy-policy"
-                className="text-xs text-muted-foreground hover:underline"
-            >
-                Privacy Policy
-            </Link>
+            <div className="flex gap-4">
+                <Link
+                    href="/privacy-policy"
+                    className="text-xs text-muted-foreground hover:underline"
+                >
+                    Privacy Policy
+                </Link>
+                <Link
+                    href="/terms-of-service"
+                    className="text-xs text-muted-foreground hover:underline"
+                >
+                    Terms of Service
+                </Link>
+            </div>
         </CardFooter>
       </Card>
     </div>
