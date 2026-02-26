@@ -783,8 +783,6 @@ export default function AdminPage() {
     setIsSavingManagedUser(true);
     const newResidentRef = doc(collection(firestore, 'residents'));
     
-    console.log("Attempting to write to path:", newResidentRef.path);
-
     const residentPayload = {
         id: newResidentRef.id,
         name: managedUserData.name,
@@ -801,27 +799,11 @@ export default function AdminPage() {
         });
         closeManagedUserDialog();
       })
-      .catch(async (serverError) => {
+      .catch((serverError) => {
           console.error("Error saving managed user:", serverError);
-
-          // In-depth debugging for permission errors
-          if (serverError.code === 'permission-denied' && auth.currentUser) {
-              const adminDocRef = doc(firestore, 'users', auth.currentUser.uid);
-              try {
-                  const adminDocSnap = await getDoc(adminDocRef);
-                  if (adminDocSnap.exists()) {
-                      console.log("Admin user document data:", adminDocSnap.data());
-                  } else {
-                       console.log("Admin user document does not exist!");
-                  }
-              } catch (docError) {
-                  console.error("Could not fetch admin user document for debugging:", docError);
-              }
-          }
-          
           toast({
             title: "Permission Denied",
-            description: "Could not save the new resident. Check security rules and ensure you are an admin with the correct role in the database.",
+            description: "Could not save the new resident. Check security rules and ensure you have the correct admin role in your user document.",
             variant: "destructive",
           });
       })
