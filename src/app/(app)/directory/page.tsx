@@ -199,7 +199,7 @@ function DirectoryPageContents() {
                 address.toLowerCase().includes(lowercasedTerm) ||
                 usersInHousehold.some(u => 
                     u.name.toLowerCase().includes(lowercasedTerm) ||
-                    u.email.toLowerCase().includes(lowercasedTerm) ||
+                    (u.email && u.email.toLowerCase().includes(lowercasedTerm)) ||
                     (u.phone && u.phone.toLowerCase().includes(lowercasedTerm))
                 );
 
@@ -262,18 +262,20 @@ function DirectoryPageContents() {
                     closeManagedUserDialog();
                 })
                 .catch((serverError) => {
-                    const permissionError = new FirestorePermissionError({
-                        path: userDocRef.path,
-                        operation: 'update',
-                        requestResourceData: payload,
+                    console.error("Failed to update resident:", serverError);
+                    toast({
+                        title: "Failed to Update Resident",
+                        description: "An error occurred while saving changes. Please check your permissions and try again.",
+                        variant: "destructive",
                     });
-                    errorEmitter.emit('permission-error', permissionError);
                 })
                 .finally(() => {
                     setIsSavingManagedUser(false);
                 });
         } else {
+            const docRef = doc(collection(firestore, 'users'));
             const payload: any = {
+                id: docRef.id,
                 name: managedUserData.name,
                 phone: managedUserData.phone,
                 address: managedUserData.address,
@@ -291,12 +293,10 @@ function DirectoryPageContents() {
             if (managedUserData.email) {
                 payload.email = managedUserData.email;
             } else {
-                const randomId = doc(collection(firestore, 'users')).id.substring(0, 8);
-                payload.email = `managed-${randomId}@placeholder.user`;
+                payload.email = `managed-${docRef.id.substring(0, 8)}@placeholder.user`;
             }
 
-            const usersColRef = collection(firestore, 'users');
-            addDoc(usersColRef, payload)
+            setDoc(docRef, payload)
                 .then(() => {
                     toast({
                         title: "Resident Added",
@@ -305,12 +305,12 @@ function DirectoryPageContents() {
                     closeManagedUserDialog();
                 })
                 .catch((serverError) => {
-                    const permissionError = new FirestorePermissionError({
-                        path: usersColRef.path,
-                        operation: 'create',
-                        requestResourceData: payload,
+                    console.error("Failed to add resident:", serverError);
+                    toast({
+                        title: "Failed to Add Resident",
+                        description: "An error occurred while saving the new resident. Please try again.",
+                        variant: "destructive",
                     });
-                    errorEmitter.emit('permission-error', permissionError);
                 })
                 .finally(() => {
                     setIsSavingManagedUser(false);
@@ -422,7 +422,7 @@ function DirectoryPageContents() {
                                                   {resident.role === 'admin' && <Badge variant="secondary" className="gap-1"><Shield className="h-3 w-3"/>Admin</Badge>}
                                                   {resident.isManaged && <Badge variant="outline">Offline</Badge>}
                                                 </div>
-                                                {resident.email && <a href={`mailto:${resident.email}`} className="flex items-center gap-1.5 text-sm text-primary hover:underline">
+                                                {resident.email && !resident.email.includes('@placeholder.user') && <a href={`mailto:${resident.email}`} className="flex items-center gap-1.5 text-sm text-primary hover:underline">
                                                     <Mail className="w-3 h-3"/> {resident.email}
                                                 </a>}
                                                 {resident.phone && <a href={`tel:${resident.phone}`} className="flex items-center gap-1.5 text-sm text-primary hover:underline">
@@ -572,3 +572,5 @@ export default function DirectoryPage() {
 
     return <DirectoryPageContents />;
 }
+
+    
