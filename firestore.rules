@@ -14,9 +14,14 @@ service cloud.firestore {
       // Any authenticated user can read profiles (for the directory).
       allow read: if request.auth != null;
 
-      // An admin can write to any user document.
-      // A user can only write to their own document.
-      allow write: if isAdmin() || request.auth.uid == userId;
+      // ONLY an admin can create a new user document.
+      allow create: if isAdmin();
+
+      // An admin can update any user, and a user can update their own document.
+      allow update: if isAdmin() || (request.auth != null && request.auth.uid == userId);
+      
+      // An admin can delete any user, and a user can delete their own document.
+      allow delete: if isAdmin() || (request.auth != null && request.auth.uid == userId);
     }
 
     match /addresses/{addressId} {
@@ -26,7 +31,7 @@ service cloud.firestore {
     
     // A separate collection to reliably check for admin status.
     match /admins/{userId} {
-      // It MUST be readable by anyone for the exists() call in isAdmin() to work reliably.
+      // This MUST be readable by anyone for the exists() call in isAdmin() to work reliably.
       // This is secure as it only contains UIDs.
       allow read: if true;
       // Only existing admins can add or remove other admins.
