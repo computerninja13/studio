@@ -43,6 +43,8 @@ import { collection, query, where, doc, getDocs, orderBy, writeBatch, setDoc, de
 import { Skeleton } from "@/components/ui/skeleton";
 import type { User } from "@/context/user-context";
 import dynamic from 'next/dynamic';
+import { errorEmitter } from "@/firebase/error-emitter";
+import { FirestorePermissionError } from "@/firebase/errors";
 
 const SunEditor = dynamic(() => import("suneditor-react"), {
   ssr: false,
@@ -767,7 +769,7 @@ export default function AdminPage() {
       setManagedUserData(initialManagedUserState);
   };
 
-  const handleSaveManagedUser = async () => {
+  const handleSaveManagedUser = () => {
     if (!firestore) return;
     if (!managedUserData.name || !managedUserData.address) {
         toast({ title: "Missing Information", description: "Name and address are required.", variant: "destructive" });
@@ -776,29 +778,36 @@ export default function AdminPage() {
 
     setIsSavingManagedUser(true);
     
-    try {
-        const newResidentRef = doc(collection(firestore, 'residents'));
-        
-        await setDoc(newResidentRef, {
-            id: newResidentRef.id,
-            name: managedUserData.name,
-            address: managedUserData.address,
-            email: managedUserData.email || null,
-            phone: managedUserData.phone || null,
-        });
-
+    const newResidentRef = doc(collection(firestore, 'residents'));
+    
+    const residentPayload = {
+        id: newResidentRef.id,
+        name: managedUserData.name,
+        address: managedUserData.address,
+        email: managedUserData.email || null,
+        phone: managedUserData.phone || null,
+    };
+    
+    setDoc(newResidentRef, residentPayload)
+      .then(() => {
         toast({
             title: "Offline Resident Added",
-            description: `The resident has been successfully added to the directory.`
+            description: `${residentPayload.name} has been successfully added to the directory.`
         });
-        
         closeManagedUserDialog();
-    } catch (error: any) {
-        console.error("Error saving managed user:", error);
-        toast({ title: "Save Failed", description: error.message || "Could not save resident.", variant: "destructive" });
-    } finally {
-        setIsSavingManagedUser(false);
-    }
+      })
+      .catch(async (serverError) => {
+          console.error("Error saving managed user:", serverError);
+          const permissionError = new FirestorePermissionError({
+              path: newResidentRef.path,
+              operation: 'create',
+              requestResourceData: residentPayload,
+          });
+          errorEmitter.emit('permission-error', permissionError);
+      })
+      .finally(() => {
+          setIsSavingManagedUser(false);
+      });
   };
 
 
