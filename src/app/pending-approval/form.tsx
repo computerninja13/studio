@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -123,6 +124,7 @@ export function PendingApprovalForm() {
             createdAt: serverTimestamp(),
             address: selectedAddress,
             approved: false,
+            isManaged: false,
             requestDate: serverTimestamp(),
         };
 

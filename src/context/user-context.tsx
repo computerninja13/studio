@@ -16,6 +16,7 @@ export type User = {
   address?: string;
   approved: boolean;
   isPending: boolean; // Derived state, true if user has address but is not approved
+  isManaged: boolean;
   requestDate?: Timestamp;
   createdAt?: Timestamp;
   notifications: {
@@ -67,6 +68,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         phone: authUser.phoneNumber || "",
         approved: false, // Default to false
         isPending: false, // Default to false
+        isManaged: false,
         notifications: { 
             emailNotifications: true,
             notificationFrequency: 'immediately',
@@ -88,6 +90,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         safeUser.address = userDoc.address;
         safeUser.approved = isApproved;
         safeUser.isPending = isPending;
+        safeUser.isManaged = userDoc.isManaged ?? false;
         safeUser.requestDate = userDoc.requestDate;
         safeUser.createdAt = userDoc.createdAt;
         if (userDoc.notifications) safeUser.notifications = { ...safeUser.notifications, ...userDoc.notifications };

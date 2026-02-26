@@ -15,6 +15,7 @@
         "role": { "type": "string", "enum": ["user", "admin"] },
         "address": { "type": "string", "description": "The street address of the user." },
         "approved": { "type": "boolean", "description": "Indicates whether the user has been approved by an admin." },
+        "isManaged": { "type": "boolean", "description": "Indicates whether the user is managed by an admin and does not have a login." },
         "requestDate": { "type": "string", "format": "date-time", "description": "The date the user requested to join." },
         "createdAt": { "type": "string", "format": "date-time" },
         "notifications": {
@@ -34,7 +35,7 @@
         },
         "providerId": { "type": "string", "description": "The authentication provider used by the user." }
       },
-      "required": ["id", "name", "email", "phone", "role", "createdAt", "approved", "providerId"]
+      "required": ["id", "name", "email", "role", "createdAt", "approved", "isManaged", "providerId"]
     },
     "Address": {
       "$schema": "http://json-schema.org/draft-07/schema#",
