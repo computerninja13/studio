@@ -4,21 +4,27 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    match /users/{userId} {
-      function isAdmin() {
-        // This function checks if the requesting user's document has the role 'admin'
-        // It first checks for existence to be safe.
-        return request.auth != null &&
-               exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-               get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
-      }
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
 
+    function userExists() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function isAdmin() {
+      return request.auth != null && userExists() && getUserData().role == 'admin';
+    }
+
+    function isApproved() {
+      return request.auth != null && userExists() && getUserData().approved == true;
+    }
+
+    match /users/{userId} {
       // Any authenticated user can read the user directory.
       allow read: if request.auth != null;
 
-      // Permissions for creating, updating, or deleting user documents.
-      // A user can write to their own document.
-      // An admin can write to any user document.
+      // A user can write to their own document. An admin can write to any document.
       allow write: if (request.auth != null && request.auth.uid == userId) || isAdmin();
     }
 
@@ -26,68 +32,49 @@ service cloud.firestore {
       // Any signed-in user can read the list of valid addresses for the signup form.
       allow read: if request.auth != null;
       // Only admins can manage the list of valid addresses.
-      allow write: if request.auth != null &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      allow write: if isAdmin();
     }
 
     match /events/{eventId} {
       // Approved users or admins can read events.
-      allow read: if request.auth != null &&
-        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.approved == true ||
-         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin');
+      allow read: if isApproved() || isAdmin();
       // Only admins can write events.
-      allow write: if request.auth != null &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      allow write: if isAdmin();
     }
 
     match /newsletters/{newsletterId} {
       // Approved users or admins can read newsletters.
-      allow read: if request.auth != null &&
-        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.approved == true ||
-         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin');
+      allow read: if isApproved() || isAdmin();
       // Only admins can write newsletters.
-      allow write: if request.auth != null &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      allow write: if isAdmin();
     }
 
     match /rules/{ruleId} {
       // Approved users or admins can read rules.
-      allow read: if request.auth != null &&
-        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.approved == true ||
-         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin');
+      allow read: if isApproved() || isAdmin();
       // Only admins can write rules.
-      allow write: if request.auth != null &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      allow write: if isAdmin();
     }
 
     match /boardMembers/{memberId} {
       // Approved users or admins can read board member info.
-      allow read: if request.auth != null &&
-        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.approved == true ||
-         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin');
+      allow read: if isApproved() || isAdmin();
       // Only admins can write board member info.
-      allow write: if request.auth != null &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      allow write: if isAdmin();
     }
 
     match /alerts/{alertId} {
       // Approved users or admins can read alerts.
-      allow read: if request.auth != null &&
-        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.approved == true ||
-         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin');
+      allow read: if isApproved() || isAdmin();
 
       // An approved user can create a new alert.
-      allow create: if request.auth != null &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.approved == true;
+      allow create: if isApproved();
 
       // An admin can update an alert (e.g., to approve it).
-      allow update: if request.auth != null &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      allow update: if isAdmin();
         
       // An admin or the original author can delete an alert.
-      allow delete: if request.auth != null &&
-        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
-         resource.data.authorId == request.auth.uid);
+      allow delete: if isAdmin() || (request.auth != null && resource.data.authorId == request.auth.uid);
     }
   }
 }
