@@ -34,40 +34,29 @@ service cloud.firestore {
     }
 
     match /events/{eventId} {
-      // Temporarily simplified for diagnostics
       allow read: if request.auth != null;
       allow write: if isAdmin();
     }
 
     match /newsletters/{newsletterId} {
-       // Temporarily simplified for diagnostics
        allow read: if request.auth != null;
        allow write: if isAdmin();
     }
 
     match /rules/{ruleId} {
-       // Temporarily simplified for diagnostics
        allow read: if request.auth != null;
        allow write: if isAdmin();
     }
 
     match /boardMembers/{memberId} {
-       // Temporarily simplified for diagnostics
        allow read: if request.auth != null;
        allow write: if isAdmin();
     }
 
     match /alerts/{alertId} {
-      // Temporarily simplified for diagnostics
       allow read: if request.auth != null;
-
-      // Any authenticated user can create an alert during this test.
       allow create: if request.auth != null;
-
-      // Only admins can approve (update) an alert.
       allow update: if isAdmin();
-        
-      // An admin can delete any alert. A user can only delete their own.
       allow delete: if isAdmin() || (request.auth != null && resource.data.authorId == request.auth.uid);
     }
   }

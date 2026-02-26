@@ -6,7 +6,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Search, Shield, Settings as SettingsIcon, Trash2, Download, Mail, Phone, PlusCircle, ChevronsUpDown, Check, Pencil, Loader2 } from 'lucide-react';
+import { Search, Shield, Settings as SettingsIcon, Trash2, Download, Mail, Phone } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -15,13 +15,9 @@ import { Badge } from '@/components/ui/badge';
 import { useUser, type User } from '@/context/user-context';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
-import { collection, doc, deleteDoc, setDoc, query, where, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, deleteDoc, setDoc, query, where } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
-import { Label } from '@/components/ui/label';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from '@/components/ui/command';
-import { cn } from '@/lib/utils';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 
@@ -136,26 +132,11 @@ function ResidentCardSkeleton() {
     )
 }
 
-const initialManagedUserState = {
-    id: '',
-    name: '',
-    email: '',
-    phone: '',
-    address: '',
-};
-
 function DirectoryPageContents() {
     const [searchTerm, setSearchTerm] = useState("");
     const [userToManage, setUserToManage] = useState<User | null>(null);
     const [userToDelete, setUserToDelete] = useState<User | null>(null);
     
-    const [isManagedUserDialogOpen, setIsManagedUserDialogOpen] = useState(false);
-    const [editingManagedUser, setEditingManagedUser] = useState<User | null>(null);
-    const [managedUserData, setManagedUserData] = useState(initialManagedUserState);
-    const [openAddressSelect, setOpenAddressSelect] = useState(false);
-    const [isSavingManagedUser, setIsSavingManagedUser] = useState(false);
-
-
     const { firestore } = useFirebase();
     const { user } = useUser();
     const { toast } = useToast();
@@ -165,10 +146,6 @@ function DirectoryPageContents() {
         return query(collection(firestore, 'users'), where('approved', '==', true));
     }, [firestore]);
     const { data: approvedUsers, isLoading } = useCollection<User>(usersQuery);
-
-    const addressesQuery = useMemoFirebase(() => firestore ? collection(firestore, 'addresses') : null, [firestore]);
-    const { data: addressDocs, isLoading: addressesLoading } = useCollection(addressesQuery);
-    const addresses = useMemo(() => addressDocs?.map(doc => doc.id).sort() || [], [addressDocs]);
 
     const households = useMemo(() => {
         if (!approvedUsers) return {};
@@ -213,107 +190,6 @@ function DirectoryPageContents() {
 
     }, [searchTerm, approvedUsers]);
     
-    const openManagedUserDialog = (user?: User) => {
-        if (user) {
-            setEditingManagedUser(user);
-            setManagedUserData({
-                id: user.id,
-                name: user.name,
-                email: user.email,
-                phone: user.phone || '',
-                address: user.address || '',
-            });
-        } else {
-            setEditingManagedUser(null);
-            setManagedUserData(initialManagedUserState);
-        }
-        setIsManagedUserDialogOpen(true);
-    };
-
-    const closeManagedUserDialog = () => {
-        setIsManagedUserDialogOpen(false);
-        setEditingManagedUser(null);
-        setManagedUserData(initialManagedUserState);
-    };
-    
-    const handleSaveManagedUser = () => {
-        if (!firestore) return;
-        if (!managedUserData.name || !managedUserData.address) {
-            toast({ title: "Missing Information", description: "Name and address are required.", variant: "destructive" });
-            return;
-        }
-    
-        setIsSavingManagedUser(true);
-        const isEditing = !!editingManagedUser;
-        
-        if (isEditing && editingManagedUser) {
-            const payload = {
-                name: managedUserData.name,
-                email: managedUserData.email,
-                phone: managedUserData.phone,
-                address: managedUserData.address,
-            };
-            const userDocRef = doc(firestore, 'users', editingManagedUser.id);
-            setDoc(userDocRef, payload, { merge: true })
-                .then(() => {
-                    toast({
-                        title: "Resident Updated",
-                        description: `The resident has been successfully updated.`
-                    });
-                    closeManagedUserDialog();
-                })
-                .catch((serverError) => {
-                    const permissionError = new FirestorePermissionError({ path: userDocRef.path, operation: 'update', requestResourceData: payload });
-                    errorEmitter.emit('permission-error', permissionError);
-                })
-                .finally(() => {
-                    setIsSavingManagedUser(false);
-                });
-        } else {
-            const docRef = doc(collection(firestore, 'users'));
-            const payload: any = {
-                id: docRef.id,
-                name: managedUserData.name,
-                address: managedUserData.address,
-                avatar: `https://picsum.photos/seed/${managedUserData.name.replace(/\s/g, '')}/100/100`,
-                role: 'user',
-                approved: true,
-                isManaged: true,
-                providerId: 'managed',
-                createdAt: serverTimestamp(),
-                requestDate: serverTimestamp(),
-                notifications: { emailNotifications: false, notificationFrequency: "never" },
-                subscriptions: { newsletters: false, events: false, alerts: false },
-            };
-
-            if (managedUserData.phone) {
-                payload.phone = managedUserData.phone;
-            }
-
-            if (managedUserData.email) {
-                payload.email = managedUserData.email;
-            } else {
-                payload.email = `managed-${docRef.id.substring(0, 8)}@placeholder.user`;
-            }
-
-            setDoc(docRef, payload)
-                .then(() => {
-                    toast({
-                        title: "Resident Added",
-                        description: `The resident has been successfully added to the directory.`
-                    });
-                    closeManagedUserDialog();
-                })
-                .catch((serverError) => {
-                    const permissionError = new FirestorePermissionError({ path: docRef.path, operation: 'create', requestResourceData: payload });
-                    errorEmitter.emit('permission-error', permissionError);
-                })
-                .finally(() => {
-                    setIsSavingManagedUser(false);
-                });
-        }
-    };
-
     const handleDownloadCsv = () => {
         const headers = ["Name", "Email", "Phone", "Address", "Role"];
         const rows = (approvedUsers || []).map(res => [
@@ -377,16 +253,10 @@ function DirectoryPageContents() {
                   />
                 </div>
                  {user && user.role === 'admin' && (
-                    <>
-                        <Button variant="outline" onClick={handleDownloadCsv}>
-                            <Download className="mr-2 h-4 w-4"/>
-                            CSV
-                        </Button>
-                         <Button onClick={() => openManagedUserDialog()}>
-                            <PlusCircle className="mr-2 h-4 w-4"/>
-                            Add Resident
-                        </Button>
-                    </>
+                    <Button variant="outline" onClick={handleDownloadCsv}>
+                        <Download className="mr-2 h-4 w-4"/>
+                        CSV
+                    </Button>
                 )}
             </div>
           </div>
@@ -394,10 +264,10 @@ function DirectoryPageContents() {
             className="flex-1 rounded-lg"
           >
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {(isLoading || addressesLoading) && Array.from({ length: 8 }).map((_, i) => (
+                {isLoading && Array.from({ length: 8 }).map((_, i) => (
                     <ResidentCardSkeleton key={i} />
                 ))}
-                {!(isLoading || addressesLoading) && Object.entries(households).map(([address, residents]) => (
+                {!isLoading && Object.entries(households).map(([address, residents]) => (
                     <Card key={address} className="flex flex-col">
                         <CardHeader>
                             <CardTitle>{address}</CardTitle>
@@ -428,12 +298,7 @@ function DirectoryPageContents() {
                                         </div>
                                          {user && user.role === 'admin' && (
                                             <div className="flex items-center justify-end gap-2">
-                                                {resident.isManaged ? (
-                                                     <Button size="sm" variant="outline" onClick={() => openManagedUserDialog(resident)}>
-                                                        <Pencil className="mr-2 h-4 w-4"/>
-                                                        Edit
-                                                    </Button>
-                                                ) : (
+                                                {!resident.isManaged && (
                                                     <Button size="sm" variant="ghost" onClick={() => setUserToManage(resident)}>
                                                         <SettingsIcon className="mr-2 h-4 w-4"/>
                                                         Manage Role
@@ -451,7 +316,7 @@ function DirectoryPageContents() {
                         </CardContent>
                     </Card>
                 ))}
-                {!(isLoading || addressesLoading) && Object.keys(households).length === 0 && (
+                {!isLoading && Object.keys(households).length === 0 && (
                     <div className="w-full text-center py-16 col-span-full">
                         <p className="text-muted-foreground">{searchTerm ? "No residents found matching your search." : "There are no approved residents in the directory yet."}</p>
                     </div>
@@ -486,64 +351,6 @@ function DirectoryPageContents() {
                 </AlertDialogContent>
               </AlertDialog>
           )}
-          <Dialog open={isManagedUserDialogOpen} onOpenChange={closeManagedUserDialog}>
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>{editingManagedUser ? 'Edit' : 'Add'} Resident</DialogTitle>
-                    <DialogDescription>
-                        Enter the resident's information. Name and address are required.
-                    </DialogDescription>
-                </DialogHeader>
-                <div className="grid gap-4 py-4">
-                     <div className="space-y-2">
-                        <Label htmlFor="managed-name">Full Name</Label>
-                        <Input id="managed-name" value={managedUserData.name} onChange={(e) => setManagedUserData({...managedUserData, name: e.target.value})} />
-                     </div>
-                     <div className="space-y-2">
-                        <Label htmlFor="managed-email">Email (Optional)</Label>
-                        <Input id="managed-email" type="email" value={managedUserData.email} onChange={(e) => setManagedUserData({...managedUserData, email: e.target.value})} />
-                     </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="managed-phone">Phone (Optional)</Label>
-                        <Input id="managed-phone" type="tel" value={managedUserData.phone} onChange={(e) => setManagedUserData({...managedUserData, phone: e.target.value})} />
-                     </div>
-                     <div className="space-y-2">
-                        <Label>Address</Label>
-                         <Popover open={openAddressSelect} onOpenChange={setOpenAddressSelect}>
-                            <PopoverTrigger asChild>
-                            <Button variant="outline" role="combobox" className="w-full justify-between">
-                                {managedUserData.address ? managedUserData.address : "Select address..."}
-                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                            </Button>
-                            </PopoverTrigger>
-                            <PopoverContent className="w-[--radix-popover-trigger-width)] p-0">
-                            <Command>
-                                <CommandInput placeholder="Search address..." />
-                                <CommandList>
-                                <CommandEmpty>No available addresses found.</CommandEmpty>
-                                <CommandGroup>
-                                    {addresses.map((address) => (
-                                    <CommandItem key={address} value={address} onSelect={(currentValue) => { setManagedUserData({...managedUserData, address: currentValue }); setOpenAddressSelect(false); }}>
-                                        <Check className={cn("mr-2 h-4 w-4", managedUserData.address === address ? "opacity-100" : "opacity-0")}/>
-                                        {address}
-                                    </CommandItem>
-                                    ))}
-                                </CommandGroup>
-                                </CommandList>
-                            </Command>
-                            </PopoverContent>
-                        </Popover>
-                     </div>
-                </div>
-                <DialogFooter>
-                    <Button variant="outline" onClick={closeManagedUserDialog}>Cancel</Button>
-                    <Button onClick={handleSaveManagedUser} disabled={isSavingManagedUser}>
-                        {isSavingManagedUser ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                        {isSavingManagedUser ? 'Saving...' : editingManagedUser ? 'Save Changes' : 'Add Resident'}
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
-          </Dialog>
         </>
     );
 }

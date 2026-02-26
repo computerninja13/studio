@@ -49,6 +49,14 @@ const SunEditor = dynamic(() => import("suneditor-react"), {
   ssr: false,
 });
 
+const initialManagedUserState = {
+    id: '',
+    name: '',
+    email: '',
+    phone: '',
+    address: '',
+};
+
 export default function AdminPage() {
   const { toast } = useToast();
   const { firestore } = useFirebase();
@@ -115,6 +123,12 @@ export default function AdminPage() {
   
   const [isNotifyEventDialogOpen, setIsNotifyEventDialogOpen] = useState(false);
   const [eventToSend, setEventToSend] = useState<Event | null>(null);
+  
+  const [isManagedUserDialogOpen, setIsManagedUserDialogOpen] = useState(false);
+  const [editingManagedUser, setEditingManagedUser] = useState<User | null>(null);
+  const [managedUserData, setManagedUserData] = useState(initialManagedUserState);
+  const [openAddressSelectForManagedUser, setOpenAddressSelectForManagedUser] = useState(false);
+  const [isSavingManagedUser, setIsSavingManagedUser] = useState(false);
 
   // Firestore Queries
   const pendingAlertsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, "alerts"), where("approved", "==", false), orderBy("timestamp", "desc")) : null, [firestore]);
@@ -745,6 +759,88 @@ export default function AdminPage() {
     setIsNotifyEventDialogOpen(false);
     setEventToSend(null);
   };
+  
+  const openManagedUserDialog = (user?: User) => {
+    if (user) {
+        setEditingManagedUser(user);
+        setManagedUserData({
+            id: user.id,
+            name: user.name,
+            email: user.email,
+            phone: user.phone || '',
+            address: user.address || '',
+        });
+    } else {
+        setEditingManagedUser(null);
+        setManagedUserData(initialManagedUserState);
+    }
+    setIsManagedUserDialogOpen(true);
+};
+
+const closeManagedUserDialog = () => {
+    setIsManagedUserDialogOpen(false);
+    setEditingManagedUser(null);
+    setManagedUserData(initialManagedUserState);
+};
+
+const handleSaveManagedUser = async () => {
+    if (!firestore) return;
+    if (!managedUserData.name || !managedUserData.address) {
+        toast({ title: "Missing Information", description: "Name and address are required.", variant: "destructive" });
+        return;
+    }
+
+    setIsSavingManagedUser(true);
+    const isEditing = !!editingManagedUser;
+    
+    try {
+        if (isEditing && editingManagedUser) {
+            const payload = {
+                name: managedUserData.name,
+                email: managedUserData.email || `managed-${editingManagedUser.id.substring(0,8)}@placeholder.user`,
+                phone: managedUserData.phone || null,
+                address: managedUserData.address,
+            };
+            const userDocRef = doc(firestore, 'users', editingManagedUser.id);
+            await setDoc(userDocRef, payload, { merge: true });
+            toast({
+                title: "Resident Updated",
+                description: `The resident has been successfully updated.`
+            });
+        } else {
+            const docRef = doc(collection(firestore, 'users'));
+            const payload: Omit<User, 'isPending'> & { createdAt: any, requestDate: any } = {
+                id: docRef.id,
+                name: managedUserData.name,
+                address: managedUserData.address,
+                avatar: `https://picsum.photos/seed/${managedUserData.name.replace(/\s/g, '')}/100/100`,
+                role: 'user',
+                approved: true,
+                isManaged: true,
+                providerId: 'managed',
+                createdAt: serverTimestamp(),
+                requestDate: serverTimestamp(),
+                notifications: { emailNotifications: false, notificationFrequency: "never" },
+                subscriptions: { newsletters: false, events: false, alerts: false },
+                email: managedUserData.email || `managed-${docRef.id.substring(0, 8)}@placeholder.user`,
+                phone: managedUserData.phone || undefined,
+            };
+
+            await setDoc(docRef, payload);
+            toast({
+                title: "Resident Added",
+                description: `The resident has been successfully added to the directory.`
+            });
+        }
+        closeManagedUserDialog();
+    } catch (error: any) {
+        console.error("Error saving managed user:", error);
+        toast({ title: "Save Failed", description: error.message || "Could not save resident.", variant: "destructive" });
+    } finally {
+        setIsSavingManagedUser(false);
+    }
+};
+
 
 
   const currentRuleData = editingRule || newRule;
@@ -1529,6 +1625,64 @@ export default function AdminPage() {
                   </div>
               </CardHeader>
               <CardContent>
+                    <Dialog open={isManagedUserDialogOpen} onOpenChange={closeManagedUserDialog}>
+                        <DialogContent>
+                            <DialogHeader>
+                                <DialogTitle>{editingManagedUser ? 'Edit' : 'Add'} Offline Resident</DialogTitle>
+                                <DialogDescription>
+                                    Create or update a directory entry for a resident who does not have a login. Name and address are required.
+                                </DialogDescription>
+                            </DialogHeader>
+                            <div className="grid gap-4 py-4">
+                                <div className="space-y-2">
+                                    <Label htmlFor="managed-name">Full Name</Label>
+                                    <Input id="managed-name" value={managedUserData.name} onChange={(e) => setManagedUserData({...managedUserData, name: e.target.value})} />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="managed-email">Email (Optional)</Label>
+                                    <Input id="managed-email" type="email" value={managedUserData.email} onChange={(e) => setManagedUserData({...managedUserData, email: e.target.value})} />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="managed-phone">Phone (Optional)</Label>
+                                    <Input id="managed-phone" type="tel" value={managedUserData.phone} onChange={(e) => setManagedUserData({...managedUserData, phone: e.target.value})} />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label>Address</Label>
+                                    <Popover open={openAddressSelectForManagedUser} onOpenChange={setOpenAddressSelectForManagedUser}>
+                                        <PopoverTrigger asChild>
+                                        <Button variant="outline" role="combobox" className="w-full justify-between">
+                                            {managedUserData.address ? managedUserData.address : "Select address..."}
+                                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                        </Button>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-[--radix-popover-trigger-width)] p-0">
+                                        <Command>
+                                            <CommandInput placeholder="Search address..." />
+                                            <CommandList>
+                                            <CommandEmpty>No available addresses found.</CommandEmpty>
+                                            <CommandGroup>
+                                                {addresses.map((address) => (
+                                                <CommandItem key={address} value={address} onSelect={(currentValue) => { setManagedUserData({...managedUserData, address: currentValue }); setOpenAddressSelectForManagedUser(false); }}>
+                                                    <Check className={cn("mr-2 h-4 w-4", managedUserData.address === address ? "opacity-100" : "opacity-0")}/>
+                                                    {address}
+                                                </CommandItem>
+                                                ))}
+                                            </CommandGroup>
+                                            </CommandList>
+                                        </Command>
+                                        </PopoverContent>
+                                    </Popover>
+                                </div>
+                            </div>
+                            <DialogFooter>
+                                <Button variant="outline" onClick={closeManagedUserDialog}>Cancel</Button>
+                                <Button onClick={handleSaveManagedUser} disabled={isSavingManagedUser}>
+                                    {isSavingManagedUser ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                                    {isSavingManagedUser ? 'Saving...' : editingManagedUser ? 'Save Changes' : 'Add Resident'}
+                                </Button>
+                            </DialogFooter>
+                        </DialogContent>
+                    </Dialog>
                   <div className="flex gap-2 mb-4">
                       <Input 
                           placeholder="Enter new address" 
@@ -1541,6 +1695,10 @@ export default function AdminPage() {
                       </Button>
                       <Button variant="outline" onClick={() => addressCsvInputRef.current?.click()}>
                          <Upload className="mr-2 h-4 w-4" /> Upload CSV
+                      </Button>
+                      <Button onClick={() => openManagedUserDialog()}>
+                            <PlusCircle className="mr-2 h-4 w-4"/>
+                            Add Offline Resident
                       </Button>
                       <Input 
                         type="file" 
@@ -1587,14 +1745,3 @@ export default function AdminPage() {
     </div>
   );
 }
-
-
-
-
-
-
-
-
-
-
-
