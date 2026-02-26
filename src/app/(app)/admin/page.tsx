@@ -22,7 +22,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown, Copy, Newspaper, CalendarDays, Loader2, ExternalLink, Download } from "lucide-react";
-import type { Newsletter, Event } from "@/context/residents-context";
+import type { Newsletter, Event, Resident } from "@/context/residents-context";
 import { Separator } from "@/components/ui/separator";
 import { useState, useRef, useMemo } from "react";
 import { useRouter } from "next/navigation";
@@ -125,7 +125,6 @@ export default function AdminPage() {
   const [eventToSend, setEventToSend] = useState<Event | null>(null);
   
   const [isManagedUserDialogOpen, setIsManagedUserDialogOpen] = useState(false);
-  const [editingManagedUser, setEditingManagedUser] = useState<User | null>(null);
   const [managedUserData, setManagedUserData] = useState(initialManagedUserState);
   const [openAddressSelectForManagedUser, setOpenAddressSelectForManagedUser] = useState(false);
   const [isSavingManagedUser, setIsSavingManagedUser] = useState(false);
@@ -760,30 +759,17 @@ export default function AdminPage() {
     setEventToSend(null);
   };
   
-  const openManagedUserDialog = (user?: User) => {
-    if (user) {
-        setEditingManagedUser(user);
-        setManagedUserData({
-            id: user.id,
-            name: user.name,
-            email: user.email,
-            phone: user.phone || '',
-            address: user.address || '',
-        });
-    } else {
-        setEditingManagedUser(null);
-        setManagedUserData(initialManagedUserState);
-    }
-    setIsManagedUserDialogOpen(true);
-};
-
-const closeManagedUserDialog = () => {
-    setIsManagedUserDialogOpen(false);
-    setEditingManagedUser(null);
+  const openManagedUserDialog = () => {
     setManagedUserData(initialManagedUserState);
-};
+    setIsManagedUserDialogOpen(true);
+  };
 
-const handleSaveManagedUser = async () => {
+  const closeManagedUserDialog = () => {
+      setIsManagedUserDialogOpen(false);
+      setManagedUserData(initialManagedUserState);
+  };
+
+  const handleSaveManagedUser = async () => {
     if (!firestore) return;
     if (!managedUserData.name || !managedUserData.address) {
         toast({ title: "Missing Information", description: "Name and address are required.", variant: "destructive" });
@@ -791,47 +777,22 @@ const handleSaveManagedUser = async () => {
     }
 
     setIsSavingManagedUser(true);
-    const isEditing = !!editingManagedUser;
     
     try {
-        if (isEditing && editingManagedUser) {
-            const payload = {
-                name: managedUserData.name,
-                email: managedUserData.email || `managed-${editingManagedUser.id.substring(0,8)}@placeholder.user`,
-                phone: managedUserData.phone || null,
-                address: managedUserData.address,
-            };
-            const userDocRef = doc(firestore, 'users', editingManagedUser.id);
-            await setDoc(userDocRef, payload, { merge: true });
-            toast({
-                title: "Resident Updated",
-                description: `The resident has been successfully updated.`
-            });
-        } else {
-            const docRef = doc(collection(firestore, 'users'));
-            const payload: Omit<User, 'isPending'> & { createdAt: any, requestDate: any } = {
-                id: docRef.id,
-                name: managedUserData.name,
-                address: managedUserData.address,
-                avatar: `https://picsum.photos/seed/${managedUserData.name.replace(/\s/g, '')}/100/100`,
-                role: 'user',
-                approved: true,
-                isManaged: true,
-                providerId: 'managed',
-                createdAt: serverTimestamp(),
-                requestDate: serverTimestamp(),
-                notifications: { emailNotifications: false, notificationFrequency: "never" },
-                subscriptions: { newsletters: false, events: false, alerts: false },
-                email: managedUserData.email || `managed-${docRef.id.substring(0, 8)}@placeholder.user`,
-                phone: managedUserData.phone || null,
-            };
+        const docRef = doc(collection(firestore, 'residents'));
+        const payload: Omit<Resident, 'id'> = {
+            name: managedUserData.name,
+            address: managedUserData.address,
+            email: managedUserData.email || null,
+            phone: managedUserData.phone || null,
+        };
 
-            await setDoc(docRef, payload);
-            toast({
-                title: "Resident Added",
-                description: `The resident has been successfully added to the directory.`
-            });
-        }
+        await setDoc(docRef, { ...payload, id: docRef.id });
+        toast({
+            title: "Offline Resident Added",
+            description: `The resident has been successfully added to the directory.`
+        });
+        
         closeManagedUserDialog();
     } catch (error: any) {
         console.error("Error saving managed user:", error);
@@ -839,7 +800,7 @@ const handleSaveManagedUser = async () => {
     } finally {
         setIsSavingManagedUser(false);
     }
-};
+  };
 
 
 
@@ -1628,9 +1589,9 @@ const handleSaveManagedUser = async () => {
                     <Dialog open={isManagedUserDialogOpen} onOpenChange={closeManagedUserDialog}>
                         <DialogContent>
                             <DialogHeader>
-                                <DialogTitle>{editingManagedUser ? 'Edit' : 'Add'} Offline Resident</DialogTitle>
+                                <DialogTitle>Add Offline Resident</DialogTitle>
                                 <DialogDescription>
-                                    Create or update a directory entry for a resident who does not have a login. Name and address are required.
+                                    Create a directory entry for a resident who does not have a login. Name and address are required.
                                 </DialogDescription>
                             </DialogHeader>
                             <div className="grid gap-4 py-4">
@@ -1678,7 +1639,7 @@ const handleSaveManagedUser = async () => {
                                 <Button variant="outline" onClick={closeManagedUserDialog}>Cancel</Button>
                                 <Button onClick={handleSaveManagedUser} disabled={isSavingManagedUser}>
                                     {isSavingManagedUser ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                                    {isSavingManagedUser ? 'Saving...' : editingManagedUser ? 'Save Changes' : 'Add Resident'}
+                                    {isSavingManagedUser ? 'Saving...' : 'Add Resident'}
                                 </Button>
                             </DialogFooter>
                         </DialogContent>

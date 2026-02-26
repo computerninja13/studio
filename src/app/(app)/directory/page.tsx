@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
 import { useUser, type User } from '@/context/user-context';
+import { type Resident } from '@/context/residents-context';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
 import { collection, doc, deleteDoc, setDoc, query, where } from 'firebase/firestore';
@@ -20,6 +21,17 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+
+type DirectoryMember = {
+    id: string;
+    name: string;
+    address: string;
+    email: string | null;
+    phone: string | null;
+    avatar: string | null;
+    role: 'admin' | 'user' | 'offline';
+    sourceCollection: 'users' | 'residents';
+}
 
 function ManageUserDialog({ userToManage, open, onOpenChange }: { userToManage: User; open: boolean; onOpenChange: (open: boolean) => void; }) {
     const { firestore } = useFirebase();
@@ -38,7 +50,6 @@ function ManageUserDialog({ userToManage, open, onOpenChange }: { userToManage: 
         const userDocRef = doc(firestore, 'users', userToManage.id);
         const payload = { role: newRole };
         
-        // Optimistically update the UI
         const previousRole = userToManage.role;
         setCurrentRole(newRole);
 
@@ -50,7 +61,6 @@ function ManageUserDialog({ userToManage, open, onOpenChange }: { userToManage: 
                 });
             })
             .catch(async (serverError) => {
-                // Revert on failure
                 setCurrentRole(previousRole); 
                 const permissionError = new FirestorePermissionError({
                     path: userDocRef.path,
@@ -135,7 +145,7 @@ function ResidentCardSkeleton() {
 function DirectoryPageContents() {
     const [searchTerm, setSearchTerm] = useState("");
     const [userToManage, setUserToManage] = useState<User | null>(null);
-    const [userToDelete, setUserToDelete] = useState<User | null>(null);
+    const [userToDelete, setUserToDelete] = useState<DirectoryMember | null>(null);
     
     const { firestore } = useFirebase();
     const { user } = useUser();
@@ -145,23 +155,53 @@ function DirectoryPageContents() {
         if (!firestore) return null;
         return query(collection(firestore, 'users'), where('approved', '==', true));
     }, [firestore]);
-    const { data: approvedUsers, isLoading } = useCollection<User>(usersQuery);
+    const { data: approvedUsers, isLoading: usersLoading } = useCollection<User>(usersQuery);
+
+    const residentsQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return collection(firestore, 'residents');
+    }, [firestore]);
+    const { data: offlineResidents, isLoading: residentsLoading } = useCollection<Resident>(residentsQuery);
+
+    const isLoading = usersLoading || residentsLoading;
 
     const households = useMemo(() => {
-        if (!approvedUsers) return {};
+        const onlineDirectoryMembers: DirectoryMember[] = (approvedUsers || []).map(u => ({
+            id: u.id,
+            name: u.name,
+            address: u.address || 'Unknown Address',
+            email: u.email || null,
+            phone: u.phone || null,
+            avatar: u.avatar || null,
+            role: u.role,
+            sourceCollection: 'users',
+        }));
+
+        const offlineDirectoryMembers: DirectoryMember[] = (offlineResidents || []).map(r => ({
+            id: r.id,
+            name: r.name,
+            address: r.address,
+            email: r.email || null,
+            phone: r.phone || null,
+            avatar: `https://picsum.photos/seed/${r.name.replace(/\s/g, '')}/100/100`, // Generate placeholder avatar
+            role: 'offline',
+            sourceCollection: 'residents',
+        }));
+
+        const allMembers: DirectoryMember[] = [...onlineDirectoryMembers, ...offlineDirectoryMembers];
         
-        const groupedByAddress = approvedUsers.reduce((acc, user) => {
-            const address = user.address || 'Unknown Address';
+        const groupedByAddress = allMembers.reduce((acc, member) => {
+            const address = member.address || 'Unknown Address';
             if (!acc[address]) {
                 acc[address] = [];
             }
-            acc[address].push(user);
+            acc[address].push(member);
             return acc;
-        }, {} as Record<string, User[]>);
+        }, {} as Record<string, DirectoryMember[]>);
 
         const sortedAddresses = Object.keys(groupedByAddress).sort();
         
-        const sortedHouseholds: Record<string, User[]> = {};
+        const sortedHouseholds: Record<string, DirectoryMember[]> = {};
         for(const address of sortedAddresses) {
             sortedHouseholds[address] = groupedByAddress[address];
         }
@@ -169,32 +209,35 @@ function DirectoryPageContents() {
         if (!searchTerm) return sortedHouseholds;
 
         const lowercasedTerm = searchTerm.toLowerCase();
-        const filteredHouseholds: Record<string, User[]> = {};
+        const filteredHouseholds: Record<string, DirectoryMember[]> = {};
 
         for (const address in sortedHouseholds) {
-            const usersInHousehold = sortedHouseholds[address];
+            const membersInHousehold = sortedHouseholds[address];
             const householdMatches = 
                 address.toLowerCase().includes(lowercasedTerm) ||
-                usersInHousehold.some(u => 
-                    u.name.toLowerCase().includes(lowercasedTerm) ||
-                    (u.email && u.email.toLowerCase().includes(lowercasedTerm)) ||
-                    (u.phone && u.phone.toLowerCase().includes(lowercasedTerm))
+                membersInHousehold.some(m => 
+                    m.name.toLowerCase().includes(lowercasedTerm) ||
+                    (m.email && m.email.toLowerCase().includes(lowercasedTerm)) ||
+                    (m.phone && m.phone.toLowerCase().includes(lowercasedTerm))
                 );
 
             if (householdMatches) {
-                filteredHouseholds[address] = usersInHousehold;
+                filteredHouseholds[address] = membersInHousehold;
             }
         }
         
         return filteredHouseholds;
 
-    }, [searchTerm, approvedUsers]);
+    }, [searchTerm, approvedUsers, offlineResidents]);
     
     const handleDownloadCsv = () => {
         const headers = ["Name", "Email", "Phone", "Address", "Role"];
-        const rows = (approvedUsers || []).map(res => [
+        const householdValues = Object.values(households);
+        const allVisibleMembers = householdValues.flat();
+        
+        const rows = allVisibleMembers.map(res => [
                 `"${res.name}"`,
-                `"${res.email}"`,
+                `"${res.email || ''}"`,
                 `"${res.phone || ''}"`,
                 `"${res.address || ''}"`,
                 `"${res.role}"`
@@ -215,12 +258,12 @@ function DirectoryPageContents() {
         document.body.removeChild(link);
     };
 
-    const handleDeleteUser = (userToDelete: User) => {
+    const handleDeleteUser = (userToDelete: DirectoryMember) => {
         if (!firestore) return;
         
-        const userDocRef = doc(firestore, 'users', userToDelete.id);
+        const docRef = doc(firestore, userToDelete.sourceCollection, userToDelete.id);
         
-        deleteDoc(userDocRef)
+        deleteDoc(docRef)
             .then(() => {
                 toast({
                     title: "Resident Deleted",
@@ -230,7 +273,7 @@ function DirectoryPageContents() {
             })
             .catch(async (serverError) => {
                 const permissionError = new FirestorePermissionError({
-                    path: userDocRef.path,
+                    path: docRef.path,
                     operation: 'delete',
                 });
                 errorEmitter.emit('permission-error', permissionError);
@@ -286,7 +329,7 @@ function DirectoryPageContents() {
                                                 <div className="font-medium flex items-center gap-1.5">
                                                   {resident.name}
                                                   {resident.role === 'admin' && <Badge variant="secondary" className="gap-1"><Shield className="h-3 w-3"/>Admin</Badge>}
-                                                  {resident.isManaged && <Badge variant="outline">Offline</Badge>}
+                                                  {resident.role === 'offline' && <Badge variant="outline">Offline</Badge>}
                                                 </div>
                                                 {resident.email && !resident.email.includes('@placeholder.user') && <a href={`mailto:${resident.email}`} className="flex items-center gap-1.5 text-sm text-primary hover:underline">
                                                     <Mail className="w-3 h-3"/> {resident.email}
@@ -298,8 +341,13 @@ function DirectoryPageContents() {
                                         </div>
                                          {user && user.role === 'admin' && (
                                             <div className="flex items-center justify-end gap-2">
-                                                {!resident.isManaged && (
-                                                    <Button size="sm" variant="ghost" onClick={() => setUserToManage(resident)}>
+                                                {resident.role !== 'offline' && (
+                                                    <Button size="sm" variant="ghost" onClick={() => {
+                                                        const userToManage = approvedUsers?.find(u => u.id === resident.id);
+                                                        if (userToManage) {
+                                                            setUserToManage(userToManage);
+                                                        }
+                                                    }}>
                                                         <SettingsIcon className="mr-2 h-4 w-4"/>
                                                         Manage Role
                                                     </Button>

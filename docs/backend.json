@@ -37,6 +37,20 @@
       },
       "required": ["id", "name", "email", "role", "createdAt", "approved", "isManaged", "providerId"]
     },
+    "Resident": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Resident",
+      "type": "object",
+      "description": "Represents an offline or managed resident who does not have a login.",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "phone": { "type": "string" },
+        "address": { "type": "string" }
+      },
+      "required": ["id", "name", "address"]
+    },
     "Address": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Address",
@@ -140,6 +154,14 @@
             "$ref": "#/backend/entities/User"
           },
           "description": "Stores user profile information, preferences, role, address, and approval status."
+        }
+      },
+      {
+        "path": "/residents/{residentId}",
+        "definition": {
+            "entityName": "Resident",
+            "schema": { "$ref": "#/backend/entities/Resident" },
+            "description": "Stores information about offline/managed residents."
         }
       },
       {
