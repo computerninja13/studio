@@ -396,6 +396,9 @@ export default function AdminPage() {
       phone: "555-0101",
     };
   
+    console.log("Attempting to save directory member. User state:", user);
+    console.log("Payload being sent:", payload);
+
     try {
       await setDoc(newMemberRef, payload);
       toast({ title: "Member Added", description: `${payload.name} has been added to the directory.` });
