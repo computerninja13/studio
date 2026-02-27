@@ -272,6 +272,7 @@ export default function AdminPage() {
   };
 
   const handleSaveRule = () => {
+    console.log("Attempting to save rule. User state:", user);
     if (!firestore) return;
     const ruleToSave = editingRule || newRule;
     if (!ruleToSave.title || !ruleToSave.description) {
@@ -379,6 +380,7 @@ export default function AdminPage() {
   };
   
   const handleSaveOfflineResident = async () => {
+    console.log("Attempting to save offline resident. User state:", user);
     if (!newOfflineResident.name || !newOfflineResident.address) {
         toast({ title: "Missing Information", description: "Name and Address are required.", variant: "destructive" });
         return;
