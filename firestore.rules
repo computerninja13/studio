@@ -27,8 +27,8 @@ service cloud.firestore {
       // Any approved user can read the offline residents list for the directory.
       allow read: if isApprovedUser();
       
-      // Writes are gated by the admin UI, so we can allow any authenticated user to write.
-      allow write: if request.auth != null;
+      // TEST: Making this rule identical to the working /rules rule.
+      allow write: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'user') == 'admin';
     }
 
     match /addresses/{addressId} {
