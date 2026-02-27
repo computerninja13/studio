@@ -8,7 +8,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 const DirectoryMemberSchema = z.object({
   name: z.string(),
   address: z.string(),
-  email: z.string().email().optional(),
+  email: z.string().email().or(z.literal('')).optional(),
   phone: z.string().optional(),
 });
 
