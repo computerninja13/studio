@@ -56,7 +56,7 @@ service cloud.firestore {
       allow create: if isApprovedUser();
       // Allow updates and deletes by either an admin or the original author.
       allow update: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'user') == 'admin';
-      allow delete: if (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'user') == 'admin') || (resource.data.authorId == request.auth.uid);
+      delete: if (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'user') == 'admin') || (resource.data.authorId == request.auth.uid);
     }
   }
 }
