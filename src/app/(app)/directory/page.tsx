@@ -19,8 +19,6 @@ import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
 import { collection, doc, deleteDoc, setDoc, query, where } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
-import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError } from '@/firebase/errors';
 
 // Combined type for rendering
 type CombinedResident = (User & { isOnline: true }) | (OfflineResident & { isOnline: false });
@@ -39,29 +37,12 @@ function ManageUserDialog({ userToManage, open, onOpenChange }: { userToManage: 
 
     const handleRoleChange = async (newRole: 'admin' | 'user') => {
         if (!firestore) return;
-
-        const userDocRef = doc(firestore, 'users', userToManage.id);
-        const payload = { role: newRole };
-        
-        const previousRole = userToManage.role;
-        setCurrentRole(newRole);
-
-        setDoc(userDocRef, payload, { merge: true })
-            .then(() => {
-                 toast({
-                    title: "Role Updated",
-                    description: `${userToManage.name}'s role has been changed to ${newRole}.`
-                });
-            })
-            .catch(async (serverError) => {
-                setCurrentRole(previousRole); 
-                const permissionError = new FirestorePermissionError({
-                    path: userDocRef.path,
-                    operation: 'update',
-                    requestResourceData: payload
-                });
-                errorEmitter.emit('permission-error', permissionError);
-            });
+        const userRef = doc(firestore, 'users', userToManage.id);
+        await setDoc(userRef, { role: newRole }, { merge: true });
+        toast({
+            title: "Role Updated",
+            description: `${userToManage.name}'s role has been changed to ${newRole}.`
+        });
     };
     
     return (
@@ -238,44 +219,28 @@ function DirectoryPageContents() {
     };
 
     const confirmDelete = async () => {
-        if (!residentToDelete) return;
-        if (!user || user.role !== 'admin') {
-            toast({ title: "Permission Denied", description: "You must be an admin to delete residents.", variant: "destructive" });
+        if (!residentToDelete || !firestore) return;
+
+        const collectionName = residentToDelete.isOnline ? 'users' : 'offline_residents';
+        const residentId = residentToDelete.id;
+
+        try {
+            await deleteDoc(doc(firestore, collectionName, residentId));
+            toast({
+                title: "Resident Deleted",
+                description: `${residentToDelete.name} has been removed from the directory.`,
+                variant: "destructive"
+            });
+        } catch (error: any) {
+            console.error("Error deleting resident:", error);
+            toast({
+                title: "Deletion Failed",
+                description: "Could not remove the resident. " + error.message,
+                variant: "destructive"
+            });
+        } finally {
             setResidentToDelete(null);
-            return;
         }
-        if (!firestore) return;
-    
-        if (residentToDelete.isOnline) {
-            const docRef = doc(firestore, 'users', residentToDelete.id);
-            deleteDoc(docRef)
-                .then(() => {
-                    toast({
-                        title: "Resident Deleted",
-                        description: `${residentToDelete.name} has been removed from the directory.`,
-                        variant: "destructive"
-                    });
-                })
-                .catch(async () => {
-                    const permissionError = new FirestorePermissionError({ path: docRef.path, operation: 'delete' });
-                    errorEmitter.emit('permission-error', permissionError);
-                });
-        } else {
-            const docRef = doc(firestore, 'offline_residents', residentToDelete.id);
-            deleteDoc(docRef)
-                .then(() => {
-                     toast({
-                        title: "Resident Deleted",
-                        description: `${residentToDelete.name} has been removed from the directory.`,
-                        variant: "destructive"
-                    });
-                })
-                .catch(async () => {
-                     const permissionError = new FirestorePermissionError({ path: docRef.path, operation: 'delete' });
-                    errorEmitter.emit('permission-error', permissionError);
-                });
-        }
-        setResidentToDelete(null);
     };
     
     return (
