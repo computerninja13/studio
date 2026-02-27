@@ -39,7 +39,7 @@ export type Newsletter = {
 export type Event = {
     id: string;
     title: string;
-    description: string;
+    description:.
     date: string;
     time: string;
     location: string;
@@ -54,7 +54,7 @@ export type BoardMember = {
     responsibilities: string[];
 };
 
-export type OfflineResident = {
+export type DirectoryMember = {
     id: string;
     name: string;
     address: string;

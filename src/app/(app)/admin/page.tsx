@@ -22,7 +22,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown, Copy, Newspaper, CalendarDays, Loader2, ExternalLink, Download } from "lucide-react";
-import type { Newsletter, Event, OfflineResident } from "@/context/residents-context";
+import type { Newsletter, Event, DirectoryMember } from "@/context/residents-context";
 import { Separator } from "@/components/ui/separator";
 import { useState, useRef, useMemo } from "react";
 import { useRouter } from "next/navigation";
@@ -69,15 +69,15 @@ export default function AdminPage() {
   };
   const [newRule, setNewRule] = useState(initialNewRuleState);
   
-  const initialOfflineResidentState = {
+  const initialDirectoryMemberState: Omit<DirectoryMember, 'id'> = {
     name: "",
     address: "",
     email: "",
     phone: ""
   };
-  const [newOfflineResident, setNewOfflineResident] = useState(initialOfflineResidentState);
-  const [isSavingOfflineResident, setIsSavingOfflineResident] = useState(false);
-  const [openOfflineAddressSelect, setOpenOfflineAddressSelect] = useState(false);
+  const [newDirectoryMember, setNewDirectoryMember] = useState(initialDirectoryMemberState);
+  const [isSavingDirectoryMember, setIsSavingDirectoryMember] = useState(false);
+  const [openDirectoryMemberAddressSelect, setOpenDirectoryMemberAddressSelect] = useState(false);
 
   const ruleImageInputRef = useRef<HTMLInputElement>(null);
   const addressCsvInputRef = useRef<HTMLInputElement>(null);
@@ -378,35 +378,33 @@ export default function AdminPage() {
     event.target.value = '';
   };
   
-  const handleSaveOfflineResident = async () => {
+  const handleSaveDirectoryMember = async () => {
     if (!user || !firestore) {
-        toast({ title: "Error", description: "Could not find user information or database.", variant: "destructive" });
-        return;
+      toast({ title: "Error", description: "Could not find user information or database.", variant: "destructive" });
+      return;
     }
-
-    setIsSavingOfflineResident(true);
-    
-    const newResidentRef = doc(collection(firestore, 'directory_members'));
-    
+  
+    setIsSavingDirectoryMember(true);
+    const newMemberRef = doc(collection(firestore, 'directory_members'));
+  
     // HARDCODED PAYLOAD FOR DEBUGGING
     const payload = {
-        id: newResidentRef.id,
-        name: "Test Resident",
-        address: "Test Address",
-        email: "test@example.com",
-        phone: "123-456-7890",
+      id: newMemberRef.id,
+      name: "Test Directory Member",
+      address: "123 Main Street",
+      email: "test.member@example.com",
+      phone: "555-0101",
     };
-
+  
     try {
-        await setDoc(newResidentRef, payload);
-
-        toast({ title: "Resident Added", description: `Test Resident has been added to the directory.` });
-        setNewOfflineResident(initialOfflineResidentState);
+      await setDoc(newMemberRef, payload);
+      toast({ title: "Member Added", description: `${payload.name} has been added to the directory.` });
+      setNewDirectoryMember(initialDirectoryMemberState);
     } catch (error: any) {
-        console.error("Error adding offline resident:", error);
-        toast({ title: "Error Adding Resident", description: error.message, variant: "destructive" });
+      console.error("Error adding directory member:", error);
+      toast({ title: "Error Adding Member", description: error.message, variant: "destructive" });
     } finally {
-        setIsSavingOfflineResident(false);
+      setIsSavingDirectoryMember(false);
     }
   };
 
@@ -1634,7 +1632,7 @@ export default function AdminPage() {
                       <div className="flex items-center gap-3">
                           <Users className="w-6 h-6 text-primary" />
                           <div>
-                              <CardTitle className="text-xl font-bold font-headline">Add Offline Resident</CardTitle>
+                              <CardTitle className="text-xl font-bold font-headline">Add Directory Member</CardTitle>
                               <CardDescription>Add residents to the directory who do not have a login (e.g., spouse, child).</CardDescription>
                           </div>
                       </div>
@@ -1643,15 +1641,15 @@ export default function AdminPage() {
               <CardContent className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-2">
-                        <Label htmlFor="offline-name">Full Name (Required)</Label>
-                        <Input id="offline-name" value={newOfflineResident.name} onChange={(e) => setNewOfflineResident({...newOfflineResident, name: e.target.value})} />
+                        <Label htmlFor="member-name">Full Name (Required)</Label>
+                        <Input id="member-name" value={newDirectoryMember.name} onChange={(e) => setNewDirectoryMember({...newDirectoryMember, name: e.target.value})} />
                     </div>
                     <div className="space-y-2">
-                        <Label htmlFor="offline-address">Address (Required)</Label>
-                        <Popover open={openOfflineAddressSelect} onOpenChange={setOpenOfflineAddressSelect}>
+                        <Label htmlFor="member-address">Address (Required)</Label>
+                        <Popover open={openDirectoryMemberAddressSelect} onOpenChange={setOpenDirectoryMemberAddressSelect}>
                             <PopoverTrigger asChild>
                                 <Button variant="outline" role="combobox" className="w-full justify-between">
-                                    {newOfflineResident.address ? newOfflineResident.address : "Select an address..."}
+                                    {newDirectoryMember.address ? newDirectoryMember.address : "Select an address..."}
                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                 </Button>
                             </PopoverTrigger>
@@ -1666,11 +1664,11 @@ export default function AdminPage() {
                                                     key={address}
                                                     value={address}
                                                     onSelect={(currentValue) => {
-                                                        setNewOfflineResident({ ...newOfflineResident, address: currentValue });
-                                                        setOpenOfflineAddressSelect(false);
+                                                        setNewDirectoryMember({ ...newDirectoryMember, address: currentValue });
+                                                        setOpenDirectoryMemberAddressSelect(false);
                                                     }}
                                                 >
-                                                    <Check className={cn("mr-2 h-4 w-4", newOfflineResident.address === address ? "opacity-100" : "opacity-0")} />
+                                                    <Check className={cn("mr-2 h-4 w-4", newDirectoryMember.address === address ? "opacity-100" : "opacity-0")} />
                                                     {address}
                                                 </CommandItem>
                                             ))}
@@ -1681,17 +1679,17 @@ export default function AdminPage() {
                         </Popover>
                     </div>
                     <div className="space-y-2">
-                        <Label htmlFor="offline-email">Email (Optional)</Label>
-                        <Input id="offline-email" type="email" value={newOfflineResident.email} onChange={(e) => setNewOfflineResident({...newOfflineResident, email: e.target.value})} />
+                        <Label htmlFor="member-email">Email (Optional)</Label>
+                        <Input id="member-email" type="email" value={newDirectoryMember.email} onChange={(e) => setNewDirectoryMember({...newDirectoryMember, email: e.target.value})} />
                     </div>
                     <div className="space-y-2">
-                        <Label htmlFor="offline-phone">Phone (Optional)</Label>
-                        <Input id="offline-phone" type="tel" value={newOfflineResident.phone} onChange={(e) => setNewOfflineResident({...newOfflineResident, phone: e.target.value})} />
+                        <Label htmlFor="member-phone">Phone (Optional)</Label>
+                        <Input id="member-phone" type="tel" value={newDirectoryMember.phone} onChange={(e) => setNewDirectoryMember({...newDirectoryMember, phone: e.target.value})} />
                     </div>
                   </div>
-                  <Button onClick={handleSaveOfflineResident} disabled={isSavingOfflineResident}>
-                      {isSavingOfflineResident && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                      Add Resident
+                  <Button onClick={handleSaveDirectoryMember} disabled={isSavingDirectoryMember}>
+                      {isSavingDirectoryMember && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                      Add Member
                   </Button>
               </CardContent>
           </Card>

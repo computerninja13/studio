@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
 import { useUser, type User } from '@/context/user-context';
-import { type OfflineResident } from '@/context/residents-context';
+import { type DirectoryMember } from '@/context/residents-context';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
 import { collection, doc, deleteDoc, setDoc, query, where } from 'firebase/firestore';
@@ -21,7 +21,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
 
 // Combined type for rendering
-type CombinedResident = (User & { isOnline: true }) | (OfflineResident & { isOnline: false });
+type CombinedResident = (User & { isOnline: true }) | (DirectoryMember & { isOnline: false });
 
 
 function ManageUserDialog({ userToManage, open, onOpenChange }: { userToManage: User; open: boolean; onOpenChange: (open: boolean) => void; }) {
@@ -132,18 +132,18 @@ function DirectoryPageContents() {
     }, [firestore]);
     const { data: approvedUsers, isLoading: usersLoading } = useCollection<User>(usersQuery);
 
-    // Fetch offline residents
-    const offlineResidentsQuery = useMemoFirebase(() => {
+    // Fetch directory members (previously offline residents)
+    const directoryMembersQuery = useMemoFirebase(() => {
         if (!firestore) return null;
         return collection(firestore, 'directory_members');
     }, [firestore]);
-    const { data: offlineResidents, isLoading: offlineResidentsLoading } = useCollection<OfflineResident>(offlineResidentsQuery);
+    const { data: directoryMembers, isLoading: directoryMembersLoading } = useCollection<DirectoryMember>(directoryMembersQuery);
 
-    const isLoading = usersLoading || offlineResidentsLoading;
+    const isLoading = usersLoading || directoryMembersLoading;
 
     const households = useMemo(() => {
         const online: CombinedResident[] = (approvedUsers || []).map(u => ({ ...u, isOnline: true }));
-        const offline: CombinedResident[] = (offlineResidents || []).map(r => ({ ...r, isOnline: false }));
+        const offline: CombinedResident[] = (directoryMembers || []).map(r => ({ ...r, isOnline: false }));
         const allMembers = [...online, ...offline];
         
         const groupedByAddress = allMembers.reduce((acc, member) => {
@@ -184,7 +184,7 @@ function DirectoryPageContents() {
         
         return filteredHouseholds;
 
-    }, [searchTerm, approvedUsers, offlineResidents]);
+    }, [searchTerm, approvedUsers, directoryMembers]);
     
     const handleDownloadCsv = () => {
         const headers = ["Name", "Email", "Phone", "Address", "Role"];
@@ -228,7 +228,7 @@ function DirectoryPageContents() {
                 // This is a regular user, delete from the 'users' collection
                 await deleteDoc(doc(firestore, 'users', residentId));
             } else {
-                // This is an offline resident
+                // This is a directory member
                 await deleteDoc(doc(firestore, 'directory_members', residentId));
             }
             toast({

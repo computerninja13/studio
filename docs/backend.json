@@ -36,9 +36,9 @@
       },
       "required": ["id", "name", "email", "role", "createdAt", "approved", "providerId"]
     },
-    "OfflineResident": {
+    "DirectoryMember": {
       "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "OfflineResident",
+      "title": "DirectoryMember",
       "type": "object",
       "description": "Represents a resident who does not have a login to the portal (e.g., a child or spouse). Managed by admins.",
       "properties": {
@@ -158,8 +158,8 @@
       {
         "path": "/directory_members/{residentId}",
         "definition": {
-            "entityName": "OfflineResident",
-            "schema": { "$ref": "#/backend/entities/OfflineResident" },
+            "entityName": "DirectoryMember",
+            "schema": { "$ref": "#/backend/entities/DirectoryMember" },
             "description": "Stores residents without a login, managed by admins."
         }
       },
