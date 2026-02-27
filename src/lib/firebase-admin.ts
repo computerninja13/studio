@@ -1,10 +1,13 @@
 import * as admin from 'firebase-admin';
 
-// When running in a Google Cloud environment like App Hosting,
-// the Admin SDK can automatically discover the service account credentials.
-// No explicit configuration is needed.
-if (!admin.apps.length) {
-    admin.initializeApp();
-}
+let adminDb: admin.firestore.Firestore;
 
-export const adminDb = admin.firestore();
+export function getAdminDb() {
+    if (!adminDb) {
+        if (!admin.apps.length) {
+            admin.initializeApp();
+        }
+        adminDb = admin.firestore();
+    }
+    return adminDb;
+}

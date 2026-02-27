@@ -1,6 +1,6 @@
 'use server';
 
-import { adminDb } from '@/lib/firebase-admin';
+import { getAdminDb } from '@/lib/firebase-admin';
 import { revalidatePath } from 'next/cache';
 
 type OfflineResidentPayload = {
@@ -18,7 +18,8 @@ export async function addOfflineResident(resident: OfflineResidentPayload) {
     }
 
     try {
-        await adminDb.collection('offline_residents').add({
+        const db = getAdminDb();
+        await db.collection('offline_residents').add({
             name: resident.name,
             address: resident.address,
             email: resident.email || null,
@@ -42,7 +43,8 @@ export async function deleteOfflineResident(id: string) {
     }
 
     try {
-        await adminDb.collection('offline_residents').doc(id).delete();
+        const db = getAdminDb();
+        await db.collection('offline_residents').doc(id).delete();
         revalidatePath('/directory');
         return { success: true };
     } catch (error: any) {
