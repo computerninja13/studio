@@ -6,23 +6,18 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Search, Shield, Settings as SettingsIcon, Trash2, Download, Mail, Phone, User as UserIcon } from 'lucide-react';
+import { Search, Shield, Settings as SettingsIcon, Trash2, Download, Mail, Phone } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
 import { useUser, type User } from '@/context/user-context';
-import { type DirectoryMember } from '@/context/residents-context';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
 import { collection, doc, deleteDoc, setDoc, query, where } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
-
-// Combined type for rendering
-type CombinedResident = (User & { isOnline: true }) | (DirectoryMember & { isOnline: false });
-
 
 function ManageUserDialog({ userToManage, open, onOpenChange }: { userToManage: User; open: boolean; onOpenChange: (open: boolean) => void; }) {
     const { firestore } = useFirebase();
@@ -119,45 +114,33 @@ function ResidentCardSkeleton() {
 function DirectoryPageContents() {
     const [searchTerm, setSearchTerm] = useState("");
     const [userToManage, setUserToManage] = useState<User | null>(null);
-    const [residentToDelete, setResidentToDelete] = useState<CombinedResident | null>(null);
+    const [userToDelete, setUserToDelete] = useState<User | null>(null);
     
     const { firestore } = useFirebase();
     const { user } = useUser();
     const { toast } = useToast();
 
-    // Fetch online users
     const usersQuery = useMemoFirebase(() => {
         if (!firestore) return null;
         return query(collection(firestore, 'users'), where('approved', '==', true));
     }, [firestore]);
     const { data: approvedUsers, isLoading: usersLoading } = useCollection<User>(usersQuery);
 
-    // Fetch directory members (previously offline residents)
-    const directoryMembersQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return collection(firestore, 'directory_members');
-    }, [firestore]);
-    const { data: directoryMembers, isLoading: directoryMembersLoading } = useCollection<DirectoryMember>(directoryMembersQuery);
-
-    const isLoading = usersLoading || directoryMembersLoading;
-
     const households = useMemo(() => {
-        const online: CombinedResident[] = (approvedUsers || []).map(u => ({ ...u, isOnline: true }));
-        const offline: CombinedResident[] = (directoryMembers || []).map(r => ({ ...r, isOnline: false }));
-        const allMembers = [...online, ...offline];
-        
-        const groupedByAddress = allMembers.reduce((acc, member) => {
+        if (!approvedUsers) return {};
+
+        const groupedByAddress = (approvedUsers || []).reduce((acc, member) => {
             const address = member.address || 'Unknown Address';
             if (!acc[address]) {
                 acc[address] = [];
             }
             acc[address].push(member);
             return acc;
-        }, {} as Record<string, CombinedResident[]>);
+        }, {} as Record<string, User[]>);
 
         const sortedAddresses = Object.keys(groupedByAddress).sort();
         
-        const sortedHouseholds: Record<string, CombinedResident[]> = {};
+        const sortedHouseholds: Record<string, User[]> = {};
         for(const address of sortedAddresses) {
             sortedHouseholds[address] = groupedByAddress[address];
         }
@@ -165,7 +148,7 @@ function DirectoryPageContents() {
         if (!searchTerm) return sortedHouseholds;
 
         const lowercasedTerm = searchTerm.toLowerCase();
-        const filteredHouseholds: Record<string, CombinedResident[]> = {};
+        const filteredHouseholds: Record<string, User[]> = {};
 
         for (const address in sortedHouseholds) {
             const membersInHousehold = sortedHouseholds[address];
@@ -184,7 +167,7 @@ function DirectoryPageContents() {
         
         return filteredHouseholds;
 
-    }, [searchTerm, approvedUsers, directoryMembers]);
+    }, [searchTerm, approvedUsers]);
     
     const handleDownloadCsv = () => {
         const headers = ["Name", "Email", "Phone", "Address", "Role"];
@@ -196,7 +179,7 @@ function DirectoryPageContents() {
                 `"${res.email || ''}"`,
                 `"${res.phone || ''}"`,
                 `"${res.address || ''}"`,
-                `"${res.isOnline ? res.role : 'Offline'}"`
+                `"${res.role}"`
             ].join(',')
         );
 
@@ -214,26 +197,18 @@ function DirectoryPageContents() {
         document.body.removeChild(link);
     };
 
-    const handleDeleteClick = (resident: CombinedResident) => {
-        setResidentToDelete(resident);
+    const handleDeleteClick = (resident: User) => {
+        setUserToDelete(resident);
     };
 
     const confirmDelete = async () => {
-        if (!residentToDelete || !firestore) return;
-
-        const residentId = residentToDelete.id;
+        if (!userToDelete || !firestore) return;
 
         try {
-             if (residentToDelete.isOnline) {
-                // This is a regular user, delete from the 'users' collection
-                await deleteDoc(doc(firestore, 'users', residentId));
-            } else {
-                // This is a directory member
-                await deleteDoc(doc(firestore, 'directory_members', residentId));
-            }
+            await deleteDoc(doc(firestore, 'users', userToDelete.id));
             toast({
                 title: "Resident Deleted",
-                description: `${residentToDelete.name} has been removed from the directory.`,
+                description: `${userToDelete.name} has been removed from the directory.`,
                 variant: "destructive"
             });
         } catch (error: any) {
@@ -244,7 +219,7 @@ function DirectoryPageContents() {
                 variant: "destructive"
             });
         } finally {
-            setResidentToDelete(null);
+            setUserToDelete(null);
         }
     };
     
@@ -275,10 +250,10 @@ function DirectoryPageContents() {
             className="flex-1 rounded-lg"
           >
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {isLoading && Array.from({ length: 8 }).map((_, i) => (
+                {usersLoading && Array.from({ length: 8 }).map((_, i) => (
                     <ResidentCardSkeleton key={i} />
                 ))}
-                {!isLoading && Object.entries(households).map(([address, residents]) => (
+                {!usersLoading && Object.entries(households).map(([address, residents]) => (
                     <Card key={address} className="flex flex-col">
                         <CardHeader>
                             <CardTitle>{address}</CardTitle>
@@ -289,20 +264,15 @@ function DirectoryPageContents() {
                                     {index > 0 && <Separator />}
                                     <div className="flex flex-col gap-2">
                                         <div className="flex items-center gap-3">
-                                            {resident.isOnline ? (
-                                                <Avatar className="h-12 w-12 border-2 border-card">
-                                                    <AvatarImage src={resident.avatar || undefined} data-ai-hint="person portrait" />
-                                                    <AvatarFallback>{resident.name.charAt(0)}</AvatarFallback>
-                                                </Avatar>
-                                            ) : (
-                                                <Avatar className="h-12 w-12 border-2 border-card">
-                                                    <AvatarFallback><UserIcon className="text-muted-foreground" /></AvatarFallback>
-                                                </Avatar>
-                                            )}
+                                            <Avatar className="h-12 w-12 border-2 border-card">
+                                                <AvatarImage src={resident.avatar || undefined} data-ai-hint="person portrait" />
+                                                <AvatarFallback>{resident.name.charAt(0)}</AvatarFallback>
+                                            </Avatar>
+                                            
                                             <div className="space-y-0.5">
                                                 <div className="font-medium flex items-center gap-1.5">
                                                   {resident.name}
-                                                  {resident.isOnline && resident.role === 'admin' && <Badge variant="secondary" className="gap-1"><Shield className="h-3 w-3"/>Admin</Badge>}
+                                                  {resident.role === 'admin' && <Badge variant="secondary" className="gap-1"><Shield className="h-3 w-3"/>Admin</Badge>}
                                                 </div>
                                                 {resident.email && !resident.email.includes('@placeholder.user') && <a href={`mailto:${resident.email}`} className="flex items-center gap-1.5 text-sm text-primary hover:underline">
                                                     <Mail className="w-3 h-3"/> {resident.email}
@@ -314,17 +284,10 @@ function DirectoryPageContents() {
                                         </div>
                                          {user && user.role === 'admin' && (
                                             <div className="flex items-center justify-end gap-2">
-                                                {resident.isOnline && (
-                                                    <Button size="sm" variant="ghost" onClick={() => {
-                                                        const userToManage = approvedUsers?.find(u => u.id === resident.id);
-                                                        if (userToManage) {
-                                                            setUserToManage(userToManage);
-                                                        }
-                                                    }}>
-                                                        <SettingsIcon className="mr-2 h-4 w-4"/>
-                                                        Manage Role
-                                                    </Button>
-                                                )}
+                                                <Button size="sm" variant="ghost" onClick={() => setUserToManage(resident)}>
+                                                    <SettingsIcon className="mr-2 h-4 w-4"/>
+                                                    Manage Role
+                                                </Button>
                                                 <Button size="sm" variant="destructive" onClick={() => handleDeleteClick(resident)}>
                                                     <Trash2 className="mr-2 h-4 w-4" />
                                                     Delete
@@ -337,7 +300,7 @@ function DirectoryPageContents() {
                         </CardContent>
                     </Card>
                 ))}
-                {!isLoading && Object.keys(households).length === 0 && (
+                {!usersLoading && Object.keys(households).length === 0 && (
                     <div className="w-full text-center py-16 col-span-full">
                         <p className="text-muted-foreground">{searchTerm ? "No residents found matching your search." : "There are no approved residents in the directory yet."}</p>
                     </div>
@@ -351,17 +314,17 @@ function DirectoryPageContents() {
                 onOpenChange={(open) => !open && setUserToManage(null)}
               />
           )}
-          {residentToDelete && (
-              <AlertDialog open={!!residentToDelete} onOpenChange={(open) => !open && setResidentToDelete(null)}>
+          {userToDelete && (
+              <AlertDialog open={!!userToDelete} onOpenChange={(open) => !open && setUserToDelete(null)}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle>Are you sure?</AlertDialogTitle>
                         <AlertDialogDescription>
-                            This will permanently delete the resident <span className="font-bold">{residentToDelete.name}</span>. This action cannot be undone.
+                            This will permanently delete the resident <span className="font-bold">{userToDelete.name}</span>. This action cannot be undone.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                        <AlertDialogCancel onClick={() => setResidentToDelete(null)}>Cancel</AlertDialogCancel>
+                        <AlertDialogCancel onClick={() => setUserToDelete(null)}>Cancel</AlertDialogCancel>
                         <AlertDialogAction onClick={confirmDelete}>
                             Continue
                         </AlertDialogAction>
