@@ -19,7 +19,6 @@ import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
 import { collection, doc, deleteDoc, setDoc, query, where } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
-import { deleteOfflineResident } from '../admin/actions';
 
 // Combined type for rendering
 type CombinedResident = (User & { isOnline: true }) | (OfflineResident & { isOnline: false });
@@ -229,11 +228,8 @@ function DirectoryPageContents() {
                 // This is a regular user, delete from the 'users' collection
                 await deleteDoc(doc(firestore, 'users', residentId));
             } else {
-                // This is an offline resident, use the server action to delete.
-                const result = await deleteOfflineResident(residentId);
-                if (!result.success) {
-                    throw new Error(result.error || 'Server action to delete resident failed.');
-                }
+                // This is an offline resident
+                await deleteDoc(doc(firestore, 'offline_residents', residentId));
             }
             toast({
                 title: "Resident Deleted",

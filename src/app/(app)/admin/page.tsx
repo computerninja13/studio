@@ -37,7 +37,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
-import { sendWelcomeEmail, sendAlertNotification, sendNewsletterNotification, sendEventNotification, addOfflineResident } from "./actions";
+import { sendWelcomeEmail, sendAlertNotification, sendNewsletterNotification, sendEventNotification } from "./actions";
 import { format } from "date-fns";
 import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
 import { collection, query, where, doc, getDocs, orderBy, writeBatch, setDoc, deleteDoc, serverTimestamp, addDoc, getDoc } from "firebase/firestore";
@@ -383,8 +383,8 @@ export default function AdminPage() {
         toast({ title: "Missing Information", description: "Name and Address are required.", variant: "destructive" });
         return;
     }
-     if (!user) {
-        toast({ title: "Error", description: "Could not find user information.", variant: "destructive" });
+     if (!user || !firestore) {
+        toast({ title: "Error", description: "Could not find user information or database.", variant: "destructive" });
         return;
     }
     if (user.role !== 'admin') {
@@ -394,13 +394,14 @@ export default function AdminPage() {
 
     setIsSavingOfflineResident(true);
     try {
-        const result = await addOfflineResident(newOfflineResident);
-        if (result.success) {
-            toast({ title: "Resident Added", description: `${newOfflineResident.name} has been added to the directory.` });
-            setNewOfflineResident(initialOfflineResidentState);
-        } else {
-            throw new Error(result.error || "An unknown error occurred.");
-        }
+        await addDoc(collection(firestore, 'offline_residents'), {
+            name: newOfflineResident.name,
+            address: newOfflineResident.address,
+            email: newOfflineResident.email || null,
+            phone: newOfflineResident.phone || null,
+        });
+        toast({ title: "Resident Added", description: `${newOfflineResident.name} has been added to the directory.` });
+        setNewOfflineResident(initialOfflineResidentState);
     } catch (error: any) {
         console.error("Error adding offline resident:", error);
         toast({ title: "Error Adding Resident", description: error.message, variant: "destructive" });
