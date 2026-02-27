@@ -383,7 +383,7 @@ export default function AdminPage() {
         toast({ title: "Missing Information", description: "Name and Address are required.", variant: "destructive" });
         return;
     }
-     if (!user || !firestore) {
+    if (!user || !firestore) {
         toast({ title: "Error", description: "Could not find user information or database.", variant: "destructive" });
         return;
     }
@@ -393,13 +393,22 @@ export default function AdminPage() {
     }
 
     setIsSavingOfflineResident(true);
+    
+    // Generate a new document reference with a unique ID on the client
+    const newResidentRef = doc(collection(firestore, 'offline_residents'));
+    
+    const payload = {
+        id: newResidentRef.id,
+        name: newOfflineResident.name,
+        address: newOfflineResident.address,
+        email: newOfflineResident.email || null,
+        phone: newOfflineResident.phone || null,
+    };
+
     try {
-        await addDoc(collection(firestore, 'offline_residents'), {
-            name: newOfflineResident.name,
-            address: newOfflineResident.address,
-            email: newOfflineResident.email || null,
-            phone: newOfflineResident.phone || null,
-        });
+        // Use setDoc, which mirrors the working handleSaveRule function
+        await setDoc(newResidentRef, payload);
+
         toast({ title: "Resident Added", description: `${newOfflineResident.name} has been added to the directory.` });
         setNewOfflineResident(initialOfflineResidentState);
     } catch (error: any) {
