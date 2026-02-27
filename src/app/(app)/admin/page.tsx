@@ -38,13 +38,13 @@ import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover
 import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
 import { sendWelcomeEmail, sendAlertNotification, sendNewsletterNotification, sendEventNotification } from "./actions";
-import { addOfflineResident } from "./resident-actions";
 import { format } from "date-fns";
 import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
 import { collection, query, where, doc, getDocs, orderBy, writeBatch, setDoc, deleteDoc, serverTimestamp, addDoc, getDoc } from "firebase/firestore";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { User } from "@/context/user-context";
 import dynamic from 'next/dynamic';
+import { useUser } from "@/context/user-context";
 
 const SunEditor = dynamic(() => import("suneditor-react"), {
   ssr: false,
@@ -52,7 +52,8 @@ const SunEditor = dynamic(() => import("suneditor-react"), {
 
 export default function AdminPage() {
   const { toast } = useToast();
-  const { firestore, auth } = useFirebase();
+  const { firestore } = useFirebase();
+  const { user } = useUser();
   const router = useRouter();
   
   const [isRuleDialogOpen, setIsRuleDialogOpen] = useState(false);
@@ -382,15 +383,32 @@ export default function AdminPage() {
         toast({ title: "Missing Information", description: "Name and Address are required.", variant: "destructive" });
         return;
     }
+     if (!firestore || !user) {
+        toast({ title: "Error", description: "Could not connect to the database or user not found.", variant: "destructive" });
+        return;
+    }
+    if (user.role !== 'admin') {
+        toast({ title: "Permission Denied", description: "You must be an admin to perform this action.", variant: "destructive" });
+        return;
+    }
+
     setIsSavingOfflineResident(true);
-    const result = await addOfflineResident(newOfflineResident);
-    if (result.success) {
+    try {
+        const offlineResidentsCol = collection(firestore, 'offline_residents');
+        await addDoc(offlineResidentsCol, {
+            name: newOfflineResident.name,
+            address: newOfflineResident.address,
+            email: newOfflineResident.email || null,
+            phone: newOfflineResident.phone || null
+        });
         toast({ title: "Resident Added", description: `${newOfflineResident.name} has been added to the directory.` });
         setNewOfflineResident(initialOfflineResidentState);
-    } else {
-        toast({ title: "Error Adding Resident", description: result.error || "An unknown error occurred.", variant: "destructive" });
+    } catch (error: any) {
+        console.error("Error adding offline resident:", error);
+        toast({ title: "Error Adding Resident", description: error.message || "An unknown error occurred.", variant: "destructive" });
+    } finally {
+        setIsSavingOfflineResident(false);
     }
-    setIsSavingOfflineResident(false);
   };
 
 
@@ -1682,3 +1700,5 @@ export default function AdminPage() {
     </div>
   );
 }
+
+    

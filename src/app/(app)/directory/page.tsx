@@ -21,7 +21,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
-import { deleteOfflineResident } from '../admin/resident-actions';
 
 // Combined type for rendering
 type CombinedResident = (User & { isOnline: true }) | (OfflineResident & { isOnline: false });
@@ -240,10 +239,14 @@ function DirectoryPageContents() {
 
     const confirmDelete = async () => {
         if (!residentToDelete) return;
+        if (!user || user.role !== 'admin') {
+            toast({ title: "Permission Denied", description: "You must be an admin to delete residents.", variant: "destructive" });
+            setResidentToDelete(null);
+            return;
+        }
+        if (!firestore) return;
     
         if (residentToDelete.isOnline) {
-            // Handle online user deletion (client-side)
-            if (!firestore) return;
             const docRef = doc(firestore, 'users', residentToDelete.id);
             deleteDoc(docRef)
                 .then(() => {
@@ -253,26 +256,24 @@ function DirectoryPageContents() {
                         variant: "destructive"
                     });
                 })
-                .catch(async (serverError) => {
+                .catch(async () => {
                     const permissionError = new FirestorePermissionError({ path: docRef.path, operation: 'delete' });
                     errorEmitter.emit('permission-error', permissionError);
                 });
         } else {
-            // Handle offline resident deletion (server-side)
-            const result = await deleteOfflineResident(residentToDelete.id);
-            if (result.success) {
-                toast({
-                    title: "Resident Deleted",
-                    description: `${residentToDelete.name} has been removed from the directory.`,
-                    variant: "destructive"
+            const docRef = doc(firestore, 'offline_residents', residentToDelete.id);
+            deleteDoc(docRef)
+                .then(() => {
+                     toast({
+                        title: "Resident Deleted",
+                        description: `${residentToDelete.name} has been removed from the directory.`,
+                        variant: "destructive"
+                    });
+                })
+                .catch(async () => {
+                     const permissionError = new FirestorePermissionError({ path: docRef.path, operation: 'delete' });
+                    errorEmitter.emit('permission-error', permissionError);
                 });
-            } else {
-                toast({
-                    title: "Deletion Failed",
-                    description: result.error || "Could not delete offline resident.",
-                    variant: "destructive"
-                });
-            }
         }
         setResidentToDelete(null);
     };
@@ -422,5 +423,7 @@ export default function DirectoryPage() {
 
     return <DirectoryPageContents />;
 }
+
+    
 
     
