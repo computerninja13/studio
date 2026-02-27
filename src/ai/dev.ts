@@ -5,3 +5,4 @@
 
 // To add a new flow, simply import it here.
 import('./flows/send-email-flow');
+import('./flows/create-directory-member-flow');
