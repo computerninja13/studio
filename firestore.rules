@@ -23,11 +23,11 @@ service cloud.firestore {
       allow delete: if request.auth.uid == userId || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'user') == 'admin';
     }
     
-    match /offline_residents/{residentId} {
+    match /directory_members/{residentId} {
       // Any approved user can read the offline residents list for the directory.
       allow read: if isApprovedUser();
       
-      // TEST: Making this rule identical to the working /rules rule.
+      // Only admins can manage the list.
       allow write: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'user') == 'admin';
     }
 

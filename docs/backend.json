@@ -156,7 +156,7 @@
         }
       },
       {
-        "path": "/offline_residents/{residentId}",
+        "path": "/directory_members/{residentId}",
         "definition": {
             "entityName": "OfflineResident",
             "schema": { "$ref": "#/backend/entities/OfflineResident" },

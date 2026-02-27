@@ -387,15 +387,10 @@ export default function AdminPage() {
         toast({ title: "Error", description: "Could not find user information or database.", variant: "destructive" });
         return;
     }
-    if (user.role !== 'admin') {
-        toast({ title: "Permission Denied", description: "You must be an admin to perform this action.", variant: "destructive" });
-        return;
-    }
 
     setIsSavingOfflineResident(true);
     
-    // Generate a new document reference with a unique ID on the client
-    const newResidentRef = doc(collection(firestore, 'offline_residents'));
+    const newResidentRef = doc(collection(firestore, 'directory_members'));
     
     const payload = {
         id: newResidentRef.id,
@@ -406,7 +401,6 @@ export default function AdminPage() {
     };
 
     try {
-        // Use setDoc, which mirrors the working handleSaveRule function
         await setDoc(newResidentRef, payload);
 
         toast({ title: "Resident Added", description: `${newOfflineResident.name} has been added to the directory.` });

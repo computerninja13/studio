@@ -135,7 +135,7 @@ function DirectoryPageContents() {
     // Fetch offline residents
     const offlineResidentsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
-        return collection(firestore, 'offline_residents');
+        return collection(firestore, 'directory_members');
     }, [firestore]);
     const { data: offlineResidents, isLoading: offlineResidentsLoading } = useCollection<OfflineResident>(offlineResidentsQuery);
 
@@ -229,7 +229,7 @@ function DirectoryPageContents() {
                 await deleteDoc(doc(firestore, 'users', residentId));
             } else {
                 // This is an offline resident
-                await deleteDoc(doc(firestore, 'offline_residents', residentId));
+                await deleteDoc(doc(firestore, 'directory_members', residentId));
             }
             toast({
                 title: "Resident Deleted",
