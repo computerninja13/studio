@@ -22,7 +22,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown, Copy, Newspaper, CalendarDays, Loader2, ExternalLink, Download } from "lucide-react";
-import type { Newsletter, Event } from "@/context/residents-context";
+import type { Newsletter, Event, OfflineResident } from "@/context/residents-context";
 import { Separator } from "@/components/ui/separator";
 import { useState, useRef, useMemo } from "react";
 import { useRouter } from "next/navigation";
@@ -38,6 +38,7 @@ import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover
 import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
 import { sendWelcomeEmail, sendAlertNotification, sendNewsletterNotification, sendEventNotification } from "./actions";
+import { addOfflineResident } from "./resident-actions";
 import { format } from "date-fns";
 import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
 import { collection, query, where, doc, getDocs, orderBy, writeBatch, setDoc, deleteDoc, serverTimestamp, addDoc, getDoc } from "firebase/firestore";
@@ -66,6 +67,15 @@ export default function AdminPage() {
     imageHint: "rule tip",
   };
   const [newRule, setNewRule] = useState(initialNewRuleState);
+  
+  const initialOfflineResidentState = {
+    name: "",
+    address: "",
+    email: "",
+    phone: ""
+  };
+  const [newOfflineResident, setNewOfflineResident] = useState(initialOfflineResidentState);
+  const [isSavingOfflineResident, setIsSavingOfflineResident] = useState(false);
 
   const ruleImageInputRef = useRef<HTMLInputElement>(null);
   const addressCsvInputRef = useRef<HTMLInputElement>(null);
@@ -365,6 +375,23 @@ export default function AdminPage() {
     reader.readAsText(file);
     event.target.value = '';
   };
+  
+  const handleSaveOfflineResident = async () => {
+    if (!newOfflineResident.name || !newOfflineResident.address) {
+        toast({ title: "Missing Information", description: "Name and Address are required.", variant: "destructive" });
+        return;
+    }
+    setIsSavingOfflineResident(true);
+    const result = await addOfflineResident(newOfflineResident);
+    if (result.success) {
+        toast({ title: "Resident Added", description: `${newOfflineResident.name} has been added to the directory.` });
+        setNewOfflineResident(initialOfflineResidentState);
+    } else {
+        toast({ title: "Error Adding Resident", description: result.error || "An unknown error occurred.", variant: "destructive" });
+    }
+    setIsSavingOfflineResident(false);
+  };
+
 
   const openEditDialog = (rule: RuleAndTip) => {
     setEditingRule(rule);
@@ -940,6 +967,44 @@ export default function AdminPage() {
             </CardContent>
           </Card>
           
+          <Card>
+              <CardHeader>
+                  <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                          <Users className="w-6 h-6 text-primary" />
+                          <div>
+                              <CardTitle className="text-xl font-bold font-headline">Add Offline Resident</CardTitle>
+                              <CardDescription>Add residents to the directory who do not have a login (e.g., spouse, child).</CardDescription>
+                          </div>
+                      </div>
+                  </div>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                        <Label htmlFor="offline-name">Full Name (Required)</Label>
+                        <Input id="offline-name" value={newOfflineResident.name} onChange={(e) => setNewOfflineResident({...newOfflineResident, name: e.target.value})} />
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="offline-address">Address (Required)</Label>
+                        <Input id="offline-address" value={newOfflineResident.address} onChange={(e) => setNewOfflineResident({...newOfflineResident, address: e.target.value})} />
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="offline-email">Email (Optional)</Label>
+                        <Input id="offline-email" type="email" value={newOfflineResident.email} onChange={(e) => setNewOfflineResident({...newOfflineResident, email: e.target.value})} />
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="offline-phone">Phone (Optional)</Label>
+                        <Input id="offline-phone" type="tel" value={newOfflineResident.phone} onChange={(e) => setNewOfflineResident({...newOfflineResident, phone: e.target.value})} />
+                    </div>
+                  </div>
+                  <Button onClick={handleSaveOfflineResident} disabled={isSavingOfflineResident}>
+                      {isSavingOfflineResident && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                      Add Resident
+                  </Button>
+              </CardContent>
+          </Card>
+
           <Card>
               <CardHeader>
                   <div className="flex items-center justify-between">

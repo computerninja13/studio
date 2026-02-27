@@ -52,3 +52,11 @@ export type BoardMember = {
     district: string;
     responsibilities: string[];
 };
+
+export type OfflineResident = {
+    id: string;
+    name: string;
+    address: string;
+    email?: string | null;
+    phone?: string | null;
+};

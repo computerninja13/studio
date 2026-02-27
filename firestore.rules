@@ -22,6 +22,14 @@ service cloud.firestore {
       // A user can delete their own account, or an admin can delete any account.
       allow delete: if request.auth.uid == userId || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'user') == 'admin';
     }
+    
+    match /offline_residents/{residentId} {
+      // Any approved user can read the offline residents list for the directory.
+      allow read: if isApprovedUser();
+      
+      // Only admins can create, update, or delete offline residents.
+      allow write: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'user') == 'admin';
+    }
 
     match /addresses/{addressId} {
       // Any approved user can see the list of valid addresses.
@@ -56,7 +64,7 @@ service cloud.firestore {
       allow create: if isApprovedUser();
       // Allow updates and deletes by either an admin or the original author.
       allow update: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'user') == 'admin';
-      delete: if (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'user') == 'admin') || (resource.data.authorId == request.auth.uid);
+      allow delete: if (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'user') == 'admin') || (resource.data.authorId == request.auth.uid);
     }
   }
 }

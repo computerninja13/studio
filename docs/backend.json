@@ -36,6 +36,20 @@
       },
       "required": ["id", "name", "email", "role", "createdAt", "approved", "providerId"]
     },
+    "OfflineResident": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "OfflineResident",
+      "type": "object",
+      "description": "Represents a resident who does not have a login to the portal (e.g., a child or spouse). Managed by admins.",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "address": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "phone": { "type": "string" }
+      },
+      "required": ["id", "name", "address"]
+    },
     "Address": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Address",
@@ -139,6 +153,14 @@
             "$ref": "#/backend/entities/User"
           },
           "description": "Stores user profile information, preferences, role, address, and approval status."
+        }
+      },
+      {
+        "path": "/offline_residents/{residentId}",
+        "definition": {
+            "entityName": "OfflineResident",
+            "schema": { "$ref": "#/backend/entities/OfflineResident" },
+            "description": "Stores residents without a login, managed by admins."
         }
       },
       {
