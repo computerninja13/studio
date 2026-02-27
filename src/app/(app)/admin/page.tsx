@@ -379,10 +379,6 @@ export default function AdminPage() {
   };
   
   const handleSaveOfflineResident = async () => {
-    if (!newOfflineResident.name || !newOfflineResident.address) {
-        toast({ title: "Missing Information", description: "Name and Address are required.", variant: "destructive" });
-        return;
-    }
     if (!user || !firestore) {
         toast({ title: "Error", description: "Could not find user information or database.", variant: "destructive" });
         return;
@@ -392,18 +388,19 @@ export default function AdminPage() {
     
     const newResidentRef = doc(collection(firestore, 'directory_members'));
     
+    // HARDCODED PAYLOAD FOR DEBUGGING
     const payload = {
         id: newResidentRef.id,
-        name: newOfflineResident.name,
-        address: newOfflineResident.address,
-        email: newOfflineResident.email || null,
-        phone: newOfflineResident.phone || null,
+        name: "Test Resident",
+        address: "Test Address",
+        email: "test@example.com",
+        phone: "123-456-7890",
     };
 
     try {
         await setDoc(newResidentRef, payload);
 
-        toast({ title: "Resident Added", description: `${newOfflineResident.name} has been added to the directory.` });
+        toast({ title: "Resident Added", description: `Test Resident has been added to the directory.` });
         setNewOfflineResident(initialOfflineResidentState);
     } catch (error: any) {
         console.error("Error adding offline resident:", error);
