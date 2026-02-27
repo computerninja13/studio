@@ -383,21 +383,17 @@ export default function AdminPage() {
       toast({ title: "Error", description: "Could not find user information or database.", variant: "destructive" });
       return;
     }
-  
+    if (!newDirectoryMember.name || !newDirectoryMember.address) {
+        toast({ title: "Missing Information", description: "Name and address are required.", variant: "destructive" });
+        return;
+    }
+
     setIsSavingDirectoryMember(true);
     const newMemberRef = doc(collection(firestore, 'directory_members'));
-  
-    // HARDCODED PAYLOAD FOR DEBUGGING
-    const payload = {
-      id: newMemberRef.id,
-      name: "Test Directory Member",
-      address: "123 Main Street",
-      email: "test.member@example.com",
-      phone: "555-0101",
+    const payload: DirectoryMember = {
+        id: newMemberRef.id,
+        ...newDirectoryMember
     };
-  
-    console.log("Attempting to save directory member. User state:", user);
-    console.log("Payload being sent:", payload);
 
     try {
       await setDoc(newMemberRef, payload);
