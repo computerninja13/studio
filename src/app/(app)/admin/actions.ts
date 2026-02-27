@@ -1,7 +1,58 @@
-
 'use server';
 
-import { sendEmail } from '@/ai/flows/send-email-flow';
+import { adminDb } from '@/lib/firebase-admin';
+import { revalidatePath } from 'next/cache';
+
+type OfflineResidentPayload = {
+    name: string;
+    address: string;
+    email?: string | null;
+    phone?: string | null;
+};
+
+// This is a Server Action that uses the Firebase Admin SDK to add an offline resident.
+// It bypasses client-side security rules by running in a trusted server environment.
+export async function addOfflineResident(resident: OfflineResidentPayload) {
+    if (!resident.name || !resident.address) {
+        return { success: false, error: 'Name and address are required.' };
+    }
+
+    try {
+        await adminDb.collection('offline_residents').add({
+            name: resident.name,
+            address: resident.address,
+            email: resident.email || null,
+            phone: resident.phone || null,
+        });
+
+        // Revalidate the directory path to ensure the new resident appears immediately.
+        revalidatePath('/directory');
+        return { success: true };
+
+    } catch (error: any) {
+        console.error('Error in addOfflineResident Server Action:', error);
+        return { success: false, error: error.message || 'An unknown server error occurred.' };
+    }
+}
+
+// This Server Action uses the Firebase Admin SDK to delete an offline resident.
+export async function deleteOfflineResident(id: string) {
+    if (!id) {
+        return { success: false, error: 'Document ID is required.' };
+    }
+
+    try {
+        await adminDb.collection('offline_residents').doc(id).delete();
+        revalidatePath('/directory');
+        return { success: true };
+    } catch (error: any) {
+        console.error('Error in deleteOfflineResident Server Action:', error);
+        return { success: false, error: error.message || 'An unknown server error occurred.' };
+    }
+}
+
+// NOTE: The actions for sending emails are kept here as they also need to run on the server.
+import { sendEmail as sendEmailFlow } from '@/ai/flows/send-email-flow';
 import type { PendingAlert, Newsletter, Event } from '@/context/residents-context';
 import { format } from 'date-fns';
 
@@ -9,7 +60,7 @@ export async function sendWelcomeEmail(to: string, name: string) {
   const baseUrl = process.env.APP_BASE_URL || 'http://localhost:3000';
   const portalUrl = baseUrl;
 
-  return await sendEmail({
+  return await sendEmailFlow({
     to,
     subject: 'Welcome to the Silver Lake Portal!',
     text: `Hi ${name},\n\nWelcome! Your account has been approved and you can now access the Silver Lake Portal at ${portalUrl}\n\nBest,\nThe Silver Lake Association`,
@@ -33,7 +84,7 @@ export async function sendNewsletterNotification(bcc: string[], newsletter: News
         return { success: false, error: errorMsg };
     }
 
-    return await sendEmail({
+    return await sendEmailFlow({
         to: dummyToEmail, 
         bcc,
         subject,
@@ -64,7 +115,7 @@ export async function sendAlertNotification(bcc: string[], alert: PendingAlert) 
         return { success: false, error: errorMsg };
     }
 
-    return await sendEmail({
+    return await sendEmailFlow({
         to: dummyToEmail,
         bcc,
         subject,
@@ -100,7 +151,7 @@ export async function sendEventNotification(bcc: string[], event: Event) {
         return { success: false, error: errorMsg };
     }
 
-    return await sendEmail({
+    return await sendEmailFlow({
         to: dummyToEmail,
         bcc,
         subject,

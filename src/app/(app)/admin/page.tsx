@@ -37,7 +37,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
-import { sendWelcomeEmail, sendAlertNotification, sendNewsletterNotification, sendEventNotification } from "./actions";
+import { sendWelcomeEmail, sendAlertNotification, sendNewsletterNotification, sendEventNotification, addOfflineResident } from "./actions";
 import { format } from "date-fns";
 import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
 import { collection, query, where, doc, getDocs, orderBy, writeBatch, setDoc, deleteDoc, serverTimestamp, addDoc, getDoc } from "firebase/firestore";
@@ -383,8 +383,8 @@ export default function AdminPage() {
         toast({ title: "Missing Information", description: "Name and Address are required.", variant: "destructive" });
         return;
     }
-     if (!firestore || !user) {
-        toast({ title: "Error", description: "Could not connect to the database or user not found.", variant: "destructive" });
+     if (!user) {
+        toast({ title: "Error", description: "Could not find user information.", variant: "destructive" });
         return;
     }
     if (user.role !== 'admin') {
@@ -394,18 +394,16 @@ export default function AdminPage() {
 
     setIsSavingOfflineResident(true);
     try {
-        const offlineResidentsCol = collection(firestore, 'offline_residents');
-        await addDoc(offlineResidentsCol, {
-            name: newOfflineResident.name,
-            address: newOfflineResident.address,
-            email: newOfflineResident.email || null,
-            phone: newOfflineResident.phone || null
-        });
-        toast({ title: "Resident Added", description: `${newOfflineResident.name} has been added to the directory.` });
-        setNewOfflineResident(initialOfflineResidentState);
+        const result = await addOfflineResident(newOfflineResident);
+        if (result.success) {
+            toast({ title: "Resident Added", description: `${newOfflineResident.name} has been added to the directory.` });
+            setNewOfflineResident(initialOfflineResidentState);
+        } else {
+            throw new Error(result.error || "An unknown error occurred.");
+        }
     } catch (error: any) {
         console.error("Error adding offline resident:", error);
-        toast({ title: "Error Adding Resident", description: error.message || "An unknown error occurred.", variant: "destructive" });
+        toast({ title: "Error Adding Resident", description: error.message, variant: "destructive" });
     } finally {
         setIsSavingOfflineResident(false);
     }
@@ -1700,5 +1698,3 @@ export default function AdminPage() {
     </div>
   );
 }
-
-    

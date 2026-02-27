@@ -19,6 +19,7 @@ import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
 import { collection, doc, deleteDoc, setDoc, query, where } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
+import { deleteOfflineResident } from '../admin/actions';
 
 // Combined type for rendering
 type CombinedResident = (User & { isOnline: true }) | (OfflineResident & { isOnline: false });
@@ -221,11 +222,19 @@ function DirectoryPageContents() {
     const confirmDelete = async () => {
         if (!residentToDelete || !firestore) return;
 
-        const collectionName = residentToDelete.isOnline ? 'users' : 'offline_residents';
         const residentId = residentToDelete.id;
 
         try {
-            await deleteDoc(doc(firestore, collectionName, residentId));
+             if (residentToDelete.isOnline) {
+                // This is a regular user, delete from the 'users' collection
+                await deleteDoc(doc(firestore, 'users', residentId));
+            } else {
+                // This is an offline resident, use the server action to delete.
+                const result = await deleteOfflineResident(residentId);
+                if (!result.success) {
+                    throw new Error(result.error || 'Server action to delete resident failed.');
+                }
+            }
             toast({
                 title: "Resident Deleted",
                 description: `${residentToDelete.name} has been removed from the directory.`,
@@ -388,7 +397,3 @@ export default function DirectoryPage() {
 
     return <DirectoryPageContents />;
 }
-
-    
-
-    
