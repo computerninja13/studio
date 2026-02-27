@@ -76,6 +76,7 @@ export default function AdminPage() {
   };
   const [newOfflineResident, setNewOfflineResident] = useState(initialOfflineResidentState);
   const [isSavingOfflineResident, setIsSavingOfflineResident] = useState(false);
+  const [openOfflineAddressSelect, setOpenOfflineAddressSelect] = useState(false);
 
   const ruleImageInputRef = useRef<HTMLInputElement>(null);
   const addressCsvInputRef = useRef<HTMLInputElement>(null);
@@ -971,44 +972,6 @@ export default function AdminPage() {
               <CardHeader>
                   <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
-                          <Users className="w-6 h-6 text-primary" />
-                          <div>
-                              <CardTitle className="text-xl font-bold font-headline">Add Offline Resident</CardTitle>
-                              <CardDescription>Add residents to the directory who do not have a login (e.g., spouse, child).</CardDescription>
-                          </div>
-                      </div>
-                  </div>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                        <Label htmlFor="offline-name">Full Name (Required)</Label>
-                        <Input id="offline-name" value={newOfflineResident.name} onChange={(e) => setNewOfflineResident({...newOfflineResident, name: e.target.value})} />
-                    </div>
-                    <div className="space-y-2">
-                        <Label htmlFor="offline-address">Address (Required)</Label>
-                        <Input id="offline-address" value={newOfflineResident.address} onChange={(e) => setNewOfflineResident({...newOfflineResident, address: e.target.value})} />
-                    </div>
-                    <div className="space-y-2">
-                        <Label htmlFor="offline-email">Email (Optional)</Label>
-                        <Input id="offline-email" type="email" value={newOfflineResident.email} onChange={(e) => setNewOfflineResident({...newOfflineResident, email: e.target.value})} />
-                    </div>
-                    <div className="space-y-2">
-                        <Label htmlFor="offline-phone">Phone (Optional)</Label>
-                        <Input id="offline-phone" type="tel" value={newOfflineResident.phone} onChange={(e) => setNewOfflineResident({...newOfflineResident, phone: e.target.value})} />
-                    </div>
-                  </div>
-                  <Button onClick={handleSaveOfflineResident} disabled={isSavingOfflineResident}>
-                      {isSavingOfflineResident && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                      Add Resident
-                  </Button>
-              </CardContent>
-          </Card>
-
-          <Card>
-              <CardHeader>
-                  <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
                           <Newspaper className="w-6 h-6 text-primary" />
                           <div>
                               <CardTitle className="text-xl font-bold font-headline">Manage Newsletters</CardTitle>
@@ -1645,6 +1608,74 @@ export default function AdminPage() {
                           </TableBody>
                       </Table>
                   </ScrollArea>
+              </CardContent>
+          </Card>
+          
+          <Card>
+              <CardHeader>
+                  <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                          <Users className="w-6 h-6 text-primary" />
+                          <div>
+                              <CardTitle className="text-xl font-bold font-headline">Add Offline Resident</CardTitle>
+                              <CardDescription>Add residents to the directory who do not have a login (e.g., spouse, child).</CardDescription>
+                          </div>
+                      </div>
+                  </div>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                        <Label htmlFor="offline-name">Full Name (Required)</Label>
+                        <Input id="offline-name" value={newOfflineResident.name} onChange={(e) => setNewOfflineResident({...newOfflineResident, name: e.target.value})} />
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="offline-address">Address (Required)</Label>
+                        <Popover open={openOfflineAddressSelect} onOpenChange={setOpenOfflineAddressSelect}>
+                            <PopoverTrigger asChild>
+                                <Button variant="outline" role="combobox" className="w-full justify-between">
+                                    {newOfflineResident.address ? newOfflineResident.address : "Select an address..."}
+                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-[--radix-popover-trigger-width)] p-0">
+                                <Command>
+                                    <CommandInput placeholder="Search addresses..." />
+                                    <CommandList>
+                                        <CommandEmpty>No addresses found.</CommandEmpty>
+                                        <CommandGroup>
+                                            {addresses.map((address) => (
+                                                <CommandItem
+                                                    key={address}
+                                                    value={address}
+                                                    onSelect={(currentValue) => {
+                                                        setNewOfflineResident({ ...newOfflineResident, address: currentValue });
+                                                        setOpenOfflineAddressSelect(false);
+                                                    }}
+                                                >
+                                                    <Check className={cn("mr-2 h-4 w-4", newOfflineResident.address === address ? "opacity-100" : "opacity-0")} />
+                                                    {address}
+                                                </CommandItem>
+                                            ))}
+                                        </CommandGroup>
+                                    </CommandList>
+                                </Command>
+                            </PopoverContent>
+                        </Popover>
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="offline-email">Email (Optional)</Label>
+                        <Input id="offline-email" type="email" value={newOfflineResident.email} onChange={(e) => setNewOfflineResident({...newOfflineResident, email: e.target.value})} />
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="offline-phone">Phone (Optional)</Label>
+                        <Input id="offline-phone" type="tel" value={newOfflineResident.phone} onChange={(e) => setNewOfflineResident({...newOfflineResident, phone: e.target.value})} />
+                    </div>
+                  </div>
+                  <Button onClick={handleSaveOfflineResident} disabled={isSavingOfflineResident}>
+                      {isSavingOfflineResident && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                      Add Resident
+                  </Button>
               </CardContent>
           </Card>
       </div>
