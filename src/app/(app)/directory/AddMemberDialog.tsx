@@ -68,16 +68,11 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
       email: formData.email || '',
       phone: formData.phone || '',
       avatar: `https://picsum.photos/seed/${encodeURIComponent(formData.name)}/100/100`,
-      createdAt: new Date().toISOString(), // Using ISO string to match what works for events.
+      createdAt: new Date().toISOString(),
     };
 
     const payloadString = JSON.stringify(newMemberPayload, null, 2);
     setPayloadToShow(payloadString);
-    await navigator.clipboard.writeText(payloadString);
-    toast({
-      title: "Payload Copied to Clipboard",
-      description: "The data payload has been copied for you to review."
-    });
   };
 
   return (
@@ -148,7 +143,7 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
             <AlertDialogHeader>
               <AlertDialogTitle>Generated Payload for Verification</AlertDialogTitle>
               <AlertDialogDescription>
-                This is the exact data that will be sent to the database. The `createdAt` field is a string, matching the format used for working features like Events.
+                This is the exact data payload that will be used. The `createdAt` field is a string, which is consistent with other working features like Events.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <pre className="mt-2 w-full rounded-md bg-muted p-4 text-sm overflow-x-auto">

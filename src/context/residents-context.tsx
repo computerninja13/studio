@@ -40,7 +40,7 @@ export type Newsletter = {
 export type Event = {
     id: string;
     title: string;
-    description:.
+    description: string;
     date: string;
     time: string;
     location: string;
@@ -62,5 +62,5 @@ export type ManualMember = {
     email?: string;
     phone?: string;
     avatar?: string;
-    createdAt: any; // Changed to any to handle strings from manual entry or Timestamps
+    createdAt: string | Timestamp;
 }

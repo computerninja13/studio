@@ -141,12 +141,13 @@ function DirectoryPageContents() {
             ...(approvedUsers || []),
             ...((manualMembers || [])).map((mm): User => {
                 let normalizedCreatedAt: Timestamp;
+                // This logic handles both native Timestamps (from manual entries) and strings (from my broken code)
                 if (mm.createdAt instanceof Timestamp) {
                     normalizedCreatedAt = mm.createdAt;
                 } else if (typeof mm.createdAt === 'string') {
                     normalizedCreatedAt = Timestamp.fromDate(new Date(mm.createdAt));
                 } else if (mm.createdAt && typeof mm.createdAt.toDate === 'function') {
-                    // This handles the case where it might be a Firestore-like object but not a true Timestamp instance
+                    // This handles other Firestore-like date objects, making it robust
                     normalizedCreatedAt = mm.createdAt;
                 } else {
                     // Fallback for unexpected formats
