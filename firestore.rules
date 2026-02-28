@@ -5,19 +5,19 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     function isApprovedUser() {
-      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('approved', false) == true;
+      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.approved == true;
     }
 
     function isAdmin() {
-      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'user') == 'admin';
+      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
     match /users/{userId} {
-      // Any authenticated user can read any other user's profile.
       allow read, list: if request.auth != null;
       
-      // A user can create their own document on signup, or an admin can create any user document.
-      allow create: if request.auth.uid == userId || isAdmin();
+      // A user can create their own document (e.g., on signup), but cannot approve themselves or set a role.
+      // An admin can create any user document with any properties.
+      allow create: if (request.auth.uid == userId && request.resource.data.approved == false && request.resource.data.role == 'user') || isAdmin();
       
       // A user can update their own profile, or an admin can update any profile.
       allow update: if request.auth.uid == userId || isAdmin();
@@ -56,8 +56,9 @@ service cloud.firestore {
 
     match /alerts/{alertId} {
       allow read: if isApprovedUser();
+      // Any approved user can create an alert (it will be pending).
       allow create: if isApprovedUser();
-      // Allow updates (approval) by an admin.
+      // Allow admins to approve/deny (update) alerts.
       allow update: if isAdmin();
       // Allow deletes by either an admin or the original author.
       allow delete: if isAdmin() || resource.data.authorId == request.auth.uid;
