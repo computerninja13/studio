@@ -1,3 +1,4 @@
+
 import { onRequest } from "firebase-functions/v2/https";
 import * as logger from "firebase-functions/logger";
 import { initializeApp } from "firebase-admin/app";
@@ -21,11 +22,12 @@ interface AddMemberData {
   phone?: string;
 }
 
-export const addOfflineMember = onRequest(async (request, response) => {
+export const addOfflineMember = onRequest((request, response) => {
   // Handle CORS preflight requests and all other requests
   corsHandler(request, response, async () => {
 
-    // End preflight requests here
+    // End preflight requests here by sending a 204.
+    // This will allow the browser to proceed with the actual POST request.
     if (request.method === 'OPTIONS') {
         response.status(204).send('');
         return;
