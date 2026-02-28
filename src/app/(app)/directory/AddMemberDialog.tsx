@@ -14,12 +14,12 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, ChevronsUpDown, Check } from "lucide-react";
+import { Loader2, ChevronsUpDown, Check, Copy } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
-import { collection, addDoc } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 
 
 interface AddMemberDialogProps {
@@ -84,7 +84,7 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
       console.error("Detailed error adding offline member:", err);
       toast({
         title: "Failed to Add Member",
-        description: err.message || "An unknown error occurred.",
+        description: "An unknown error occurred. Check the developer console for more details.",
         variant: "destructive",
       });
     } finally {

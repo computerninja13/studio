@@ -50,7 +50,6 @@
       "type": "object",
       "description": "Represents a neighborhood newsletter as a PDF document.",
       "properties": {
-        "id": { "type": "string" },
         "name": { "type": "string" },
         "pdfUrl": { "type": "string" },
         "publishedDate": { "type": "string", "format": "date-time" }
@@ -63,7 +62,6 @@
       "type": "object",
       "description": "Represents a neighborhood event.",
       "properties": {
-        "id": { "type": "string" },
         "title": { "type": "string" },
         "description": { "type": "string" },
         "date": { "type": "string" },
@@ -80,7 +78,6 @@
       "type": "object",
       "description": "Represents a neighborhood alert (lost dogs, found items, etc.).",
       "properties": {
-        "id": { "type": "string" },
         "title": { "type": "string" },
         "description": { "type": "string" },
         "category": { "type": "string" },
@@ -101,7 +98,6 @@
       "type": "object",
       "description": "Represents a community rule or helpful tip.",
       "properties": {
-        "id": { "type": "string" },
         "title": { "type": "string" },
         "description": { "type": "string" },
         "image": { "type": "string", "format": "uri" },
@@ -127,16 +123,8 @@
       "title": "DirectoryMember",
       "type": "object",
       "description": "Represents a manually added resident who does not have login credentials.",
-      "properties": {
-        "id": { "type": "string" },
-        "name": { "type": "string" },
-        "address": { "type": "string" },
-        "email": { "type": "string" },
-        "phone": { "type": "string" },
-        "avatar": { "type": "string", "format": "uri" },
-        "createdAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["name", "address", "createdAt"]
+      "properties": {},
+      "required": []
     }
   },
   "auth": {
