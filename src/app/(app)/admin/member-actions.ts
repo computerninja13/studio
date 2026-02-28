@@ -1,7 +1,7 @@
 'use server';
 
 import { adminDb } from '@/lib/firebase-admin';
-import { FieldValue } from 'firebase-admin/firestore';
+import { Timestamp } from 'firebase-admin/firestore';
 import { z } from 'zod';
 
 const MemberDataSchema = z.object({
@@ -33,8 +33,8 @@ export async function addDirectoryMember(memberData: z.infer<typeof MemberDataSc
       role: 'user',
       approved: true, // Manually added by an admin, so they are pre-approved.
       providerId: 'manual', // Indicates the user was added manually.
-      createdAt: FieldValue.serverTimestamp(),
-      requestDate: FieldValue.serverTimestamp(),
+      createdAt: Timestamp.now(),
+      requestDate: Timestamp.now(),
       notifications: { emailNotifications: false, notificationFrequency: "never" },
       subscriptions: { newsletters: false, events: false, alerts: false },
     };
