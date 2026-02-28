@@ -14,12 +14,12 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { ChevronsUpDown, Check } from "lucide-react";
+import { ChevronsUpDown, Check, Loader2 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 
 
 interface AddMemberDialogProps {
@@ -39,7 +39,7 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
   const { firestore } = useFirebase();
   const [formData, setFormData] = useState(initialFormState);
   const [openAddressSelect, setOpenAddressSelect] = useState(false);
-  const [payloadToShow, setPayloadToShow] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   
   const addressesQuery = useMemoFirebase(() => firestore ? collection(firestore, 'addresses') : null, [firestore]);
   const { data: addressDocs, isLoading: addressesLoading } = useCollection(addressesQuery);
@@ -50,112 +50,111 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
     onOpenChange(false);
   };
   
-  const handleShowPayload = () => {
+  const handleAddMember = async () => {
     if (!formData.name || !formData.address) {
       toast({
         title: "Missing Required Fields",
-        description: "Please provide a name and address to generate the payload.",
+        description: "Please provide a name and address.",
         variant: "destructive",
       });
       return;
     }
+    if (!firestore) {
+        toast({ title: "Database not available", variant: "destructive"});
+        return;
+    }
 
-    const payload = {
+    setIsSubmitting(true);
+
+    const newMemberPayload = {
       name: formData.name,
       address: formData.address,
       email: formData.email || '',
       phone: formData.phone || '',
       avatar: `https://picsum.photos/seed/${encodeURIComponent(formData.name)}/100/100`,
-      // This is a string representation for display purposes only.
-      // The actual code will use the serverTimestamp() function from Firestore.
-      createdAt: "serverTimestamp()",
+      createdAt: serverTimestamp(),
     };
 
-    setPayloadToShow(JSON.stringify(payload, null, 2));
-    navigator.clipboard.writeText(JSON.stringify(payload, null, 2));
-    toast({
-      title: "Payload Copied",
-      description: "The generated data payload has been copied to your clipboard.",
-    });
+    try {
+      await addDoc(collection(firestore, 'directoryMembers'), newMemberPayload);
+      toast({
+        title: "Member Added",
+        description: `${formData.name} has been successfully added to the directory.`,
+      });
+      handleClose();
+    } catch (error: any) {
+      console.error("Detailed error adding offline member:", error);
+      toast({
+        title: "Error Adding Member",
+        description: error.message || "Could not add member. Check the developer console for details.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
-      <>
-        <Dialog open={open} onOpenChange={handleClose}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Add Offline Member</DialogTitle>
-              <DialogDescription>
-                Manually add a resident to the directory. They will not have login access. Email and phone are optional.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="grid gap-4 py-4">
-              <div className="space-y-2">
-                <Label htmlFor="name">Full Name</Label>
-                <Input id="name" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} placeholder="John Doe" />
-              </div>
-              <div className="space-y-2">
-                <Label>Address</Label>
-                <Popover open={openAddressSelect} onOpenChange={setOpenAddressSelect}>
-                  <PopoverTrigger asChild>
-                    <Button variant="outline" role="combobox" className="w-full justify-between" disabled={addressesLoading}>
-                      {formData.address ? formData.address : "Select address..."}
-                      <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-[--radix-popover-trigger-width)] p-0">
-                    <Command>
-                      <CommandInput placeholder="Search address..." />
-                      <CommandList>
-                        <CommandEmpty>No available addresses found.</CommandEmpty>
-                        <CommandGroup>
-                          {addresses.map((address) => (
-                            <CommandItem key={address} value={address} onSelect={(currentValue) => {
-                              setFormData({ ...formData, address: currentValue });
-                              setOpenAddressSelect(false);
-                            }}>
-                              <Check className={cn("mr-2 h-4 w-4", formData.address === address ? "opacity-100" : "opacity-0")} />
-                              {address}
-                            </CommandItem>
-                          ))}
-                        </CommandGroup>
-                      </CommandList>
-                    </Command>
-                  </PopoverContent>
-                </Popover>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="email">Email Address (Optional)</Label>
-                <Input id="email" type="email" value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} placeholder="name@example.com" />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="phone">Phone Number (Optional)</Label>
-                <Input id="phone" type="tel" value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })} placeholder="(123) 456-7890" />
-              </div>
-            </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={handleClose}>Cancel</Button>
-              <Button type="submit" onClick={handleShowPayload}>Show Payload for Verification</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-
-        <Dialog open={!!payloadToShow} onOpenChange={() => setPayloadToShow(null)}>
-            <DialogContent>
-                <DialogHeader>
-                <DialogTitle>Generated Data Payload</DialogTitle>
-                <DialogDescription>
-                    This is the data that will be sent to the database. The `createdAt` field uses a special server-side timestamp to ensure accuracy. This is the most reliable method.
-                </DialogDescription>
-                </DialogHeader>
-                <div className="rounded-md bg-muted/50 p-4">
-                    <pre className="text-sm overflow-x-auto"><code>{payloadToShow}</code></pre>
-                </div>
-                <DialogFooter>
-                    <Button onClick={() => setPayloadToShow(null)}>Close</Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
-      </>
+    <Dialog open={open} onOpenChange={handleClose}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Add Offline Member</DialogTitle>
+          <DialogDescription>
+            Manually add a resident to the directory. They will not have login access. Email and phone are optional.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-4 py-4">
+          <div className="space-y-2">
+            <Label htmlFor="name">Full Name</Label>
+            <Input id="name" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} placeholder="John Doe" />
+          </div>
+          <div className="space-y-2">
+            <Label>Address</Label>
+            <Popover open={openAddressSelect} onOpenChange={setOpenAddressSelect}>
+              <PopoverTrigger asChild>
+                <Button variant="outline" role="combobox" className="w-full justify-between" disabled={addressesLoading}>
+                  {formData.address ? formData.address : "Select address..."}
+                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-[--radix-popover-trigger-width)] p-0">
+                <Command>
+                  <CommandInput placeholder="Search address..." />
+                  <CommandList>
+                    <CommandEmpty>No available addresses found.</CommandEmpty>
+                    <CommandGroup>
+                      {addresses.map((address) => (
+                        <CommandItem key={address} value={address} onSelect={(currentValue) => {
+                          setFormData({ ...formData, address: currentValue });
+                          setOpenAddressSelect(false);
+                        }}>
+                          <Check className={cn("mr-2 h-4 w-4", formData.address === address ? "opacity-100" : "opacity-0")} />
+                          {address}
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="email">Email Address (Optional)</Label>
+            <Input id="email" type="email" value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} placeholder="name@example.com" />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="phone">Phone Number (Optional)</Label>
+            <Input id="phone" type="tel" value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })} placeholder="(123) 456-7890" />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={handleClose}>Cancel</Button>
+          <Button type="submit" onClick={handleAddMember} disabled={isSubmitting}>
+            {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {isSubmitting ? "Adding..." : "Add Member"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
