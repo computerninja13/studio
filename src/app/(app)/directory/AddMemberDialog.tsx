@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -13,8 +13,14 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2 } from "lucide-react";
+import { Loader2, ChevronsUpDown, Check } from "lucide-react";
 import { addDirectoryMember } from '../admin/member-actions';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { cn } from '@/lib/utils';
+import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
+import { collection } from 'firebase/firestore';
+
 
 interface AddMemberDialogProps {
   open: boolean;
@@ -32,6 +38,12 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
   const { toast } = useToast();
   const [formData, setFormData] = useState(initialFormState);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [openAddressSelect, setOpenAddressSelect] = useState(false);
+  
+  const { firestore } = useFirebase();
+  const addressesQuery = useMemoFirebase(() => firestore ? collection(firestore, 'addresses') : null, [firestore]);
+  const { data: addressDocs, isLoading: addressesLoading } = useCollection(addressesQuery);
+  const addresses = useMemo(() => addressDocs?.map(doc => doc.id).sort() || [], [addressDocs]);
 
   const handleClose = () => {
     if (isSubmitting) return;
@@ -83,8 +95,34 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
             <Input id="name" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} placeholder="John Doe" disabled={isSubmitting}/>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="address">Address</Label>
-            <Input id="address" value={formData.address} onChange={(e) => setFormData({ ...formData, address: e.target.value })} placeholder="123 Main Street" disabled={isSubmitting}/>
+            <Label>Address</Label>
+            <Popover open={openAddressSelect} onOpenChange={setOpenAddressSelect}>
+              <PopoverTrigger asChild>
+                <Button variant="outline" role="combobox" className="w-full justify-between" disabled={isSubmitting || addressesLoading}>
+                  {formData.address ? formData.address : "Select address..."}
+                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-[--radix-popover-trigger-width)] p-0">
+                <Command>
+                  <CommandInput placeholder="Search address..." />
+                  <CommandList>
+                    <CommandEmpty>No available addresses found.</CommandEmpty>
+                    <CommandGroup>
+                      {addresses.map((address) => (
+                        <CommandItem key={address} value={address} onSelect={(currentValue) => {
+                          setFormData({ ...formData, address: currentValue });
+                          setOpenAddressSelect(false);
+                        }}>
+                          <Check className={cn("mr-2 h-4 w-4", formData.address === address ? "opacity-100" : "opacity-0")} />
+                          {address}
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
           </div>
           <div className="space-y-2">
             <Label htmlFor="email">Email Address (Optional)</Label>
