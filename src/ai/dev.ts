@@ -4,4 +4,4 @@
 // It is automatically discovered by the Genkit CLI.
 
 // To add a new flow, simply import it here.
-import('./flows/send-email-flow');
+// There are currently no Genkit flows in this project.
