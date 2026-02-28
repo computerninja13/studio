@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -18,7 +19,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
-import { collection, doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, setDoc, Timestamp } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
 
 
@@ -82,8 +83,8 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
         role: 'user',
         approved: true,
         providerId: 'manual',
-        createdAt: serverTimestamp(),
-        requestDate: serverTimestamp(),
+        createdAt: Timestamp.now(),
+        requestDate: Timestamp.now(),
         notifications: { emailNotifications: false, notificationFrequency: "never" },
         subscriptions: { newsletters: false, events: false, alerts: false },
       };
