@@ -19,7 +19,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
-import { collection, addDoc } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 
 
 interface AddMemberDialogProps {
@@ -61,26 +61,39 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
       return;
     }
     
+    if (!firestore) {
+        toast({ title: "Database Error", description: "Firestore is not available. Please try again later.", variant: "destructive" });
+        return;
+    }
+    
+    setIsSubmitting(true);
+    
     const newMemberPayload = {
       name: formData.name,
       address: formData.address,
       email: formData.email || "",
       phone: formData.phone || "",
       avatar: `https://picsum.photos/seed/${Date.now()}/100/100`,
-      createdAt: new Date().toISOString(),
+      createdAt: serverTimestamp(),
     };
-    
-    // Diagnostic step: Instead of writing, show the data in a toast for debugging.
-    toast({
-        title: "Diagnostic: Payload to Send",
-        description: (
-            <pre className="mt-2 w-[340px] rounded-md bg-slate-950 p-4">
-                <code className="text-white">{JSON.stringify(newMemberPayload, null, 2)}</code>
-            </pre>
-        ),
-        duration: 30000, // Keep it on screen longer
-    });
 
+    try {
+        await addDoc(collection(firestore, 'directoryMembers'), newMemberPayload);
+        toast({
+            title: "Member Added",
+            description: `${formData.name} has been added to the directory.`,
+        });
+        handleClose();
+    } catch (error: any) {
+        console.error("Detailed error adding offline member:", error);
+        toast({
+            title: "Failed to Add Member",
+            description: "Missing or insufficient permissions. Check the browser console for more details.",
+            variant: "destructive",
+        });
+    } finally {
+        setIsSubmitting(false);
+    }
   };
 
   return (
