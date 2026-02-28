@@ -1,0 +1,215 @@
+
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user of the application, who is also a resident.",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier for the User entity, same as Firebase Auth UID." },
+        "name": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "phone": { "type": "string" },
+        "avatar": { "type": "string", "format": "uri" },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "address": { "type": "string", "description": "The street address of the user." },
+        "approved": { "type": "boolean", "description": "Indicates whether the user has been approved by an admin." },
+        "requestDate": { "type": "string", "format": "date-time", "description": "The date the user requested to join." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "notifications": {
+          "type": "object",
+          "properties": {
+            "emailNotifications": { "type": "boolean" },
+            "notificationFrequency": { "type": "string" }
+          }
+        },
+        "subscriptions": {
+          "type": "object",
+          "properties": {
+            "newsletters": { "type": "boolean" },
+            "events": { "type": "boolean" },
+            "alerts": { "type": "boolean" }
+          }
+        },
+        "providerId": { "type": "string", "description": "The authentication provider used by the user." }
+      },
+      "required": ["name", "email", "role", "createdAt", "approved", "providerId"]
+    },
+    "Address": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Address",
+      "type": "object",
+      "description": "Represents a physical address in the neighborhood. The document ID is the address string.",
+      "properties": {},
+      "required": []
+    },
+    "Newsletter": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Newsletter",
+      "type": "object",
+      "description": "Represents a neighborhood newsletter as a PDF document.",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "pdfUrl": { "type": "string" },
+        "publishedDate": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "pdfUrl", "publishedDate"]
+    },
+    "Event": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Event",
+      "type": "object",
+      "description": "Represents a neighborhood event.",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "date": { "type": "string" },
+        "time": { "type": "string" },
+        "location": { "type": "string" },
+        "image": { "type": "string", "format": "uri" },
+        "imageHint": { "type": "string" }
+      },
+      "required": ["title", "description", "date", "time", "location"]
+    },
+     "Alert": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Alert",
+      "type": "object",
+      "description": "Represents a neighborhood alert (lost dogs, found items, etc.).",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string" },
+        "authorId": { "type": "string", "description": "The UID of the user who created the alert." },
+        "author": { "type": "string" },
+        "authorEmail": { "type": "string", "format": "email" },
+        "authorPhone": { "type": "string" },
+        "image": { "type": "string", "format": "uri" },
+        "imageHint": { "type": "string" },
+        "approved": { "type": "boolean" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "category", "authorId", "author", "approved", "timestamp"]
+    },
+    "RuleAndTip": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "RuleAndTip",
+      "type": "object",
+      "description": "Represents a community rule or helpful tip.",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "image": { "type": "string", "format": "uri" },
+        "imageHint": { "type": "string" }
+      },
+      "required": ["title", "description"]
+    },
+    "BoardMember": {
+       "$schema": "http://json-schema.org/draft-07/schema#",
+       "title": "BoardMember",
+       "type": "object",
+       "description": "Represents a member of the board of directors. The document ID is the member's user ID.",
+       "properties": {
+         "userId": { "type": "string" },
+         "primaryMember": { "type": "string" },
+         "district": { "type": "string" },
+         "responsibilities": { "type": "array", "items": { "type": "string" } }
+       },
+       "required": ["userId", "primaryMember", "district"]
+    },
+    "DirectoryMember": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "DirectoryMember",
+      "type": "object",
+      "description": "Represents a manually added resident who does not have login credentials.",
+      "properties": {
+        "name": { "type": "string" },
+        "address": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "avatar": { "type": "string", "format": "uri" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "address"]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "google.com"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profile information, preferences, role, address, and approval status."
+        }
+      },
+      {
+        "path": "/addresses/{addressId}",
+        "definition": {
+          "entityName": "Address",
+          "schema": {
+            "$ref": "#/backend/entities/Address"
+          },
+          "description": "Stores the list of valid addresses for registration. The document ID is the address itself."
+        }
+      },
+      {
+        "path": "/newsletters/{newsletterId}",
+        "definition": {
+          "entityName": "Newsletter",
+          "schema": {
+            "$ref": "#/backend/entities/Newsletter"
+          },
+          "description": "Stores neighborhood newsletters."
+        }
+      },
+      {
+        "path": "/events/{eventId}",
+        "definition": {
+          "entityName": "Event",
+          "schema": {
+            "$ref": "#/backend/entities/Event"
+          },
+          "description": "Stores neighborhood events."
+        }
+      },
+       {
+        "path": "/alerts/{alertId}",
+        "definition": {
+            "entityName": "Alert",
+            "schema": { "$ref": "#/backend/entities/Alert" },
+            "description": "Stores neighborhood alerts, which require admin approval."
+        }
+      },
+      {
+        "path": "/rules/{ruleId}",
+        "definition": {
+            "entityName": "RuleAndTip",
+            "schema": { "$ref": "#/backend/entities/RuleAndTip" },
+            "description": "Stores community rules and tips."
+        }
+      },
+       {
+        "path": "/boardMembers/{userId}",
+        "definition": {
+            "entityName": "BoardMember",
+            "schema": { "$ref": "#/backend/entities/BoardMember" },
+            "description": "Stores information about board members."
+        }
+      }
+    ]
+  }
+}
