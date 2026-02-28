@@ -1,11 +1,18 @@
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onRequest } from "firebase-functions/v2/https";
 import * as logger from "firebase-functions/logger";
 import { initializeApp } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
+import * as cors from 'cors';
 
 // Initialize the Firebase Admin SDK in the Cloud Functions environment
 initializeApp();
 const firestore = getFirestore();
+const authAdmin = getAuth();
+
+// Initialize CORS middleware
+const corsHandler = cors({ origin: true });
+
 
 interface AddMemberData {
   name: string;
@@ -14,68 +21,96 @@ interface AddMemberData {
   phone?: string;
 }
 
-export const addOfflineMember = onCall({ cors: true }, async (request) => {
-  // 1. Check if a user is authenticated
-  if (!request.auth) {
-    logger.error("addOfflineMember called without authentication.");
-    throw new HttpsError("unauthenticated", "You must be logged in to perform this action.");
-  }
+export const addOfflineMember = onRequest(async (request, response) => {
+  // Handle CORS preflight requests and all other requests
+  corsHandler(request, response, async () => {
 
-  // 2. Check if the authenticated user is an administrator
-  const adminUid = request.auth.uid;
-  const adminDocRef = firestore.collection("users").doc(adminUid);
-  
-  let isAdmin = false;
-  try {
-    const adminDoc = await adminDocRef.get();
-    if (adminDoc.exists && adminDoc.data()?.role === "admin") {
-      isAdmin = true;
+    // End preflight requests here
+    if (request.method === 'OPTIONS') {
+        response.status(204).send('');
+        return;
     }
-  } catch (err) {
-    logger.error(`Error checking admin status for UID: ${adminUid}`, err);
-    throw new HttpsError("internal", "An error occurred while verifying your permissions.");
-  }
 
-  if (!isAdmin) {
-    logger.warn(`Non-admin user ${adminUid} attempted to call addOfflineMember.`);
-    throw new HttpsError("permission-denied", "You do not have permission to perform this action.");
-  }
+    if (request.method !== 'POST') {
+      response.status(405).send('Method Not Allowed');
+      return;
+    }
 
-  // 3. Validate the data passed to the function
-  const { name, address, email, phone } = request.data as AddMemberData;
-  if (!name || !address) {
-    throw new HttpsError("invalid-argument", "The function must be called with 'name' and 'address' arguments.");
-  }
+    // 1. Verify Firebase Auth token
+    const idToken = request.headers.authorization?.split('Bearer ')[1];
+    if (!idToken) {
+      logger.error("addOfflineMember called without authentication token.");
+      response.status(401).send('Unauthorized: No token provided.');
+      return;
+    }
 
-  // 4. Perform the privileged write operation using the Admin SDK
-  try {
-    const newUserId = firestore.collection("users").doc().id; // Generate a random ID
-    const newUserRef = firestore.collection("users").doc(newUserId);
-    const finalEmail = email || `${newUserId}@placeholder.user`;
+    let decodedToken;
+    try {
+      decodedToken = await authAdmin.verifyIdToken(idToken);
+    } catch (err) {
+      logger.error(`Error verifying auth token`, err);
+      response.status(401).send('Unauthorized: Invalid token.');
+      return;
+    }
+    
+    // 2. Check if the authenticated user is an administrator
+    const adminUid = decodedToken.uid;
+    const adminDocRef = firestore.collection("users").doc(adminUid);
+    
+    let isAdmin = false;
+    try {
+      const adminDoc = await adminDocRef.get();
+      if (adminDoc.exists && adminDoc.data()?.role === "admin") {
+        isAdmin = true;
+      }
+    } catch (err) {
+      logger.error(`Error checking admin status for UID: ${adminUid}`, err);
+      response.status(500).send("Internal Server Error: Could not verify permissions.");
+      return;
+    }
 
-    const newUserPayload = {
-      id: newUserId,
-      name,
-      address,
-      email: finalEmail,
-      phone: phone || "",
-      avatar: `https://picsum.photos/seed/${newUserId}/100/100`,
-      role: 'user',
-      approved: true,
-      providerId: 'manual',
-      createdAt: Timestamp.now(),
-      requestDate: Timestamp.now(),
-      notifications: { emailNotifications: false, notificationFrequency: "never" },
-      subscriptions: { newsletters: false, events: false, alerts: false },
-    };
+    if (!isAdmin) {
+      logger.warn(`Non-admin user ${adminUid} attempted to call addOfflineMember.`);
+      response.status(403).send("Permission Denied: You do not have permission to perform this action.");
+      return;
+    }
 
-    await newUserRef.set(newUserPayload);
+    // 3. Validate the data passed to the function
+    const { name, address, email, phone } = request.body as AddMemberData;
+    if (!name || !address) {
+      response.status(400).send("Bad Request: The function must be called with 'name' and 'address' arguments.");
+      return;
+    }
 
-    logger.info(`Admin ${adminUid} successfully added new member ${newUserId} (${name}).`);
-    return { success: true, userId: newUserId };
+    // 4. Perform the privileged write operation using the Admin SDK
+    try {
+      const newUserId = firestore.collection("users").doc().id; // Generate a random ID
+      const newUserRef = firestore.collection("users").doc(newUserId);
+      const finalEmail = email || `${newUserId}@placeholder.user`;
 
-  } catch (error) {
-    logger.error("Error creating new user in Firestore:", error);
-    throw new HttpsError("internal", "An unexpected error occurred while creating the user.");
-  }
+      const newUserPayload = {
+        id: newUserId,
+        name,
+        address,
+        email: finalEmail,
+        phone: phone || "",
+        avatar: `https://picsum.photos/seed/${newUserId}/100/100`,
+        role: 'user',
+        approved: true,
+        providerId: 'manual',
+        createdAt: Timestamp.now(),
+        requestDate: Timestamp.now(),
+        notifications: { emailNotifications: false, notificationFrequency: "never" },
+        subscriptions: { newsletters: false, events: false, alerts: false },
+      };
+
+      await newUserRef.set(newUserPayload);
+
+      logger.info(`Admin ${adminUid} successfully added new member ${newUserId} (${name}).`);
+      response.status(200).json({ success: true, userId: newUserId });
+    } catch (error) {
+      logger.error("Error creating new user in Firestore:", error);
+      response.status(500).send("Internal Server Error: Could not create user.");
+    }
+  });
 });

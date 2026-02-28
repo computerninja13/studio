@@ -18,9 +18,8 @@ import { Loader2, ChevronsUpDown, Check } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
-import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
+import { useCollection, useFirebase, useMemoFirebase, useUser as useAuthUser } from '@/firebase';
 import { collection } from 'firebase/firestore';
-import { getFunctions, httpsCallable } from 'firebase/functions';
 
 
 interface AddMemberDialogProps {
@@ -37,6 +36,7 @@ const initialFormState = {
 
 export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
   const { toast } = useToast();
+  const { user: authUser } = useAuthUser(); // Firebase Auth User
   const [formData, setFormData] = useState(initialFormState);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [openAddressSelect, setOpenAddressSelect] = useState(false);
@@ -62,22 +62,35 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
       return;
     }
     
-    if (!firestore) {
-      toast({ title: "Error", description: "Database not available.", variant: "destructive" });
+    if (!authUser) {
+      toast({ title: "Authentication Error", description: "You must be logged in to perform this action.", variant: "destructive" });
       return;
     }
 
     setIsSubmitting(true);
     try {
-      const functions = getFunctions();
-      const addOfflineMember = httpsCallable(functions, 'addOfflineMember');
-
-      await addOfflineMember({
-        name: formData.name,
-        address: formData.address,
-        email: formData.email,
-        phone: formData.phone,
+      const token = await authUser.getIdToken();
+      
+      const response = await fetch('https://us-central1-studio-2619566836-c0e28.cloudfunctions.net/addOfflineMember', {
+          method: 'POST',
+          headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({
+              name: formData.name,
+              address: formData.address,
+              email: formData.email,
+              phone: formData.phone,
+          })
       });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(errorText || `Request failed with status ${response.status}`);
+      }
+      
+      await response.json();
 
       toast({
         title: "Member Added",
@@ -88,7 +101,7 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
     } catch (error: any) {
        toast({
         title: "Failed to Add Member",
-        description: error.message || "An unknown error occurred. Check the server logs for more details.",
+        description: error.message || "An unknown error occurred.",
         variant: "destructive",
       });
     } finally {
