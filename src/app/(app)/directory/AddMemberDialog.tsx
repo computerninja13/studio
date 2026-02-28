@@ -18,7 +18,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { collection, doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { v4 as uuidv4 } from 'uuid';
 
 
 interface AddMemberDialogProps {
@@ -59,22 +60,35 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
       });
       return;
     }
+    
+    if (!firestore) {
+      toast({ title: "Error", description: "Database not available.", variant: "destructive" });
+      return;
+    }
 
     setIsSubmitting(true);
     try {
-      const response = await fetch('/api/add-member', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(formData),
-      });
+      const newUserId = uuidv4();
+      const newUserRef = doc(firestore, 'users', newUserId);
+      const finalEmail = formData.email || `${newUserId}@placeholder.user`;
 
-      const result = await response.json();
+      const newUserPayload = {
+        id: newUserId,
+        name: formData.name,
+        address: formData.address,
+        email: finalEmail,
+        phone: formData.phone || "",
+        avatar: `https://picsum.photos/seed/${newUserId}/100/100`,
+        role: 'user',
+        approved: true,
+        providerId: 'manual',
+        createdAt: serverTimestamp(),
+        requestDate: serverTimestamp(),
+        notifications: { emailNotifications: false, notificationFrequency: "never" },
+        subscriptions: { newsletters: false, events: false, alerts: false },
+      };
 
-      if (!response.ok) {
-        throw new Error(result.error || `Request failed with status ${response.status}`);
-      }
+      await setDoc(newUserRef, newUserPayload);
 
       toast({
         title: "Member Added",
