@@ -52,6 +52,7 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
   };
 
   const handleAddMember = async () => {
+    if (!firestore) return;
     if (!formData.name || !formData.address) {
       toast({
         title: "Missing Required Fields",
@@ -61,31 +62,33 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
       return;
     }
     
+    setIsSubmitting(true);
+    
     const newMemberPayload = {
       name: formData.name,
       address: formData.address,
       email: formData.email || "",
       phone: formData.phone || "",
       avatar: `https://picsum.photos/seed/${encodeURIComponent(formData.name)}/100/100`,
-      createdAt: new Date().toISOString(),
+      createdAt: new Date(),
     };
 
-    const payloadString = JSON.stringify(newMemberPayload, null, 2);
-
     try {
-      await navigator.clipboard.writeText(payloadString);
+      await addDoc(collection(firestore, 'directoryMembers'), newMemberPayload);
       toast({
-        title: "Payload Copied to Clipboard",
-        description: "The JSON data for the new member is now on your clipboard. Please compare it with a manually created record.",
+        title: "Member Added",
+        description: `${formData.name} has been added to the directory.`,
       });
-    } catch (err) {
-      console.error("Clipboard copy failed:", err);
-      console.log("Member Payload:", newMemberPayload);
+      handleClose();
+    } catch (err: any) {
+      console.error("Detailed error adding offline member:", err);
       toast({
-        title: "Clipboard Error",
-        description: "Could not copy to clipboard. The payload has been logged to the browser console instead.",
+        title: "Failed to Add Member",
+        description: err.message || "An unknown error occurred.",
         variant: "destructive",
       });
+    } finally {
+        setIsSubmitting(false);
     }
   };
 
@@ -145,7 +148,8 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
         <DialogFooter>
           <Button type="button" variant="outline" onClick={handleClose} disabled={isSubmitting}>Cancel</Button>
           <Button type="submit" onClick={handleAddMember} disabled={isSubmitting}>
-            Copy Payload
+             {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {isSubmitting ? 'Adding...' : 'Add Member'}
           </Button>
         </DialogFooter>
       </DialogContent>
