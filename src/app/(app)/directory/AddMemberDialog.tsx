@@ -19,8 +19,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
-import { collection, doc, setDoc, Timestamp } from 'firebase/firestore';
-import { v4 as uuidv4 } from 'uuid';
+import { collection } from 'firebase/firestore';
+import { getFunctions, httpsCallable } from 'firebase/functions';
 
 
 interface AddMemberDialogProps {
@@ -69,27 +69,15 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
 
     setIsSubmitting(true);
     try {
-      const newUserId = uuidv4();
-      const newUserRef = doc(firestore, 'users', newUserId);
-      const finalEmail = formData.email || `${newUserId}@placeholder.user`;
+      const functions = getFunctions();
+      const addOfflineMember = httpsCallable(functions, 'addOfflineMember');
 
-      const newUserPayload = {
-        id: newUserId,
+      await addOfflineMember({
         name: formData.name,
         address: formData.address,
-        email: finalEmail,
-        phone: formData.phone || "",
-        avatar: `https://picsum.photos/seed/${newUserId}/100/100`,
-        role: 'user',
-        approved: true,
-        providerId: 'manual',
-        createdAt: Timestamp.now(),
-        requestDate: Timestamp.now(),
-        notifications: { emailNotifications: false, notificationFrequency: "never" },
-        subscriptions: { newsletters: false, events: false, alerts: false },
-      };
-
-      await setDoc(newUserRef, newUserPayload);
+        email: formData.email,
+        phone: formData.phone,
+      });
 
       toast({
         title: "Member Added",
@@ -100,7 +88,7 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
     } catch (error: any) {
        toast({
         title: "Failed to Add Member",
-        description: error.message || "An unknown error occurred.",
+        description: error.message || "An unknown error occurred. Check the server logs for more details.",
         variant: "destructive",
       });
     } finally {
