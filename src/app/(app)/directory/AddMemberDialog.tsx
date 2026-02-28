@@ -19,7 +19,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
-import { collection, doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 
 
 interface AddMemberDialogProps {
@@ -68,26 +68,16 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
 
     setIsSubmitting(true);
     try {
-      const newUserId = doc(collection(firestore, "users")).id;
-      const newUserRef = doc(firestore, "users", newUserId);
-
-      const newUserPayload = {
-        id: newUserId,
+      const newMemberPayload = {
         name: formData.name,
         address: formData.address,
-        email: formData.email || `${newUserId}@placeholder.user`,
+        email: formData.email || "",
         phone: formData.phone || "",
-        avatar: `https://picsum.photos/seed/${newUserId}/100/100`,
-        role: 'user',
-        approved: true,
-        providerId: 'manual',
+        avatar: `https://picsum.photos/seed/${Date.now()}/100/100`,
         createdAt: serverTimestamp(),
-        requestDate: serverTimestamp(),
-        notifications: { emailNotifications: false, notificationFrequency: "never" },
-        subscriptions: { newsletters: false, events: false, alerts: false },
       };
-
-      await setDoc(newUserRef, newUserPayload);
+      
+      await addDoc(collection(firestore, "directoryMembers"), newMemberPayload);
 
       toast({
         title: "Member Added",

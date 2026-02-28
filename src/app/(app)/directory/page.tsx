@@ -19,6 +19,7 @@ import { collection, doc, deleteDoc, setDoc, query, where } from 'firebase/fires
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
 import { AddMemberDialog } from './AddMemberDialog';
+import type { ManualMember } from '@/context/residents-context';
 
 function ManageUserDialog({ userToManage, open, onOpenChange }: { userToManage: User; open: boolean; onOpenChange: (open: boolean) => void; }) {
     const { firestore } = useFirebase();
@@ -128,10 +129,35 @@ function DirectoryPageContents() {
     }, [firestore]);
     const { data: approvedUsers, isLoading: usersLoading } = useCollection<User>(usersQuery);
 
-    const households = useMemo(() => {
-        if (!approvedUsers) return {};
+    const manualMembersQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return collection(firestore, 'directoryMembers');
+    }, [firestore]);
+    const { data: manualMembers, isLoading: manualMembersLoading } = useCollection<ManualMember>(manualMembersQuery);
 
-        const groupedByAddress = (approvedUsers || []).reduce((acc, member) => {
+
+    const households = useMemo(() => {
+        const allMembers: User[] = [
+            ...(approvedUsers || []),
+            ...((manualMembers || [])).map((mm): User => ({
+                id: mm.id,
+                name: mm.name,
+                address: mm.address,
+                email: mm.email || '',
+                phone: mm.phone || '',
+                avatar: mm.avatar || `https://picsum.photos/seed/${mm.id}/100/100`,
+                role: 'user',
+                approved: true,
+                providerId: 'manual', // Differentiator for offline members
+                createdAt: mm.createdAt,
+                notifications: { emailNotifications: false, notificationFrequency: "never" },
+                subscriptions: { newsletters: false, events: false, alerts: false },
+            }))
+        ];
+
+        if (!allMembers.length) return {};
+
+        const groupedByAddress = allMembers.reduce((acc, member) => {
             const address = member.address || 'Unknown Address';
             if (!acc[address]) {
                 acc[address] = [];
@@ -169,7 +195,7 @@ function DirectoryPageContents() {
         
         return filteredHouseholds;
 
-    }, [searchTerm, approvedUsers]);
+    }, [searchTerm, approvedUsers, manualMembers]);
     
     const handleDownloadCsv = () => {
         const headers = ["Name", "Email", "Phone", "Address", "Role"];
@@ -206,8 +232,11 @@ function DirectoryPageContents() {
     const confirmDelete = async () => {
         if (!userToDelete || !firestore) return;
 
+        const collectionName = userToDelete.providerId === 'manual' ? 'directoryMembers' : 'users';
+        const docRef = doc(firestore, collectionName, userToDelete.id);
+
         try {
-            await deleteDoc(doc(firestore, 'users', userToDelete.id));
+            await deleteDoc(docRef);
             toast({
                 title: "Resident Deleted",
                 description: `${userToDelete.name} has been removed from the directory.`,
@@ -225,6 +254,8 @@ function DirectoryPageContents() {
         }
     };
     
+    const isLoading = usersLoading || manualMembersLoading;
+
     return (
         <>
           <div className="flex items-center justify-between gap-4">
@@ -258,10 +289,10 @@ function DirectoryPageContents() {
             className="flex-1 rounded-lg"
           >
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {usersLoading && Array.from({ length: 8 }).map((_, i) => (
+                {isLoading && Array.from({ length: 8 }).map((_, i) => (
                     <ResidentCardSkeleton key={i} />
                 ))}
-                {!usersLoading && Object.entries(households).map(([address, residents]) => (
+                {!isLoading && Object.entries(households).map(([address, residents]) => (
                     <Card key={address} className="flex flex-col">
                         <CardHeader>
                             <CardTitle>{address}</CardTitle>
@@ -296,13 +327,9 @@ function DirectoryPageContents() {
                                                     <SettingsIcon className="mr-2 h-4 w-4"/>
                                                     Manage Role
                                                 </Button>
-                                                <Button size="sm" variant="destructive" onClick={() => handleDeleteClick(resident)}>
-                                                    <Trash2 className="mr-2 h-4 w-4" />
-                                                    Delete
-                                                </Button>
                                             </div>
                                         )}
-                                         {user && user.role === 'admin' && resident.providerId === 'manual' && (
+                                         {user && user.role === 'admin' && (
                                              <div className="flex items-center justify-end">
                                                 <Button size="sm" variant="destructive" onClick={() => handleDeleteClick(resident)}>
                                                     <Trash2 className="mr-2 h-4 w-4" />
@@ -316,7 +343,7 @@ function DirectoryPageContents() {
                         </CardContent>
                     </Card>
                 ))}
-                {!usersLoading && Object.keys(households).length === 0 && (
+                {!isLoading && Object.keys(households).length === 0 && (
                     <div className="w-full text-center py-16 col-span-full">
                         <p className="text-muted-foreground">{searchTerm ? "No residents found matching your search." : "There are no approved residents in the directory yet."}</p>
                     </div>

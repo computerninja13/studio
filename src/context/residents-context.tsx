@@ -53,3 +53,13 @@ export type BoardMember = {
     district: string;
     responsibilities: string[];
 };
+
+export type ManualMember = {
+    id: string;
+    name: string;
+    address: string;
+    email?: string;
+    phone?: string;
+    avatar?: string;
+    createdAt: any;
+}
