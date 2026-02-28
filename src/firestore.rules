@@ -33,8 +33,7 @@ service cloud.firestore {
     
     match /directoryMembers/{memberId} {
       allow read: if isApprovedUser();
-      // DIAGNOSTIC RULE: Temporarily allow any write to isolate the error.
-      allow write: if true;
+      allow write: if isAdmin();
     }
     
     match /addresses/{addressId} {

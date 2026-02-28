@@ -61,39 +61,26 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
       return;
     }
     
-    if (!firestore) {
-      toast({ title: "Database Error", description: "Firestore is not available.", variant: "destructive" });
-      return;
-    }
+    const newMemberPayload = {
+      name: formData.name,
+      address: formData.address,
+      email: formData.email || "",
+      phone: formData.phone || "",
+      avatar: `https://picsum.photos/seed/${Date.now()}/100/100`,
+      createdAt: new Date().toISOString(),
+    };
+    
+    // Diagnostic step: Instead of writing, show the data in a toast for debugging.
+    toast({
+        title: "Diagnostic: Payload to Send",
+        description: (
+            <pre className="mt-2 w-[340px] rounded-md bg-slate-950 p-4">
+                <code className="text-white">{JSON.stringify(newMemberPayload, null, 2)}</code>
+            </pre>
+        ),
+        duration: 30000, // Keep it on screen longer
+    });
 
-    setIsSubmitting(true);
-    try {
-      const newMemberPayload = {
-        name: formData.name,
-        address: formData.address,
-        email: formData.email || "",
-        phone: formData.phone || "",
-        avatar: `https://picsum.photos/seed/${Date.now()}/100/100`,
-        createdAt: new Date().toISOString(),
-      };
-      
-      await addDoc(collection(firestore, "directoryMembers"), newMemberPayload);
-
-      toast({
-        title: "Member Added",
-        description: `${formData.name} has been added to the directory.`,
-      });
-      handleClose();
-
-    } catch (error: any) {
-       toast({
-        title: "Failed to Add Member",
-        description: error.message || "An unknown error occurred.",
-        variant: "destructive",
-      });
-    } finally {
-        setIsSubmitting(false);
-    }
   };
 
   return (
