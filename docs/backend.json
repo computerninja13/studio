@@ -34,7 +34,7 @@
         },
         "providerId": { "type": "string", "description": "The authentication provider used by the user." }
       },
-      "required": ["id", "name", "email", "role", "createdAt", "approved", "providerId"]
+      "required": ["name", "email", "role", "createdAt", "approved", "providerId"]
     },
     "Address": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -134,7 +134,7 @@
         "email": { "type": "string", "format": "email" },
         "phone": { "type": "string" },
         "avatar": { "type": "string", "format": "uri" },
-        "createdAt": { "type": "object" }
+        "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["name", "address", "createdAt"]
     }
@@ -222,5 +222,3 @@
     ]
   }
 }
-
-    
