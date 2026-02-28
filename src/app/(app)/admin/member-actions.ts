@@ -47,7 +47,10 @@ export async function addDirectoryMember(memberData: z.infer<typeof MemberDataSc
     if (error instanceof z.ZodError) {
       return { success: false, error: `Invalid data: ${error.errors.map(e => e.message).join(', ')}` };
     }
-    console.error("Error in addDirectoryMember:", error);
-    return { success: false, error: "An unexpected error occurred on the server." };
+    // Log the full, detailed error to the server console for deep debugging.
+    console.error("Error in addDirectoryMember server action:", error);
+    
+    // Return the specific error message to the client UI.
+    return { success: false, error: error.message || "An unknown server error occurred." };
   }
 }
