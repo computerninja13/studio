@@ -14,7 +14,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, ChevronsUpDown, Check } from "lucide-react";
-import { addDirectoryMember } from '../admin/member-actions';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
@@ -62,21 +61,35 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
     }
 
     setIsSubmitting(true);
-    const result = await addDirectoryMember(formData);
-    setIsSubmitting(false);
+    try {
+      const response = await fetch('/api/add-member', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(formData),
+      });
 
-    if (result.success) {
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || `Request failed with status ${response.status}`);
+      }
+
       toast({
         title: "Member Added",
         description: `${formData.name} has been added to the directory.`,
       });
       handleClose();
-    } else {
-      toast({
+
+    } catch (error: any) {
+       toast({
         title: "Failed to Add Member",
-        description: result.error || "An unknown error occurred.",
+        description: error.message || "An unknown error occurred.",
         variant: "destructive",
       });
+    } finally {
+        setIsSubmitting(false);
     }
   };
 

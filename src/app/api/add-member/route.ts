@@ -1,9 +1,9 @@
-'use server';
-
+import { NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebase-admin';
 import { Timestamp } from 'firebase-admin/firestore';
 import { z } from 'zod';
 
+// This is the same schema from the original server action.
 const MemberDataSchema = z.object({
   name: z.string().min(1, "Name is required."),
   address: z.string().min(1, "Address is required."),
@@ -11,16 +11,15 @@ const MemberDataSchema = z.object({
   phone: z.string().optional(),
 });
 
-export async function addDirectoryMember(memberData: z.infer<typeof MemberDataSchema>): Promise<{ success: boolean; error?: string; }> {
+export async function POST(request: Request) {
   try {
-    const validatedData = MemberDataSchema.parse(memberData);
+    const body = await request.json();
+    const validatedData = MemberDataSchema.parse(body);
     const { name, address, email, phone } = validatedData;
     
-    // Generate a new unique ID for the user document
     const newUserRef = adminDb.collection('users').doc();
     const newUserId = newUserRef.id;
 
-    // Use a placeholder email if none is provided. This is required for data consistency.
     const finalEmail = email || `${newUserId}@placeholder.user`;
 
     const newUserPayload = {
@@ -31,8 +30,8 @@ export async function addDirectoryMember(memberData: z.infer<typeof MemberDataSc
       phone: phone || "",
       avatar: `https://picsum.photos/seed/${newUserId}/100/100`,
       role: 'user',
-      approved: true, // Manually added by an admin, so they are pre-approved.
-      providerId: 'manual', // Indicates the user was added manually.
+      approved: true,
+      providerId: 'manual',
       createdAt: Timestamp.now(),
       requestDate: Timestamp.now(),
       notifications: { emailNotifications: false, notificationFrequency: "never" },
@@ -41,16 +40,15 @@ export async function addDirectoryMember(memberData: z.infer<typeof MemberDataSc
 
     await newUserRef.set(newUserPayload);
 
-    return { success: true };
+    return NextResponse.json({ success: true }, { status: 200 });
 
   } catch (error: any) {
     if (error instanceof z.ZodError) {
-      return { success: false, error: `Invalid data: ${error.errors.map(e => e.message).join(', ')}` };
+      return NextResponse.json({ success: false, error: `Invalid data: ${error.errors.map(e => e.message).join(', ')}` }, { status: 400 });
     }
-    // Log the full, detailed error to the server console for deep debugging.
-    console.error("Error in addDirectoryMember server action:", error);
     
-    // Return the specific error message to the client UI.
-    return { success: false, error: error.message || "An unknown server error occurred." };
+    console.error("Error in /api/add-member:", error);
+    
+    return NextResponse.json({ success: false, error: error.message || "An unknown server error occurred." }, { status: 500 });
   }
 }
