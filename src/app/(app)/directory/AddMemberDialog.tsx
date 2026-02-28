@@ -19,7 +19,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc } from 'firebase/firestore';
 
 
 interface AddMemberDialogProps {
@@ -74,7 +74,7 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
         email: formData.email || "",
         phone: formData.phone || "",
         avatar: `https://picsum.photos/seed/${Date.now()}/100/100`,
-        createdAt: new Date(),
+        createdAt: new Date().toISOString(),
       };
       
       await addDoc(collection(firestore, "directoryMembers"), newMemberPayload);
@@ -160,5 +160,3 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
     </Dialog>
   );
 }
-
-    
