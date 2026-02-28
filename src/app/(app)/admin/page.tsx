@@ -44,7 +44,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { User } from "@/context/user-context";
 import dynamic from 'next/dynamic';
 import { useUser } from "@/context/user-context";
-import { AddMemberDialog } from "./add-member-dialog";
 
 const SunEditor = dynamic(() => import("suneditor-react"), {
   ssr: false,
@@ -1515,21 +1514,6 @@ export default function AdminPage() {
                       </TableBody>
                   </Table>
               </CardContent>
-          </Card>
-          
-          <Card>
-            <CardHeader>
-                  <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                          <Users className="w-6 h-6 text-primary" />
-                          <div>
-                              <CardTitle className="text-xl font-bold font-headline">Add Offline Member</CardTitle>
-                              <CardDescription>Manually add a resident to the directory.</CardDescription>
-                          </div>
-                      </div>
-                      {user && <AddMemberDialog user={user} addresses={addresses} />}
-                  </div>
-              </CardHeader>
           </Card>
 
           <Card>
