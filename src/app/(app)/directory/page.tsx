@@ -6,7 +6,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Search, Shield, Settings as SettingsIcon, Trash2, Download, Mail, Phone } from 'lucide-react';
+import { PlusCircle, Search, Shield, Settings as SettingsIcon, Trash2, Download, Mail, Phone } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -18,6 +18,7 @@ import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
 import { collection, doc, deleteDoc, setDoc, query, where } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
+import { AddMemberDialog } from './AddMemberDialog';
 
 function ManageUserDialog({ userToManage, open, onOpenChange }: { userToManage: User; open: boolean; onOpenChange: (open: boolean) => void; }) {
     const { firestore } = useFirebase();
@@ -115,6 +116,7 @@ function DirectoryPageContents() {
     const [searchTerm, setSearchTerm] = useState("");
     const [userToManage, setUserToManage] = useState<User | null>(null);
     const [userToDelete, setUserToDelete] = useState<User | null>(null);
+    const [isAddMemberDialogOpen, setIsAddMemberDialogOpen] = useState(false);
     
     const { firestore } = useFirebase();
     const { user } = useUser();
@@ -239,10 +241,16 @@ function DirectoryPageContents() {
                   />
                 </div>
                  {user && user.role === 'admin' && (
-                    <Button variant="outline" onClick={handleDownloadCsv}>
-                        <Download className="mr-2 h-4 w-4"/>
-                        CSV
-                    </Button>
+                    <>
+                        <Button variant="outline" onClick={() => setIsAddMemberDialogOpen(true)}>
+                            <PlusCircle className="mr-2 h-4 w-4" />
+                            Add Member
+                        </Button>
+                        <Button variant="outline" onClick={handleDownloadCsv}>
+                            <Download className="mr-2 h-4 w-4"/>
+                            CSV
+                        </Button>
+                    </>
                 )}
             </div>
           </div>
@@ -282,7 +290,7 @@ function DirectoryPageContents() {
                                                 </a>}
                                             </div>
                                         </div>
-                                         {user && user.role === 'admin' && (
+                                         {user && user.role === 'admin' && resident.providerId !== 'manual' && (
                                             <div className="flex items-center justify-end gap-2">
                                                 <Button size="sm" variant="ghost" onClick={() => setUserToManage(resident)}>
                                                     <SettingsIcon className="mr-2 h-4 w-4"/>
@@ -294,6 +302,14 @@ function DirectoryPageContents() {
                                                 </Button>
                                             </div>
                                         )}
+                                         {user && user.role === 'admin' && resident.providerId === 'manual' && (
+                                             <div className="flex items-center justify-end">
+                                                <Button size="sm" variant="destructive" onClick={() => handleDeleteClick(resident)}>
+                                                    <Trash2 className="mr-2 h-4 w-4" />
+                                                    Delete
+                                                </Button>
+                                            </div>
+                                         )}
                                     </div>
                                 </React.Fragment>
                             ))}
@@ -331,6 +347,9 @@ function DirectoryPageContents() {
                     </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
+          )}
+          {user && user.role === 'admin' && (
+            <AddMemberDialog open={isAddMemberDialogOpen} onOpenChange={setIsAddMemberDialogOpen} />
           )}
         </>
     );
