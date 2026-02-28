@@ -3,6 +3,7 @@
 // This file contains shared data type definitions for the application.
 // It was previously a React Context provider but has been deprecated
 // in favor of direct Firebase queries in components.
+import type { Timestamp } from 'firebase/firestore';
 
 export type Alert = {
     id: string;
@@ -61,5 +62,5 @@ export type ManualMember = {
     email?: string;
     phone?: string;
     avatar?: string;
-    createdAt: any;
+    createdAt: Timestamp;
 }

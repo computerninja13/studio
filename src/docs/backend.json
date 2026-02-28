@@ -123,8 +123,15 @@
       "title": "DirectoryMember",
       "type": "object",
       "description": "Represents a manually added resident who does not have login credentials.",
-      "properties": {},
-      "required": []
+      "properties": {
+        "name": { "type": "string" },
+        "address": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "avatar": { "type": "string", "format": "uri" },
+        "createdAt": {}
+      },
+      "required": ["name", "address", "createdAt"]
     }
   },
   "auth": {
