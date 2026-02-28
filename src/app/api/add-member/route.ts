@@ -2,8 +2,8 @@ import { NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebase-admin';
 import { Timestamp } from 'firebase-admin/firestore';
 import { z } from 'zod';
+import { v4 as uuidv4 } from 'uuid';
 
-// This is the same schema from the original server action.
 const MemberDataSchema = z.object({
   name: z.string().min(1, "Name is required."),
   address: z.string().min(1, "Address is required."),
@@ -17,8 +17,8 @@ export async function POST(request: Request) {
     const validatedData = MemberDataSchema.parse(body);
     const { name, address, email, phone } = validatedData;
     
-    const newUserRef = adminDb.collection('users').doc();
-    const newUserId = newUserRef.id;
+    const newUserId = uuidv4();
+    const newUserRef = adminDb.collection('users').doc(newUserId);
 
     const finalEmail = email || `${newUserId}@placeholder.user`;
 

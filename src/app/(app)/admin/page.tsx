@@ -36,7 +36,6 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
-import { sendWelcomeEmail, sendAlertNotification, sendNewsletterNotification, sendEventNotification } from "./actions";
 import { format } from "date-fns";
 import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
 import { collection, query, where, doc, getDocs, orderBy, writeBatch, setDoc, deleteDoc, serverTimestamp, addDoc, getDoc } from "firebase/firestore";
@@ -57,8 +56,6 @@ export default function AdminPage() {
   
   const [isRuleDialogOpen, setIsRuleDialogOpen] = useState(false);
   const [editingRule, setEditingRule] = useState<RuleAndTip | null>(null);
-  const [isApprovalDialogOpen, setIsApprovalDialogOpen] = useState(false);
-  const [approvedUserInfo, setApprovedUserInfo] = useState<{name: string, email: string} | null>(null);
 
   const initialNewRuleState: Omit<RuleAndTip, 'id'> = {
     title: "",
@@ -168,33 +165,10 @@ export default function AdminPage() {
     const userRef = doc(firestore, 'users', approval.id);
     setDoc(userRef, { approved: true }, { merge: true });
 
-    setApprovedUserInfo({ name: approval.name, email: approval.email });
-    setIsApprovalDialogOpen(true);
     toast({
       title: "User Approved",
-      description: "Remember to send them a welcome email!",
+      description: `${approval.name} can now access the portal.`,
     });
-  };
-  
-  const handleSendWelcomeEmail = async () => {
-    if (!approvedUserInfo) return;
-    
-    const result = await sendWelcomeEmail(approvedUserInfo.email, approvedUserInfo.name);
-
-    if (result.success) {
-      toast({
-        title: "Welcome Email Sent",
-        description: `An email has been sent to ${approvedUserInfo.name}.`,
-      });
-    } else {
-      toast({
-        title: "Failed to Send Email",
-        description: result.error || "An unknown error occurred.",
-        variant: "destructive",
-      });
-    }
-    setIsApprovalDialogOpen(false);
-    setApprovedUserInfo(null);
   };
 
   const handleDeny = (approval: User) => {
@@ -214,22 +188,10 @@ export default function AdminPage() {
     const alertToApprove = pendingAlerts?.find(a => a.id === id);
     if (!alertToApprove) return;
 
-    const q = query(collection(firestore, 'users'), where('subscriptions.alerts', '==', true));
-    const querySnapshot = await getDocs(q);
-    const subscribers = querySnapshot.docs.map(doc => doc.data().email).filter(email => email);
-
-    if (subscribers.length > 0) {
-      await sendAlertNotification(subscribers, alertToApprove);
-      toast({
-        title: "Alert Approved & Subscribers Notified",
-        description: `The alert has been published and an email has been sent to ${subscribers.length} subscribers.`,
-      });
-    } else {
-      toast({
-          title: "Alert Approved",
-          description: "The alert has been published to the neighborhood.",
-      });
-    }
+    toast({
+      title: "Alert Approved",
+      description: "The alert has been published to the neighborhood.",
+    });
 
     const alertRef = doc(firestore, 'alerts', id);
     setDoc(alertRef, { approved: true, timestamp: serverTimestamp() }, { merge: true });
@@ -597,32 +559,10 @@ export default function AdminPage() {
 
   const handleSendNewsletterNotification = async () => {
     if (!newsletterToSend || !liveUsers) return;
-
-    const subscribers = liveUsers
-        .filter(u => u.subscriptions.newsletters && u.email)
-        .map(u => u.email);
-
-    if (subscribers.length > 0) {
-        const result = await sendNewsletterNotification(subscribers, newsletterToSend);
-        if (result.success) {
-            toast({
-                title: "Newsletter Published & Subscribers Notified",
-                description: `"${newsletterToSend.name}" has been published and an email sent to ${subscribers.length} subscribers.`,
-            });
-        } else {
-            toast({
-                title: "Email Failed to Send",
-                description: result.error || "An unknown error occurred.",
-                variant: "destructive",
-            });
-        }
-    } else {
-        toast({
-            title: "Newsletter Published",
-            description: `"${newsletterToSend.name}" has been published. There are no subscribers to notify.`,
-        });
-    }
-
+    toast({
+        title: "Newsletter Published",
+        description: `"${newsletterToSend.name}" has been published.`,
+    });
     setIsNotifyNewsletterDialogOpen(false);
     setNewsletterToSend(null);
   };
@@ -650,9 +590,6 @@ export default function AdminPage() {
       const reader = new FileReader();
       reader.onloadend = () => {
         const result = reader.result as string;
-        // When editing, we need to update both the full 'editingEvent' object
-        // and the 'newEvent' object which is bound to the form, to ensure
-        // the preview updates correctly.
         if (editingEvent) {
           const updatedEvent = { ...editingEvent, image: result };
           setEditingEvent(updatedEvent);
@@ -669,7 +606,6 @@ export default function AdminPage() {
     if (!firestore) return;
     
     const isEditing = !!editingEvent;
-    // Use `newEvent` as the source of truth for saving, as it's directly bound to form fields.
     const eventToSave = newEvent;
   
     if (!eventToSave.title || !eventToSave.description || !eventToSave.date || !eventToSave.time || !eventToSave.location) {
@@ -677,7 +613,6 @@ export default function AdminPage() {
       return;
     }
   
-    // Construct the payload from `eventToSave`, ensuring we don't include the `id`.
     const payload: Omit<Event, 'id'> = {
       title: eventToSave.title,
       description: eventToSave.description,
@@ -690,16 +625,13 @@ export default function AdminPage() {
   
     try {
       if (isEditing && editingEvent) {
-        // Update existing document using the original `editingEvent.id`.
         const eventRef = doc(firestore, 'events', editingEvent.id);
         await setDoc(eventRef, payload, { merge: true });
         toast({ title: "Event Updated", description: "The event has been successfully updated." });
       } else {
-        // Create new document
         const docRef = await addDoc(collection(firestore, 'events'), payload);
         toast({ title: "Event Added", description: "The new event has been successfully created." });
         
-        // Prepare for notification, including the new ID.
         const newEventForNotification: Event = { ...payload, id: docRef.id };
         setEventToSend(newEventForNotification);
         setIsNotifyEventDialogOpen(true);
@@ -719,32 +651,10 @@ export default function AdminPage() {
   
   const handleSendEventNotification = async () => {
     if (!eventToSend || !liveUsers) return;
-  
-    const subscribers = liveUsers
-        .filter(u => u.subscriptions.events && u.email)
-        .map(u => u.email);
-  
-    if (subscribers.length > 0) {
-        const result = await sendEventNotification(subscribers, eventToSend);
-        if (result.success) {
-            toast({
-                title: "Event Published & Subscribers Notified",
-                description: `"${eventToSend.title}" has been published and an email sent to ${subscribers.length} subscribers.`,
-            });
-        } else {
-            toast({
-                title: "Email Failed to Send",
-                description: result.error || "An unknown error occurred.",
-                variant: "destructive",
-            });
-        }
-    } else {
-        toast({
-            title: "Event Published",
-            description: `"${eventToSend.title}" has been published. There are no subscribers to notify.`,
-        });
-    }
-  
+    toast({
+        title: "Event Published",
+        description: `"${eventToSend.title}" has been published.`,
+    });
     setIsNotifyEventDialogOpen(false);
     setEventToSend(null);
   };
@@ -755,8 +665,6 @@ export default function AdminPage() {
   const currentNewsletterData = newNewsletter;
   const setCurrentNewsletterData = setNewNewsletter as React.Dispatch<React.SetStateAction<any>>;
   
-  // `newEvent` is always the source of truth for the form fields.
-  // When editing, `editingEvent` holds the original state, but `newEvent` is what the user modifies.
   const currentEventData = newEvent;
   const setCurrentEventData = setNewEvent;
 
@@ -766,8 +674,6 @@ export default function AdminPage() {
   const getUserAddress = (userId: string) => approvedUsersForDropdown.find(u => u.id === userId)?.address || 'Unknown Address';
   
   const handleRemoveEventImage = () => {
-    // When editing, this needs to clear the image from both 'newEvent' (the form state)
-    // and 'editingEvent' (the conceptual object being edited)
     if (editingEvent) {
       const updatedEvent = { ...editingEvent, image: null };
       setEditingEvent(updatedEvent);
@@ -797,37 +703,6 @@ export default function AdminPage() {
               </div>
           </CardHeader>
           <CardContent>
-              <Dialog open={isApprovalDialogOpen} onOpenChange={setIsApprovalDialogOpen}>
-                  <DialogContent>
-                      <DialogHeader>
-                          <DialogTitle>Resident Approved!</DialogTitle>
-                          <DialogDescription>
-                              An email can now be sent to {approvedUserInfo?.name} to welcome them to the Silver Lake Portal.
-                          </DialogDescription>
-                      </DialogHeader>
-                      <div className="mt-4 p-4 bg-muted rounded-md space-y-2">
-                          <p className="font-medium">{approvedUserInfo?.name}</p>
-                          <div className="flex items-center gap-2">
-                              <p className="text-muted-foreground">{approvedUserInfo?.email}</p>
-                              <Button 
-                                  variant="ghost" 
-                                  size="icon" 
-                                  className="h-7 w-7"
-                                  onClick={() => {
-                                      navigator.clipboard.writeText(approvedUserInfo?.email || '');
-                                      toast({ title: "Email Copied!" });
-                                  }}
-                              >
-                                  <Copy className="h-4 w-4"/>
-                              </Button>
-                          </div>
-                      </div>
-                      <DialogFooter className="mt-4">
-                          <Button variant="outline" onClick={() => { setIsApprovalDialogOpen(false); setApprovedUserInfo(null); }}>Skip for now</Button>
-                          <Button onClick={handleSendWelcomeEmail}>Send Welcome Email</Button>
-                      </DialogFooter>
-                  </DialogContent>
-              </Dialog>
               <Table>
               <TableHeader>
                   <TableRow>
