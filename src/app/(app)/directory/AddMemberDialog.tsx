@@ -74,7 +74,7 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
         email: formData.email || "",
         phone: formData.phone || "",
         avatar: `https://picsum.photos/seed/${Date.now()}/100/100`,
-        createdAt: serverTimestamp(),
+        createdAt: new Date(),
       };
       
       await addDoc(collection(firestore, "directoryMembers"), newMemberPayload);
