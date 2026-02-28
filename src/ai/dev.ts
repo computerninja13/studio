@@ -5,4 +5,3 @@
 
 // To add a new flow, simply import it here.
 import('./flows/send-email-flow');
-// create-directory-member-flow is no longer a Genkit flow.
