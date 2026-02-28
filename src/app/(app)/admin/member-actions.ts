@@ -13,31 +13,26 @@ const DirectoryMemberSchema = z.object({
 });
 
 // This is the input for the entire action
-const CreateDirectoryMemberInputSchema = z.object({
+const AddDirectoryMemberInputSchema = z.object({
   memberData: DirectoryMemberSchema,
   adminUserId: z.string().describe('The Firebase UID of the user attempting to perform this action.'),
 });
 
-export type CreateDirectoryMemberInput = z.infer<typeof CreateDirectoryMemberInputSchema>;
+export type AddDirectoryMemberInput = z.infer<typeof AddDirectoryMemberInputSchema>;
 
 // This is a standard Next.js Server Action and has no dependency on Genkit.
-export async function createDirectoryMember(input: CreateDirectoryMemberInput): Promise<{ success: boolean; error?: string }> {
-  console.log('createDirectoryMember server action started.');
+export async function addDirectoryMember(input: AddDirectoryMemberInput): Promise<{ success: boolean; error?: string }> {
   try {
     // We explicitly parse the input to ensure it's valid.
-    const { memberData, adminUserId } = CreateDirectoryMemberInputSchema.parse(input);
-    console.log('Input parsed successfully.');
+    const { memberData, adminUserId } = AddDirectoryMemberInputSchema.parse(input);
 
     // Step 1: Verify the user making the request is an admin
     const adminUserRef = adminDb.collection('users').doc(adminUserId);
     const adminUserSnap = await adminUserRef.get();
-    console.log('Admin user check complete. Admin exists:', adminUserSnap.exists);
 
     if (!adminUserSnap.exists || adminUserSnap.data()?.role !== 'admin') {
-      console.error('Permission denied. User is not an admin.');
       return { success: false, error: 'Permission denied. User is not an admin.' };
     }
-    console.log('User is confirmed as an admin.');
 
     // Step 2: User is an admin, proceed to create the new directory member
     const newUserPayload = {
@@ -54,13 +49,10 @@ export async function createDirectoryMember(input: CreateDirectoryMemberInput): 
       subscriptions: { newsletters: false, events: false, alerts: false },
     };
     
-    console.log('Payload created. Attempting to add document to Firestore...');
     await adminDb.collection('users').add(newUserPayload);
-    console.log('Document added successfully to Firestore.');
 
     return { success: true };
   } catch (error: any) {
-    console.error('Error in createDirectoryMember:', error);
     if (error instanceof z.ZodError) {
       return { success: false, error: `Invalid input: ${error.errors.map(e => e.message).join(', ')}` };
     }

@@ -1,5 +1,3 @@
-
-
 "use client"
 
 import Link from "next/link";
@@ -38,7 +36,7 @@ import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover
 import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
 import { sendWelcomeEmail, sendAlertNotification, sendNewsletterNotification, sendEventNotification } from "./actions";
-import { createDirectoryMember } from "./member-actions";
+import { addDirectoryMember } from "./member-actions";
 import { format } from "date-fns";
 import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
 import { collection, query, where, doc, getDocs, orderBy, writeBatch, setDoc, deleteDoc, serverTimestamp, addDoc, getDoc } from "firebase/firestore";
@@ -768,7 +766,7 @@ export default function AdminPage() {
     }
 
     setIsAddingMember(true);
-    const result = await createDirectoryMember({
+    const result = await addDirectoryMember({
       memberData: newMember,
       adminUserId: user.id,
     });
