@@ -14,16 +14,22 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow read, list: if request.auth != null;
+
+      // Admins can create, update, or delete any user document.
+      allow write: if isAdmin();
       
       // A user can create their own document (e.g., on signup), but cannot approve themselves or set a role.
-      // An admin can create any user document with any properties.
-      allow create: if (request.auth.uid == userId && request.resource.data.approved == false && request.resource.data.role == 'user') || isAdmin();
+      allow create: if request.auth.uid == userId &&
+                       request.resource.data.approved == false &&
+                       request.resource.data.role == 'user';
       
-      // A user can update their own profile, or an admin can update any profile.
-      allow update: if request.auth.uid == userId || isAdmin();
+      // A user can update their own profile, but cannot change their role or approval status.
+      allow update: if request.auth.uid == userId &&
+                       request.resource.data.role == resource.data.role &&
+                       request.resource.data.approved == resource.data.approved;
       
-      // A user can delete their own account, or an admin can delete any account.
-      allow delete: if request.auth.uid == userId || isAdmin();
+      // A user can delete their own account.
+      allow delete: if request.auth.uid == userId;
     }
     
     match /addresses/{addressId} {

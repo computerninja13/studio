@@ -18,8 +18,8 @@ import { Loader2, ChevronsUpDown, Check } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
-import { useCollection, useFirebase, useMemoFirebase, useUser as useAuthUser } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
+import { collection, doc, setDoc, serverTimestamp } from 'firebase/firestore';
 
 
 interface AddMemberDialogProps {
@@ -36,12 +36,11 @@ const initialFormState = {
 
 export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
   const { toast } = useToast();
-  const { user: authUser } = useAuthUser(); // Firebase Auth User
+  const { firestore } = useFirebase();
   const [formData, setFormData] = useState(initialFormState);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [openAddressSelect, setOpenAddressSelect] = useState(false);
   
-  const { firestore } = useFirebase();
   const addressesQuery = useMemoFirebase(() => firestore ? collection(firestore, 'addresses') : null, [firestore]);
   const { data: addressDocs, isLoading: addressesLoading } = useCollection(addressesQuery);
   const addresses = useMemo(() => addressDocs?.map(doc => doc.id).sort() || [], [addressDocs]);
@@ -62,35 +61,33 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
       return;
     }
     
-    if (!authUser) {
-      toast({ title: "Authentication Error", description: "You must be logged in to perform this action.", variant: "destructive" });
+    if (!firestore) {
+      toast({ title: "Database Error", description: "Firestore is not available.", variant: "destructive" });
       return;
     }
 
     setIsSubmitting(true);
     try {
-      const token = await authUser.getIdToken();
-      
-      const response = await fetch('https://us-central1-studio-2619566836-c0e28.cloudfunctions.net/addOfflineMember', {
-          method: 'POST',
-          headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${token}`
-          },
-          body: JSON.stringify({
-              name: formData.name,
-              address: formData.address,
-              email: formData.email,
-              phone: formData.phone,
-          })
-      });
+      const newUserId = doc(collection(firestore, "users")).id;
+      const newUserRef = doc(firestore, "users", newUserId);
 
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(errorText || `Request failed with status ${response.status}`);
-      }
-      
-      await response.json();
+      const newUserPayload = {
+        id: newUserId,
+        name: formData.name,
+        address: formData.address,
+        email: formData.email || `${newUserId}@placeholder.user`,
+        phone: formData.phone || "",
+        avatar: `https://picsum.photos/seed/${newUserId}/100/100`,
+        role: 'user',
+        approved: true,
+        providerId: 'manual',
+        createdAt: serverTimestamp(),
+        requestDate: serverTimestamp(),
+        notifications: { emailNotifications: false, notificationFrequency: "never" },
+        subscriptions: { newsletters: false, events: false, alerts: false },
+      };
+
+      await setDoc(newUserRef, newUserPayload);
 
       toast({
         title: "Member Added",
