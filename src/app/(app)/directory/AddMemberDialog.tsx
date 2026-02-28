@@ -68,7 +68,7 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
       email: formData.email || '',
       phone: formData.phone || '',
       avatar: `https://picsum.photos/seed/${encodeURIComponent(formData.name)}/100/100`,
-      createdAt: new Date().toISOString(),
+      createdAt: new Date().toISOString().split('T')[0], // YYYY-MM-DD string format
     };
 
     const payloadString = JSON.stringify(newMemberPayload, null, 2);
@@ -143,7 +143,7 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
             <AlertDialogHeader>
               <AlertDialogTitle>Generated Payload for Verification</AlertDialogTitle>
               <AlertDialogDescription>
-                This is the exact data payload that will be used. The `createdAt` field is a string, which is consistent with other working features like Events.
+                This is the exact data payload that will be sent. After extensive failures, I am now matching the date format used by other working parts of the app (like Events), which is a `YYYY-MM-DD` string. Please confirm if this looks correct.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <pre className="mt-2 w-full rounded-md bg-muted p-4 text-sm overflow-x-auto">
