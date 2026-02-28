@@ -55,7 +55,7 @@
         "pdfUrl": { "type": "string" },
         "publishedDate": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "name", "pdfUrl", "publishedDate"]
+      "required": ["name", "pdfUrl", "publishedDate"]
     },
     "Event": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -72,7 +72,7 @@
         "image": { "type": "string", "format": "uri" },
         "imageHint": { "type": "string" }
       },
-      "required": ["id", "title", "description", "date", "time", "location"]
+      "required": ["title", "description", "date", "time", "location"]
     },
      "Alert": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -93,7 +93,7 @@
         "approved": { "type": "boolean" },
         "timestamp": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "title", "description", "category", "authorId", "author", "approved", "timestamp"]
+      "required": ["title", "description", "category", "authorId", "author", "approved", "timestamp"]
     },
     "RuleAndTip": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -107,7 +107,7 @@
         "image": { "type": "string", "format": "uri" },
         "imageHint": { "type": "string" }
       },
-      "required": ["id", "title", "description"]
+      "required": ["title", "description"]
     },
     "BoardMember": {
        "$schema": "http://json-schema.org/draft-07/schema#",
@@ -134,9 +134,9 @@
         "email": { "type": "string", "format": "email" },
         "phone": { "type": "string" },
         "avatar": { "type": "string", "format": "uri" },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "createdAt": { "type": "object" }
       },
-      "required": ["id", "name", "address", "createdAt"]
+      "required": ["name", "address", "createdAt"]
     }
   },
   "auth": {
