@@ -40,6 +40,8 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
   const [formData, setFormData] = useState(initialFormState);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [openAddressSelect, setOpenAddressSelect] = useState(false);
+  const [showPayloadDialog, setShowPayloadDialog] = useState(false);
+  const [payloadToShow, setPayloadToShow] = useState("");
   
   const addressesQuery = useMemoFirebase(() => firestore ? collection(firestore, 'addresses') : null, [firestore]);
   const { data: addressDocs, isLoading: addressesLoading } = useCollection(addressesQuery);
@@ -50,18 +52,15 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
     onOpenChange(false);
   };
   
-  const handleAddMember = async () => {
+  const handleShowPayload = () => {
     if (!formData.name || !formData.address) {
       toast({
         title: "Missing Required Fields",
-        description: "Please provide a name and address.",
+        description: "Please provide a name and address to generate the payload.",
         variant: "destructive",
       });
       return;
     }
-    if (!firestore) return;
-
-    setIsSubmitting(true);
 
     const newMemberPayload = {
       name: formData.name,
@@ -71,24 +70,26 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
       avatar: `https://picsum.photos/seed/${encodeURIComponent(formData.name)}/100/100`,
       createdAt: Timestamp.fromDate(new Date()),
     };
-    
-    try {
-        await addDoc(collection(firestore, 'directoryMembers'), newMemberPayload);
-        toast({
-            title: "Member Added",
-            description: `${formData.name} has been added to the directory.`,
-        });
-        handleClose();
-    } catch (error: any) {
-        console.error("Detailed error adding offline member:", error);
-        toast({
-            title: "Failed to Add Member",
-            description: `An error occurred: ${error.message}. Check the console for details.`,
-            variant: "destructive",
-        });
-    } finally {
-        setIsSubmitting(false);
-    }
+
+    // The 'replacer' function handles the Timestamp object for display
+    const payloadString = JSON.stringify(newMemberPayload, (key, value) => {
+        if (value && value.seconds !== undefined && value.nanoseconds !== undefined) {
+            return {
+                _type: 'timestamp',
+                seconds: value.seconds,
+                nanoseconds: value.nanoseconds,
+            }
+        }
+        return value;
+    }, 2);
+
+    setPayloadToShow(payloadString);
+    setShowPayloadDialog(true);
+    navigator.clipboard.writeText(payloadString);
+    toast({
+        title: "Payload Generated for Verification",
+        description: "The data payload has been copied to your clipboard and is shown in the dialog.",
+    });
   };
 
   return (
@@ -147,11 +148,26 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={handleClose}>Cancel</Button>
-            <Button type="submit" onClick={handleAddMember} disabled={isSubmitting}>
-              {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              {isSubmitting ? 'Adding...' : 'Add Member'}
+            <Button type="submit" onClick={handleShowPayload} disabled={isSubmitting}>
+              Show Payload to Confirm
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={showPayloadDialog} onOpenChange={setShowPayloadDialog}>
+        <DialogContent className="sm:max-w-2xl">
+            <DialogHeader>
+                <DialogTitle>Generated Payload for Verification</DialogTitle>
+                <DialogDescription>
+                    This is the exact data that would be sent to the database. Note that the `createdAt` field is now a Firestore Timestamp object, not a string. This payload has been copied to your clipboard.
+                </DialogDescription>
+            </DialogHeader>
+            <pre className="mt-2 w-full rounded-md bg-muted p-4 overflow-x-auto text-sm">
+                <code className="text-muted-foreground">{payloadToShow}</code>
+            </pre>
+            <DialogFooter>
+                <Button type="button" onClick={() => setShowPayloadDialog(false)}>Close</Button>
+            </DialogFooter>
         </DialogContent>
       </Dialog>
     </>
