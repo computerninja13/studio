@@ -128,6 +128,7 @@
       "type": "object",
       "description": "Represents a manually added resident who does not have login credentials.",
       "properties": {
+        "id": { "type": "string" },
         "name": { "type": "string" },
         "address": { "type": "string" },
         "email": { "type": "string" },
@@ -135,7 +136,7 @@
         "avatar": { "type": "string", "format": "uri" },
         "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["name", "address"]
+      "required": ["name", "address", "createdAt"]
     }
   },
   "auth": {
@@ -154,6 +155,14 @@
             "$ref": "#/backend/entities/User"
           },
           "description": "Stores user profile information, preferences, role, address, and approval status."
+        }
+      },
+      {
+        "path": "/directoryMembers/{memberId}",
+        "definition": {
+            "entityName": "DirectoryMember",
+            "schema": { "$ref": "#/backend/entities/DirectoryMember" },
+            "description": "Stores manually-added offline residents for the directory."
         }
       },
       {
