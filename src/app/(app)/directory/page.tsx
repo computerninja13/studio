@@ -15,7 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { useUser, type User } from '@/context/user-context';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
-import { collection, doc, deleteDoc, setDoc, query, where } from 'firebase/firestore';
+import { collection, doc, deleteDoc, setDoc, query, where, Timestamp } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
 import { AddMemberDialog } from './AddMemberDialog';
@@ -139,20 +139,35 @@ function DirectoryPageContents() {
     const households = useMemo(() => {
         const allMembers: User[] = [
             ...(approvedUsers || []),
-            ...((manualMembers || [])).map((mm): User => ({
-                id: mm.id,
-                name: mm.name,
-                address: mm.address,
-                email: mm.email || '',
-                phone: mm.phone || '',
-                avatar: mm.avatar || `https://picsum.photos/seed/${mm.id}/100/100`,
-                role: 'user',
-                approved: true,
-                providerId: 'manual', // Differentiator for offline members
-                createdAt: mm.createdAt,
-                notifications: { emailNotifications: false, notificationFrequency: "never" },
-                subscriptions: { newsletters: false, events: false, alerts: false },
-            }))
+            ...((manualMembers || [])).map((mm): User => {
+                let normalizedCreatedAt: Timestamp;
+                if (mm.createdAt instanceof Timestamp) {
+                    normalizedCreatedAt = mm.createdAt;
+                } else if (typeof mm.createdAt === 'string') {
+                    normalizedCreatedAt = Timestamp.fromDate(new Date(mm.createdAt));
+                } else if (mm.createdAt && typeof mm.createdAt.toDate === 'function') {
+                    // This handles the case where it might be a Firestore-like object but not a true Timestamp instance
+                    normalizedCreatedAt = mm.createdAt;
+                } else {
+                    // Fallback for unexpected formats
+                    normalizedCreatedAt = Timestamp.now();
+                }
+
+                return {
+                    id: mm.id,
+                    name: mm.name,
+                    address: mm.address,
+                    email: mm.email || '',
+                    phone: mm.phone || '',
+                    avatar: mm.avatar || `https://picsum.photos/seed/${mm.id}/100/100`,
+                    role: 'user',
+                    approved: true,
+                    providerId: 'manual', // Differentiator for offline members
+                    createdAt: normalizedCreatedAt,
+                    notifications: { emailNotifications: false, notificationFrequency: "never" },
+                    subscriptions: { newsletters: false, events: false, alerts: false },
+                };
+            })
         ];
 
         if (!allMembers.length) return {};

@@ -62,5 +62,5 @@ export type ManualMember = {
     email?: string;
     phone?: string;
     avatar?: string;
-    createdAt: Timestamp;
+    createdAt: any; // Changed to any to handle strings from manual entry or Timestamps
 }

@@ -14,12 +14,13 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { ChevronsUpDown, Check, Loader2 } from "lucide-react";
+import { ChevronsUpDown, Check, Loader2, Copy } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
 
 interface AddMemberDialogProps {
@@ -40,6 +41,7 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
   const [formData, setFormData] = useState(initialFormState);
   const [openAddressSelect, setOpenAddressSelect] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [payloadToShow, setPayloadToShow] = useState<string | null>(null);
   
   const addressesQuery = useMemoFirebase(() => firestore ? collection(firestore, 'addresses') : null, [firestore]);
   const { data: addressDocs, isLoading: addressesLoading } = useCollection(addressesQuery);
@@ -50,7 +52,7 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
     onOpenChange(false);
   };
   
-  const handleAddMember = async () => {
+  const handleShowPayload = async () => {
     if (!formData.name || !formData.address) {
       toast({
         title: "Missing Required Fields",
@@ -59,12 +61,6 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
       });
       return;
     }
-    if (!firestore) {
-        toast({ title: "Database not available", variant: "destructive"});
-        return;
-    }
-
-    setIsSubmitting(true);
 
     const newMemberPayload = {
       name: formData.name,
@@ -72,29 +68,20 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
       email: formData.email || '',
       phone: formData.phone || '',
       avatar: `https://picsum.photos/seed/${encodeURIComponent(formData.name)}/100/100`,
-      createdAt: serverTimestamp(),
+      createdAt: new Date().toISOString(), // Using ISO string to match what works for events.
     };
 
-    try {
-      await addDoc(collection(firestore, 'directoryMembers'), newMemberPayload);
-      toast({
-        title: "Member Added",
-        description: `${formData.name} has been successfully added to the directory.`,
-      });
-      handleClose();
-    } catch (error: any) {
-      console.error("Detailed error adding offline member:", error);
-      toast({
-        title: "Error Adding Member",
-        description: error.message || "Could not add member. Check the developer console for details.",
-        variant: "destructive",
-      });
-    } finally {
-      setIsSubmitting(false);
-    }
+    const payloadString = JSON.stringify(newMemberPayload, null, 2);
+    setPayloadToShow(payloadString);
+    await navigator.clipboard.writeText(payloadString);
+    toast({
+      title: "Payload Copied to Clipboard",
+      description: "The data payload has been copied for you to review."
+    });
   };
 
   return (
+    <>
     <Dialog open={open} onOpenChange={handleClose}>
       <DialogContent>
         <DialogHeader>
@@ -149,12 +136,37 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
         </div>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={handleClose}>Cancel</Button>
-          <Button type="submit" onClick={handleAddMember} disabled={isSubmitting}>
-            {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {isSubmitting ? "Adding..." : "Add Member"}
+          <Button type="submit" onClick={handleShowPayload}>
+            Show Payload to Confirm
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+     {payloadToShow && (
+        <AlertDialog open={!!payloadToShow} onOpenChange={() => setPayloadToShow(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Generated Payload for Verification</AlertDialogTitle>
+              <AlertDialogDescription>
+                This is the exact data that will be sent to the database. The `createdAt` field is a string, matching the format used for working features like Events.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <pre className="mt-2 w-full rounded-md bg-muted p-4 text-sm overflow-x-auto">
+              <code>{payloadToShow}</code>
+            </pre>
+            <AlertDialogFooter>
+              <Button variant="outline" onClick={() => setPayloadToShow(null)}>Close</Button>
+              <Button onClick={async () => {
+                  await navigator.clipboard.writeText(payloadToShow);
+                  toast({ title: "Payload Copied" });
+              }}>
+                <Copy className="mr-2 h-4 w-4" />
+                Copy Again
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
+    </>
   );
 }
