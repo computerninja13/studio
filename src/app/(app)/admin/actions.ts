@@ -1,6 +1,6 @@
 'use server';
 
-import { sendEmail } from '@/ai/flows/send-email-flow';
+import { sendEmail } from '@/lib/email';
 import type { Alert, Event, Newsletter } from '@/context/residents-context';
 
 
