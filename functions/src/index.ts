@@ -14,7 +14,7 @@ interface AddMemberData {
   phone?: string;
 }
 
-export const addOfflineMember = onCall(async (request) => {
+export const addOfflineMember = onCall({ cors: true }, async (request) => {
   // 1. Check if a user is authenticated
   if (!request.auth) {
     logger.error("addOfflineMember called without authentication.");
