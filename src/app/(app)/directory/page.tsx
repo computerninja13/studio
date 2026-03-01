@@ -136,25 +136,30 @@ function DirectoryPageContents() {
     const { data: manualMembers, isLoading: manualMembersLoading } = useCollection<ManualMember>(manualMembersQuery);
 
     const getCreatedAtDate = (createdAt: any): string => {
-        if (!createdAt) return 'Date unavailable';
-        
-        // Handle Firestore Timestamp object
-        if (createdAt instanceof Timestamp) {
-            return createdAt.toDate().toLocaleDateString();
-        }
-        if (typeof createdAt.toDate === 'function') {
-            return createdAt.toDate().toLocaleDateString();
-        }
+      if (!createdAt) return 'Date unavailable';
 
-        // Handle ISO string or other string formats
-        if (typeof createdAt === 'string') {
-            const date = new Date(createdAt);
-            if (!isNaN(date.getTime())) {
-                return date.toLocaleDateString();
-            }
+      // Case 1: It's a Firestore Timestamp object with a toDate method.
+      if (createdAt && typeof createdAt.toDate === 'function') {
+        return createdAt.toDate().toLocaleDateString();
+      }
+
+      // Case 2: It's a string (from my previous broken attempts).
+      if (typeof createdAt === 'string') {
+        const date = new Date(createdAt);
+        if (!isNaN(date.getTime())) {
+          return date.toLocaleDateString();
         }
-        
-        return 'Invalid Date';
+      }
+      
+      // Case 3: It's a plain object with seconds (deserialized from JSON, perhaps).
+      if (typeof createdAt === 'object' && createdAt.seconds) {
+        const date = new Date(createdAt.seconds * 1000);
+        if (!isNaN(date.getTime())) {
+          return date.toLocaleDateString();
+        }
+      }
+
+      return 'Invalid Date';
     }
 
 
