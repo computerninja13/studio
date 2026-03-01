@@ -132,7 +132,7 @@ function DirectoryPageContents() {
         if (!firestore) return null;
         return collection(firestore, 'directoryMembers');
     }, [firestore]);
-    const { data: directoryMembers, isLoading: directoryMembersLoading } = useCollection<DirectoryMember>(directoryMembersQuery);
+    const { data: directoryMembers, isLoading: directoryMembersLoading, error: directoryMembersError } = useCollection<DirectoryMember>(directoryMembersQuery);
 
     const households = useMemo(() => {
         const allMembers: (User | DirectoryMember)[] = [
@@ -244,6 +244,29 @@ function DirectoryPageContents() {
 
     return (
         <>
+            <Card className="mb-6 bg-yellow-50 border-yellow-200">
+                <CardHeader>
+                    <CardTitle>Admin Debug Panel</CardTitle>
+                    <CardDescription>
+                    This panel shows the raw data from Firestore to diagnose the read issue.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                    <h4 className="font-semibold">Query for `directoryMembers`:</h4>
+                    <div className="p-2 border rounded bg-gray-50 text-xs font-mono">
+                    <p><strong>Loading:</strong> {directoryMembersLoading ? 'true' : 'false'}</p>
+                    <p className="mt-2"><strong>Data Received:</strong></p>
+                    <pre className="whitespace-pre-wrap p-2 bg-white rounded">
+                        {JSON.stringify(directoryMembers, null, 2) || 'null'}
+                    </pre>
+                    <p className="mt-2"><strong>Error Received:</strong></p>
+                    <pre className="whitespace-pre-wrap text-red-600 p-2 bg-white rounded">
+                        {directoryMembersError ? JSON.stringify(directoryMembersError, Object.getOwnPropertyNames(directoryMembersError), 2) : 'No error.'}
+                    </pre>
+                    </div>
+                </CardContent>
+            </Card>
+
           <div className="flex items-center justify-between gap-4">
             <h1 className="text-lg font-semibold md:text-2xl font-headline">Resident Directory</h1>
             <div className="flex items-center gap-2 ml-auto">
