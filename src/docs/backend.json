@@ -128,10 +128,9 @@
         "address": { "type": "string" },
         "email": { "type": "string" },
         "phone": { "type": "string" },
-        "avatar": { "type": "string", "format": "uri" },
-        "createdAt": { "type": "string", "format": "date" }
+        "avatar": { "type": "string", "format": "uri" }
       },
-      "required": ["name", "address", "createdAt"]
+      "required": ["name", "address"]
     }
   },
   "auth": {
