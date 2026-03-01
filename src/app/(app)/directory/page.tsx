@@ -5,7 +5,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Search, Shield, Settings as SettingsIcon, Trash2, Download, Mail, Phone } from 'lucide-react';
+import { Search, Shield, Settings as SettingsIcon, Trash2, Download, Mail, Phone, PlusCircle } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription as DialogDesc, DialogHeader, DialogTitle as DialogT } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -17,6 +17,8 @@ import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
 import { collection, doc, deleteDoc, setDoc, query, where } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
+import { AddMemberDialog } from './AddMemberDialog';
+import type { ManualMember } from '@/context/residents-context';
 
 function ManageUserDialog({ userToManage, open, onOpenChange }: { userToManage: User; open: boolean; onOpenChange: (open: boolean) => void; }) {
     const { firestore } = useFirebase();
@@ -113,7 +115,8 @@ function ResidentCardSkeleton() {
 function DirectoryPageContents() {
     const [searchTerm, setSearchTerm] = useState("");
     const [userToManage, setUserToManage] = useState<User | null>(null);
-    const [userToDelete, setUserToDelete] = useState<User | null>(null);
+    const [userToDelete, setUserToDelete] = useState<(User | ManualMember) | null>(null);
+    const [isAddMemberDialogOpen, setIsAddMemberDialogOpen] = useState(false);
     
     const { firestore } = useFirebase();
     const { user, isLoading: isUserLoading } = useUser();
@@ -125,8 +128,16 @@ function DirectoryPageContents() {
     }, [firestore]);
     const { data: approvedUsers, isLoading: usersLoading } = useCollection<User>(usersQuery);
 
+    const manualMembersQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return collection(firestore, 'manualMembers');
+    }, [firestore]);
+    const { data: manualMembers, isLoading: manualMembersLoading } = useCollection<ManualMember>(manualMembersQuery);
+
     const households = useMemo(() => {
-        const allMembers: User[] = approvedUsers || [];
+        const onlineMembers: User[] = approvedUsers || [];
+        const offlineMembers: ManualMember[] = manualMembers || [];
+        const allMembers = [...onlineMembers, ...offlineMembers];
 
         if (!allMembers.length) return {};
 
@@ -137,11 +148,11 @@ function DirectoryPageContents() {
             }
             acc[address].push(member);
             return acc;
-        }, {} as Record<string, User[]>);
+        }, {} as Record<string, (User | ManualMember)[]>);
 
         const sortedAddresses = Object.keys(groupedByAddress).sort();
         
-        const sortedHouseholds: Record<string, User[]> = {};
+        const sortedHouseholds: Record<string, (User | ManualMember)[]> = {};
         for(const address of sortedAddresses) {
             sortedHouseholds[address] = groupedByAddress[address];
         }
@@ -149,7 +160,7 @@ function DirectoryPageContents() {
         if (!searchTerm) return sortedHouseholds;
 
         const lowercasedTerm = searchTerm.toLowerCase();
-        const filteredHouseholds: Record<string, User[]> = {};
+        const filteredHouseholds: Record<string, (User | ManualMember)[]> = {};
 
         for (const address in sortedHouseholds) {
             const membersInHousehold = sortedHouseholds[address];
@@ -157,8 +168,8 @@ function DirectoryPageContents() {
                 address.toLowerCase().includes(lowercasedTerm) ||
                 membersInHousehold.some(m => 
                     m.name.toLowerCase().includes(lowercasedTerm) ||
-                    (m.email && m.email.toLowerCase().includes(lowercasedTerm)) ||
-                    (m.phone && m.phone.toLowerCase().includes(lowercasedTerm))
+                    ('email' in m && m.email && m.email.toLowerCase().includes(lowercasedTerm)) ||
+                    ('phone' in m && m.phone && m.phone.toLowerCase().includes(lowercasedTerm))
                 );
 
             if (householdMatches) {
@@ -168,7 +179,7 @@ function DirectoryPageContents() {
         
         return filteredHouseholds;
 
-    }, [searchTerm, approvedUsers]);
+    }, [searchTerm, approvedUsers, manualMembers]);
     
     const handleDownloadCsv = () => {
         const headers = ["Name", "Email", "Phone", "Address", "Role"];
@@ -177,10 +188,10 @@ function DirectoryPageContents() {
         
         const rows = allVisibleMembers.map(res => [
                 `"${res.name}"`,
-                `"${res.email || ''}"`,
-                `"${res.phone || ''}"`,
+                `"${'email' in res ? res.email || '' : ''}"`,
+                `"${'phone' in res ? res.phone || '' : ''}"`,
                 `"${res.address || ''}"`,
-                `"${(res as User).role || 'user'}"`
+                `"${res.role || 'user'}"`
             ].join(',')
         );
 
@@ -198,14 +209,15 @@ function DirectoryPageContents() {
         document.body.removeChild(link);
     };
 
-    const handleDeleteClick = (resident: User) => {
+    const handleDeleteClick = (resident: User | ManualMember) => {
         setUserToDelete(resident);
     };
 
     const confirmDelete = async () => {
         if (!userToDelete || !firestore) return;
-
-        const docRef = doc(firestore, 'users', userToDelete.id);
+        
+        const collectionName = userToDelete.providerId === 'manual' ? 'manualMembers' : 'users';
+        const docRef = doc(firestore, collectionName, userToDelete.id);
 
         try {
             await deleteDoc(docRef);
@@ -226,7 +238,7 @@ function DirectoryPageContents() {
         }
     };
     
-    const isLoading = usersLoading || isUserLoading;
+    const isLoading = usersLoading || isUserLoading || manualMembersLoading;
 
     return (
         <>
@@ -244,10 +256,16 @@ function DirectoryPageContents() {
                       />
                     </div>
                      {user && user.role === 'admin' && (
-                        <Button variant="outline" onClick={handleDownloadCsv}>
-                            <Download className="mr-2 h-4 w-4"/>
-                            CSV
-                        </Button>
+                        <>
+                          <Button variant="outline" onClick={() => setIsAddMemberDialogOpen(true)}>
+                              <PlusCircle className="mr-2 h-4 w-4"/>
+                              Add Member
+                          </Button>
+                          <Button variant="outline" onClick={handleDownloadCsv}>
+                              <Download className="mr-2 h-4 w-4"/>
+                              CSV
+                          </Button>
+                        </>
                     )}
                 </div>
             </div>
@@ -271,7 +289,7 @@ function DirectoryPageContents() {
                                         <div className="flex flex-col gap-2">
                                             <div className="flex items-center gap-3">
                                                 <Avatar className="h-12 w-12 border-2 border-card">
-                                                    <AvatarImage src={resident.avatar || undefined} data-ai-hint="person portrait" />
+                                                    <AvatarImage src={'avatar' in resident ? resident.avatar || undefined : undefined} data-ai-hint="person portrait" />
                                                     <AvatarFallback>{resident.name.charAt(0)}</AvatarFallback>
                                                 </Avatar>
                                                 
@@ -280,10 +298,10 @@ function DirectoryPageContents() {
                                                       {resident.name}
                                                       {resident.role === 'admin' && <Badge variant="secondary" className="gap-1"><Shield className="h-3 w-3"/>Admin</Badge>}
                                                     </div>
-                                                    {resident.email && resident.providerId !== 'manual' && <a href={`mailto:${resident.email}`} className="flex items-center gap-1.5 text-sm text-primary hover:underline">
+                                                    {'email' in resident && resident.email && resident.providerId !== 'manual' && <a href={`mailto:${resident.email}`} className="flex items-center gap-1.5 text-sm text-primary hover:underline">
                                                         <Mail className="w-3 h-3"/> {resident.email}
                                                     </a>}
-                                                    {resident.phone && <a href={`tel:${resident.phone}`} className="flex items-center gap-1.5 text-sm text-primary hover:underline">
+                                                    {'phone' in resident && resident.phone && <a href={`tel:${resident.phone}`} className="flex items-center gap-1.5 text-sm text-primary hover:underline">
                                                         <Phone className="w-3 h-3"/> {resident.phone}
                                                     </a>}
                                                 </div>
@@ -324,6 +342,10 @@ function DirectoryPageContents() {
                 onOpenChange={(open) => !open && setUserToManage(null)}
               />
             )}
+             <AddMemberDialog
+                open={isAddMemberDialogOpen}
+                onOpenChange={setIsAddMemberDialogOpen}
+             />
             {userToDelete && (
                 <AlertDialog open={!!userToDelete} onOpenChange={(open) => !open && setUserToDelete(null)}>
                     <AlertDialogContent>

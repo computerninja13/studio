@@ -19,6 +19,14 @@ export type Alert = {
     approved: boolean;
 };
 
+export type ManualMember = {
+    id: string;
+    name: string;
+    address: string;
+    role: 'user';
+    providerId: 'manual';
+};
+
 export type PendingAlert = Alert;
 
 export type RuleAndTip = {

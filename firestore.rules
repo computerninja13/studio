@@ -24,6 +24,11 @@ service cloud.firestore {
       // Only an admin can delete a user document
       allow delete: if isAdmin();
     }
+    
+    match /manualMembers/{memberId} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
 
     // Rules for all other collections
     // Default to read-only for any authenticated user

@@ -36,6 +36,19 @@
       },
       "required": ["name", "email", "role", "createdAt", "approved", "providerId"]
     },
+    "ManualMember": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ManualMember",
+      "type": "object",
+      "description": "Represents a resident added manually by an admin, who does not have a login.",
+      "properties": {
+        "name": { "type": "string" },
+        "address": { "type": "string" },
+        "role": { "type": "string", "enum": ["user"] },
+        "providerId": { "type": "string", "enum": ["manual"] }
+      },
+      "required": ["name", "address", "role", "providerId"]
+    },
     "Address": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Address",
@@ -135,6 +148,16 @@
             "$ref": "#/backend/entities/User"
           },
           "description": "Stores user profile information, preferences, role, address, and approval status."
+        }
+      },
+      {
+        "path": "/manualMembers/{memberId}",
+        "definition": {
+          "entityName": "ManualMember",
+          "schema": {
+            "$ref": "#/backend/entities/ManualMember"
+          },
+          "description": "Stores residents added by an admin who do not have a login."
         }
       },
       {
