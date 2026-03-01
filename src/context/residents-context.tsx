@@ -1,5 +1,4 @@
 
-
 // This file contains shared data type definitions for the application.
 // It was previously a React Context provider but has been deprecated
 // in favor of direct Firebase queries in components.
@@ -55,7 +54,7 @@ export type BoardMember = {
     responsibilities: string[];
 };
 
-export type ManualResident = {
+export type DirectoryMember = {
     id: string;
     name: string;
     address: string;

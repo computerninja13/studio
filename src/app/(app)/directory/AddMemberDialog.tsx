@@ -75,7 +75,7 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
     };
 
     try {
-      await addDoc(collection(firestore, 'manualResidents'), payload);
+      await addDoc(collection(firestore, 'directoryMembers'), payload);
       toast({
         title: "Member Added",
         description: `${formData.name} has been added to the directory.`,
