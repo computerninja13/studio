@@ -3,7 +3,6 @@
   "hosting": {
     "source": ".",
     "ignore": [
-      "firebase.json",
       "**/.*",
       "**/node_modules/**"
     ],
@@ -16,7 +15,7 @@
     "runtime": "nodejs20"
   },
   "firestore": {
-    "rules": "firestore.latest.rules"
+    "rules": "firestore.rules"
   },
   "storage": {
     "rules": "storage.rules"
