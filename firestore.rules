@@ -31,7 +31,7 @@ service cloud.firestore {
       allow delete: if request.auth.uid == userId;
     }
     
-    match /manualMembers/{memberId} {
+    match /directoryMembers/{memberId} {
       allow read: if isApprovedUser();
       allow write: if isAdmin();
     }
