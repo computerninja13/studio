@@ -131,7 +131,7 @@ function DirectoryPageContents() {
 
     const manualMembersQuery = useMemoFirebase(() => {
         if (!firestore) return null;
-        return collection(firestore, 'directoryMembers');
+        return collection(firestore, 'manualMembers');
     }, [firestore]);
     const { data: manualMembers, isLoading: manualMembersLoading } = useCollection<ManualMember>(manualMembersQuery);
 
@@ -247,7 +247,7 @@ function DirectoryPageContents() {
         if (!userToDelete || !firestore) return;
 
         const isManual = !('providerId' in userToDelete);
-        const collectionName = isManual ? 'directoryMembers' : 'users';
+        const collectionName = isManual ? 'manualMembers' : 'users';
         const docRef = doc(firestore, collectionName, userToDelete.id);
 
         try {
