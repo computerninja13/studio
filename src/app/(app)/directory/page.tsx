@@ -4,11 +4,11 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { PlusCircle, Search, Shield, Settings as SettingsIcon, Trash2, Download, Mail, Phone, Calendar } from 'lucide-react';
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription as DialogDesc, DialogFooter, DialogHeader, DialogTitle as DialogT } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
@@ -46,10 +46,10 @@ function ManageUserDialog({ userToManage, open, onOpenChange }: { userToManage: 
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>Manage Resident: {userToManage.name}</DialogTitle>
-                    <DialogDescription>
+                    <DialogT>Manage Resident: {userToManage.name}</DialogT>
+                    <DialogDesc>
                         Update the role for this resident within the {userToManage.address} household.
-                    </DialogDescription>
+                    </DialogDesc>
                 </DialogHeader>
                 <div className="space-y-4 py-4">
                     <div className="flex items-center justify-between p-2 border rounded-md">
@@ -137,13 +137,13 @@ function DirectoryPageContents() {
 
     const getCreatedAtDate = (createdAt: any): string => {
       if (!createdAt) return 'Date unavailable';
-
+      
       // Case 1: It's a Firestore Timestamp object with a toDate method.
       if (createdAt && typeof createdAt.toDate === 'function') {
         return createdAt.toDate().toLocaleDateString();
       }
 
-      // Case 2: It's a string (from my previous broken attempts).
+      // Case 2: It's a string (from previous broken attempts).
       if (typeof createdAt === 'string') {
         const date = new Date(createdAt);
         if (!isNaN(date.getTime())) {
@@ -151,7 +151,7 @@ function DirectoryPageContents() {
         }
       }
       
-      // Case 3: It's a plain object with seconds (deserialized from JSON, perhaps).
+      // Case 3: It's a plain object with seconds (deserialized from JSON).
       if (typeof createdAt === 'object' && createdAt.seconds) {
         const date = new Date(createdAt.seconds * 1000);
         if (!isNaN(date.getTime())) {
@@ -300,6 +300,22 @@ function DirectoryPageContents() {
                 )}
             </div>
           </div>
+          
+          {user && user.role === 'admin' && (
+            <Card className="my-4 border-destructive">
+                <CardHeader>
+                    <CardTitle>Admin Debug Panel</CardTitle>
+                    <CardDescription>This is a temporary panel to diagnose the missing record. It shows the raw data for `manualMembers`.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <h3 className="font-semibold mb-2">`manualMembers` data:</h3>
+                    <pre className="text-xs bg-muted p-4 rounded-md overflow-x-auto">
+                        {manualMembersLoading ? "Loading..." : JSON.stringify(manualMembers, null, 2)}
+                    </pre>
+                </CardContent>
+            </Card>
+          )}
+
           <div
             className="flex-1 rounded-lg"
           >
@@ -334,9 +350,6 @@ function DirectoryPageContents() {
                                                 {resident.phone && <a href={`tel:${resident.phone}`} className="flex items-center gap-1.5 text-sm text-primary hover:underline">
                                                     <Phone className="w-3 h-3"/> {resident.phone}
                                                 </a>}
-                                                {/* {resident.createdAt && !('providerId' in resident) && <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                                                    <Calendar className="w-3 h-3"/> Member since {getCreatedAtDate(resident.createdAt)}
-                                                </div>} */}
                                             </div>
                                         </div>
                                          {user && user.role === 'admin' && 'providerId' in resident && resident.providerId !== 'manual' && (
@@ -420,3 +433,5 @@ export default function DirectoryPage() {
 
     return <DirectoryPageContents />;
 }
+
+    
