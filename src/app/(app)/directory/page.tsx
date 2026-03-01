@@ -5,20 +5,18 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { PlusCircle, Search, Shield, Settings as SettingsIcon, Trash2, Download, Mail, Phone, Calendar, AlertCircle } from 'lucide-react';
+import { Search, Shield, Settings as SettingsIcon, Trash2, Download, Mail, Phone } from 'lucide-react';
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription as DialogDesc, DialogFooter, DialogHeader, DialogTitle as DialogT } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription as DialogDesc, DialogHeader, DialogTitle as DialogT } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
 import { useUser, type User } from '@/context/user-context';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
-import { collection, doc, deleteDoc, setDoc, query, where, Timestamp } from 'firebase/firestore';
+import { collection, doc, deleteDoc, setDoc, query, where } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
-import { AddMemberDialog } from './AddMemberDialog';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 function ManageUserDialog({ userToManage, open, onOpenChange }: { userToManage: User; open: boolean; onOpenChange: (open: boolean) => void; }) {
     const { firestore } = useFirebase();
@@ -116,7 +114,6 @@ function DirectoryPageContents() {
     const [searchTerm, setSearchTerm] = useState("");
     const [userToManage, setUserToManage] = useState<User | null>(null);
     const [userToDelete, setUserToDelete] = useState<User | null>(null);
-    const [isAddMemberDialogOpen, setIsAddMemberDialogOpen] = useState(false);
     
     const { firestore } = useFirebase();
     const { user, isLoading: isUserLoading } = useUser();
@@ -126,7 +123,7 @@ function DirectoryPageContents() {
         if (!firestore) return null;
         return query(collection(firestore, 'users'), where('approved', '==', true));
     }, [firestore]);
-    const { data: approvedUsers, isLoading: usersLoading, error: usersError } = useCollection<User>(usersQuery);
+    const { data: approvedUsers, isLoading: usersLoading } = useCollection<User>(usersQuery);
 
     const households = useMemo(() => {
         const allMembers: User[] = approvedUsers || [];
@@ -233,20 +230,6 @@ function DirectoryPageContents() {
 
     return (
         <>
-            <div className="grid grid-cols-1 gap-4 mb-4">
-                <Card>
-                    <CardHeader><CardTitle>Query for `users` (Approved)</CardTitle></CardHeader>
-                    <CardContent>
-                        <p><b>Loading:</b> {JSON.stringify(usersLoading)}</p>
-                        <b>Data Received:</b>
-                        <pre className="text-xs bg-muted p-2 rounded-md mt-1">{JSON.stringify(approvedUsers, null, 2) || 'null'}</pre>
-                        <b>Error Received:</b>
-                        <pre className="text-xs bg-destructive/10 text-destructive p-2 rounded-md mt-1">{JSON.stringify(usersError, null, 2) || 'null'}</pre>
-                    </CardContent>
-                </Card>
-            </div>
-
-
             <div className="flex items-center justify-between gap-4">
                 <h1 className="text-lg font-semibold md:text-2xl font-headline">Resident Directory</h1>
                 <div className="flex items-center gap-2 ml-auto">
@@ -261,16 +244,10 @@ function DirectoryPageContents() {
                       />
                     </div>
                      {user && user.role === 'admin' && (
-                        <>
-                            <Button variant="outline" onClick={() => setIsAddMemberDialogOpen(true)}>
-                                <PlusCircle className="mr-2 h-4 w-4" />
-                                Add Member
-                            </Button>
-                            <Button variant="outline" onClick={handleDownloadCsv}>
-                                <Download className="mr-2 h-4 w-4"/>
-                                CSV
-                            </Button>
-                        </>
+                        <Button variant="outline" onClick={handleDownloadCsv}>
+                            <Download className="mr-2 h-4 w-4"/>
+                            CSV
+                        </Button>
                     )}
                 </div>
             </div>
@@ -365,9 +342,6 @@ function DirectoryPageContents() {
                     </AlertDialogContent>
                 </AlertDialog>
             )}
-            {user && user.role === 'admin' && (
-                <AddMemberDialog open={isAddMemberDialogOpen} onOpenChange={setIsAddMemberDialogOpen} />
-            )}
         </>
     );
 }
@@ -381,7 +355,7 @@ export default function DirectoryPage() {
                 <div className="flex items-center justify-between gap-4">
                     <h1 className="text-lg font-semibold md:text-2xl font-headline">Resident Directory</h1>
                 </div>
-                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
                      {Array.from({ length: 8 }).map((_, i) => (
                         <ResidentCardSkeleton key={i} />
                      ))}

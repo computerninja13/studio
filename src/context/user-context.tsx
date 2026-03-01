@@ -62,10 +62,6 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
       try {
         const userDocSnap = await getDoc(userDocRef);
 
-        // This derived state is now only calculated on the client, inside the pending-approval page.
-        // The base user object does not need to know about it.
-        const isPending = userDocSnap.exists() && userDocSnap.data().address && userDocSnap.data().approved === false;
-
         const baseUser: User = {
           id: firebaseUser.uid,
           email: firebaseUser.email || "",
@@ -92,11 +88,6 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
           baseUser.createdAt = userDoc.createdAt;
           if (userDoc.notifications) baseUser.notifications = { ...baseUser.notifications, ...userDoc.notifications };
           if (userDoc.subscriptions) baseUser.subscriptions = { ...baseUser.subscriptions, ...userDoc.subscriptions };
-
-          // Add a special property just for the pending-approval page to use
-          if (isPending) {
-            (baseUser as any).isPending = true;
-          }
 
         }
         
