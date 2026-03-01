@@ -334,9 +334,9 @@ function DirectoryPageContents() {
                                                 {resident.phone && <a href={`tel:${resident.phone}`} className="flex items-center gap-1.5 text-sm text-primary hover:underline">
                                                     <Phone className="w-3 h-3"/> {resident.phone}
                                                 </a>}
-                                                {resident.createdAt && !('providerId' in resident) && <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                                {/* {resident.createdAt && !('providerId' in resident) && <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                                                     <Calendar className="w-3 h-3"/> Member since {getCreatedAtDate(resident.createdAt)}
-                                                </div>}
+                                                </div>} */}
                                             </div>
                                         </div>
                                          {user && user.role === 'admin' && 'providerId' in resident && resident.providerId !== 'manual' && (
