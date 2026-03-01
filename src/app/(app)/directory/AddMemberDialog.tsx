@@ -68,14 +68,19 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
     const payload = {
       name: formData.name,
       address: formData.address,
-      email: formData.email,
-      phone: formData.phone,
+      email: formData.email || '',
+      phone: formData.phone || '',
       avatar: `https://picsum.photos/seed/${encodeURIComponent(formData.name)}/100/100`,
       createdAt: serverTimestamp(),
+      approved: true,
+      role: 'user',
+      providerId: 'manual',
+      notifications: { emailNotifications: false, notificationFrequency: "never" },
+      subscriptions: { newsletters: false, events: false, alerts: false },
     };
 
     try {
-      await addDoc(collection(firestore, 'directoryMembers'), payload);
+      await addDoc(collection(firestore, 'users'), payload);
       toast({
         title: "Member Added",
         description: `${formData.name} has been added to the directory.`,

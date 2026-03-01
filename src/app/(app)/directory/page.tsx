@@ -18,7 +18,6 @@ import { collection, doc, deleteDoc, setDoc, query, where, Timestamp } from 'fir
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
 import { AddMemberDialog } from './AddMemberDialog';
-import type { DirectoryMember } from '@/context/residents-context';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 function ManageUserDialog({ userToManage, open, onOpenChange }: { userToManage: User; open: boolean; onOpenChange: (open: boolean) => void; }) {
@@ -116,25 +115,12 @@ function ResidentCardSkeleton() {
 function DirectoryPageContents() {
     const [searchTerm, setSearchTerm] = useState("");
     const [userToManage, setUserToManage] = useState<User | null>(null);
-    const [userToDelete, setUserToDelete] = useState<(User | DirectoryMember) | null>(null);
+    const [userToDelete, setUserToDelete] = useState<User | null>(null);
     const [isAddMemberDialogOpen, setIsAddMemberDialogOpen] = useState(false);
     
     const { firestore } = useFirebase();
     const { user, isLoading: isUserLoading } = useUser();
     const { toast } = useToast();
-    
-    const directoryMembersQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return collection(firestore, 'directoryMembers');
-    }, [firestore]);
-    const { data: directoryMembers, isLoading: directoryMembersLoading, error: directoryMembersError } = useCollection<DirectoryMember>(directoryMembersQuery);
-
-    const rulesQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return collection(firestore, 'rules');
-    }, [firestore]);
-    const { data: rulesData, isLoading: rulesLoading, error: rulesError } = useCollection(rulesQuery);
-
 
     const usersQuery = useMemoFirebase(() => {
         if (!firestore) return null;
@@ -143,10 +129,7 @@ function DirectoryPageContents() {
     const { data: approvedUsers, isLoading: usersLoading, error: usersError } = useCollection<User>(usersQuery);
 
     const households = useMemo(() => {
-        const allMembers: (User | DirectoryMember)[] = [
-            ...(approvedUsers || []),
-            ...(directoryMembers || [])
-        ];
+        const allMembers: User[] = approvedUsers || [];
 
         if (!allMembers.length) return {};
 
@@ -157,11 +140,11 @@ function DirectoryPageContents() {
             }
             acc[address].push(member);
             return acc;
-        }, {} as Record<string, (User | DirectoryMember)[]>);
+        }, {} as Record<string, User[]>);
 
         const sortedAddresses = Object.keys(groupedByAddress).sort();
         
-        const sortedHouseholds: Record<string, (User | DirectoryMember)[]> = {};
+        const sortedHouseholds: Record<string, User[]> = {};
         for(const address of sortedAddresses) {
             sortedHouseholds[address] = groupedByAddress[address];
         }
@@ -169,7 +152,7 @@ function DirectoryPageContents() {
         if (!searchTerm) return sortedHouseholds;
 
         const lowercasedTerm = searchTerm.toLowerCase();
-        const filteredHouseholds: Record<string, (User | DirectoryMember)[]> = {};
+        const filteredHouseholds: Record<string, User[]> = {};
 
         for (const address in sortedHouseholds) {
             const membersInHousehold = sortedHouseholds[address];
@@ -188,7 +171,7 @@ function DirectoryPageContents() {
         
         return filteredHouseholds;
 
-    }, [searchTerm, approvedUsers, directoryMembers]);
+    }, [searchTerm, approvedUsers]);
     
     const handleDownloadCsv = () => {
         const headers = ["Name", "Email", "Phone", "Address", "Role"];
@@ -218,16 +201,14 @@ function DirectoryPageContents() {
         document.body.removeChild(link);
     };
 
-    const handleDeleteClick = (resident: User | DirectoryMember) => {
+    const handleDeleteClick = (resident: User) => {
         setUserToDelete(resident);
     };
 
     const confirmDelete = async () => {
         if (!userToDelete || !firestore) return;
 
-        const isManual = !('providerId' in userToDelete);
-        const collectionName = isManual ? 'directoryMembers' : 'users';
-        const docRef = doc(firestore, collectionName, userToDelete.id);
+        const docRef = doc(firestore, 'users', userToDelete.id);
 
         try {
             await deleteDoc(docRef);
@@ -248,29 +229,19 @@ function DirectoryPageContents() {
         }
     };
     
-    const isLoading = usersLoading || directoryMembersLoading || isUserLoading;
+    const isLoading = usersLoading || isUserLoading;
 
     return (
         <>
-            <div className="grid grid-cols-2 gap-4 mb-4">
+            <div className="grid grid-cols-1 gap-4 mb-4">
                 <Card>
-                    <CardHeader><CardTitle>Query for `directoryMembers`</CardTitle></CardHeader>
+                    <CardHeader><CardTitle>Query for `users` (Approved)</CardTitle></CardHeader>
                     <CardContent>
-                        <p><b>Loading:</b> {JSON.stringify(directoryMembersLoading)}</p>
+                        <p><b>Loading:</b> {JSON.stringify(usersLoading)}</p>
                         <b>Data Received:</b>
-                        <pre className="text-xs bg-muted p-2 rounded-md mt-1">{JSON.stringify(directoryMembers, null, 2)}</pre>
+                        <pre className="text-xs bg-muted p-2 rounded-md mt-1">{JSON.stringify(approvedUsers, null, 2) || 'null'}</pre>
                         <b>Error Received:</b>
-                        <pre className="text-xs bg-destructive/10 text-destructive p-2 rounded-md mt-1">{JSON.stringify(directoryMembersError, null, 2)}</pre>
-                    </CardContent>
-                </Card>
-                <Card>
-                    <CardHeader><CardTitle>Query for `rules`</CardTitle></CardHeader>
-                    <CardContent>
-                        <p><b>Loading:</b> {JSON.stringify(rulesLoading)}</p>
-                        <b>Data Received:</b>
-                        <pre className="text-xs bg-muted p-2 rounded-md mt-1">{JSON.stringify(rulesData, null, 2)}</pre>
-                        <b>Error Received:</b>
-                        <pre className="text-xs bg-destructive/10 text-destructive p-2 rounded-md mt-1">{JSON.stringify(rulesError, null, 2)}</pre>
+                        <pre className="text-xs bg-destructive/10 text-destructive p-2 rounded-md mt-1">{JSON.stringify(usersError, null, 2) || 'null'}</pre>
                     </CardContent>
                 </Card>
             </div>
@@ -330,9 +301,9 @@ function DirectoryPageContents() {
                                                 <div className="space-y-0.5">
                                                     <div className="font-medium flex items-center gap-1.5">
                                                       {resident.name}
-                                                      {'role' in resident && resident.role === 'admin' && <Badge variant="secondary" className="gap-1"><Shield className="h-3 w-3"/>Admin</Badge>}
+                                                      {resident.role === 'admin' && <Badge variant="secondary" className="gap-1"><Shield className="h-3 w-3"/>Admin</Badge>}
                                                     </div>
-                                                    {resident.email && !resident.email.includes('@placeholder.user') && <a href={`mailto:${resident.email}`} className="flex items-center gap-1.5 text-sm text-primary hover:underline">
+                                                    {resident.email && resident.providerId !== 'manual' && <a href={`mailto:${resident.email}`} className="flex items-center gap-1.5 text-sm text-primary hover:underline">
                                                         <Mail className="w-3 h-3"/> {resident.email}
                                                     </a>}
                                                     {resident.phone && <a href={`tel:${resident.phone}`} className="flex items-center gap-1.5 text-sm text-primary hover:underline">
@@ -340,7 +311,7 @@ function DirectoryPageContents() {
                                                     </a>}
                                                 </div>
                                             </div>
-                                             {user && user.role === 'admin' && 'providerId' in resident && resident.providerId !== 'manual' && (
+                                             {user && user.role === 'admin' && resident.providerId !== 'manual' && (
                                                 <div className="flex items-center justify-end gap-2">
                                                     <Button size="sm" variant="ghost" onClick={() => setUserToManage(resident as User)}>
                                                         <SettingsIcon className="mr-2 h-4 w-4"/>

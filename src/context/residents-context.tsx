@@ -53,13 +53,3 @@ export type BoardMember = {
     district: string;
     responsibilities: string[];
 };
-
-export type DirectoryMember = {
-    id: string;
-    name: string;
-    address: string;
-    email?: string;
-    phone?: string;
-    avatar?: string;
-    createdAt: string | Timestamp; 
-}

@@ -3,10 +3,61 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read: if true;
+    
+    // Helper function to check if a user is an admin
+    function isAdmin() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // Rules for the Users collection
+    match /users/{userId} {
+      // Any authenticated user can read any user profile (for the directory)
+      allow read: if request.auth != null;
+
+      // An admin can create a user document (for manually adding members)
+      // A user can create their own document after sign-up
+      allow create: if isAdmin() || request.auth.uid == userId;
+
+      // A user can update their own profile, OR an admin can update any user's profile
+      allow update: if request.auth.uid == userId || isAdmin();
+      
+      // Only an admin can delete a user document
+      allow delete: if isAdmin();
+    }
+
+    // Rules for all other collections
+    // Default to read-only for any authenticated user
+    // Write access is controlled by admin role
+    match /addresses/{addressId} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
+
+    match /newsletters/{newsletterId} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
+
+    match /events/{eventId} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
+
+    match /alerts/{alertId} {
+      allow read: if request.auth != null;
+      // Allow creation by any authenticated user, approval (update) by admin
+      allow create: if request.auth != null;
+      allow update, delete: if isAdmin() || request.resource.data.authorId == request.auth.uid;
+    }
+
+    match /rules/{ruleId} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
+    
+    match /boardMembers/{userId} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
     }
   }
 }
-
-    
