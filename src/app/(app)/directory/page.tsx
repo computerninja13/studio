@@ -248,7 +248,7 @@ function DirectoryPageContents() {
 
 
             <div className="flex items-center justify-between gap-4">
-                <h1 className="text-lg font-semibold md:text-2xl font-headline">Resident Directory <span className="text-sm font-normal text-muted-foreground ml-2">Diagnostic Version: 1.0</span></h1>
+                <h1 className="text-lg font-semibold md:text-2xl font-headline">Resident Directory</h1>
                 <div className="flex items-center gap-2 ml-auto">
                     <div className="relative flex-1 md:grow-0">
                       <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -392,5 +392,3 @@ export default function DirectoryPage() {
 
     return <DirectoryPageContents />;
 }
-
-    
