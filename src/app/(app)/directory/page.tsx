@@ -19,7 +19,7 @@ import { collection, doc, deleteDoc, setDoc, query, where, Timestamp } from 'fir
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
 import { AddMemberDialog } from './AddMemberDialog';
-import type { ResidentsDirectoryMember, RuleAndTip } from '@/context/residents-context';
+import type { ManualResident } from '@/context/residents-context';
 
 function ManageUserDialog({ userToManage, open, onOpenChange }: { userToManage: User; open: boolean; onOpenChange: (open: boolean) => void; }) {
     const { firestore } = useFirebase();
@@ -116,7 +116,7 @@ function ResidentCardSkeleton() {
 function DirectoryPageContents() {
     const [searchTerm, setSearchTerm] = useState("");
     const [userToManage, setUserToManage] = useState<User | null>(null);
-    const [userToDelete, setUserToDelete] = useState<(User | ResidentsDirectoryMember) | null>(null);
+    const [userToDelete, setUserToDelete] = useState<(User | ManualResident) | null>(null);
     const [isAddMemberDialogOpen, setIsAddMemberDialogOpen] = useState(false);
     
     const { firestore } = useFirebase();
@@ -129,44 +129,16 @@ function DirectoryPageContents() {
     }, [firestore]);
     const { data: approvedUsers, isLoading: usersLoading } = useCollection<User>(usersQuery);
 
-    const residentsDirectoryQuery = useMemoFirebase(() => {
+    const manualResidentsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
-        return collection(firestore, 'residentsDirectory');
+        return collection(firestore, 'manualResidents');
     }, [firestore]);
-    const { data: residentsDirectory, isLoading: directoryMembersLoading, error: directoryMembersError } = useCollection<ResidentsDirectoryMember>(residentsDirectoryQuery);
-
-    const rulesQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return collection(firestore, 'rules');
-    }, [firestore]);
-    const { data: rulesData, isLoading: rulesLoading, error: rulesError } = useCollection<RuleAndTip>(rulesQuery);
-
-
-    const getCreatedAtDate = (createdAt: any): string => {
-      if (!createdAt) return 'Date unavailable';
-      if (createdAt && typeof createdAt.toDate === 'function') {
-        return createdAt.toDate().toLocaleDateString();
-      }
-      if (typeof createdAt === 'string') {
-        const date = new Date(createdAt);
-        if (!isNaN(date.getTime())) {
-          return date.toLocaleDateString();
-        }
-      }
-      if (typeof createdAt === 'object' && createdAt.seconds) {
-        const date = new Date(createdAt.seconds * 1000);
-        if (!isNaN(date.getTime())) {
-          return date.toLocaleDateString();
-        }
-      }
-      return 'Invalid Date';
-    }
-
+    const { data: manualResidents, isLoading: directoryMembersLoading } = useCollection<ManualResident>(manualResidentsQuery);
 
     const households = useMemo(() => {
-        const allMembers: (User | ResidentsDirectoryMember)[] = [
+        const allMembers: (User | ManualResident)[] = [
             ...(approvedUsers || []),
-            ...(residentsDirectory || [])
+            ...(manualResidents || [])
         ];
 
         if (!allMembers.length) return {};
@@ -178,11 +150,11 @@ function DirectoryPageContents() {
             }
             acc[address].push(member);
             return acc;
-        }, {} as Record<string, (User | ResidentsDirectoryMember)[]>);
+        }, {} as Record<string, (User | ManualResident)[]>);
 
         const sortedAddresses = Object.keys(groupedByAddress).sort();
         
-        const sortedHouseholds: Record<string, (User | ResidentsDirectoryMember)[]> = {};
+        const sortedHouseholds: Record<string, (User | ManualResident)[]> = {};
         for(const address of sortedAddresses) {
             sortedHouseholds[address] = groupedByAddress[address];
         }
@@ -190,7 +162,7 @@ function DirectoryPageContents() {
         if (!searchTerm) return sortedHouseholds;
 
         const lowercasedTerm = searchTerm.toLowerCase();
-        const filteredHouseholds: Record<string, (User | ResidentsDirectoryMember)[]> = {};
+        const filteredHouseholds: Record<string, (User | ManualResident)[]> = {};
 
         for (const address in sortedHouseholds) {
             const membersInHousehold = sortedHouseholds[address];
@@ -209,7 +181,7 @@ function DirectoryPageContents() {
         
         return filteredHouseholds;
 
-    }, [searchTerm, approvedUsers, residentsDirectory]);
+    }, [searchTerm, approvedUsers, manualResidents]);
     
     const handleDownloadCsv = () => {
         const headers = ["Name", "Email", "Phone", "Address", "Role"];
@@ -239,7 +211,7 @@ function DirectoryPageContents() {
         document.body.removeChild(link);
     };
 
-    const handleDeleteClick = (resident: User | ResidentsDirectoryMember) => {
+    const handleDeleteClick = (resident: User | ManualResident) => {
         setUserToDelete(resident);
     };
 
@@ -247,7 +219,7 @@ function DirectoryPageContents() {
         if (!userToDelete || !firestore) return;
 
         const isManual = !('providerId' in userToDelete);
-        const collectionName = isManual ? 'residentsDirectory' : 'users';
+        const collectionName = isManual ? 'manualResidents' : 'users';
         const docRef = doc(firestore, collectionName, userToDelete.id);
 
         try {
@@ -301,42 +273,8 @@ function DirectoryPageContents() {
             </div>
           </div>
           
-          {user && user.role === 'admin' && (
-            <Card className="my-4 border-destructive">
-                <CardHeader>
-                    <CardTitle>Admin Debug Panel</CardTitle>
-                    <CardDescription>This is a temporary panel to diagnose the permission error. It shows the results of two queries side-by-side.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <h3 className="font-semibold mb-2">Query for `residentsDirectory`:</h3>
-                    <p className="text-sm text-muted-foreground mb-2">This is the query that is failing.</p>
-                    <h4 className="text-xs uppercase font-bold text-muted-foreground">Data Received:</h4>
-                    <pre className="text-xs bg-muted p-4 rounded-md overflow-x-auto">
-                        {directoryMembersLoading ? "Loading..." : JSON.stringify(residentsDirectory, null, 2)}
-                    </pre>
-                    <h4 className="text-xs uppercase font-bold text-muted-foreground mt-2">Error Received:</h4>
-                    <pre className="text-xs bg-destructive/10 text-destructive p-4 rounded-md overflow-x-auto">
-                        {directoryMembersError ? JSON.stringify(directoryMembersError, Object.getOwnPropertyNames(directoryMembersError), 2) : "No error."}
-                    </pre>
-                    
-                    <Separator className="my-6" />
-
-                    <h3 className="font-semibold mb-2">Test Query for `rules`:</h3>
-                    <p className="text-sm text-muted-foreground mb-2">This is a test query against a known-working collection to isolate the problem.</p>
-                    <h4 className="text-xs uppercase font-bold text-muted-foreground">Data Received:</h4>
-                    <pre className="text-xs bg-muted p-4 rounded-md overflow-x-auto">
-                        {rulesLoading ? "Loading..." : JSON.stringify(rulesData, null, 2)}
-                    </pre>
-                    <h4 className="text-xs uppercase font-bold text-muted-foreground mt-2">Error Received:</h4>
-                    <pre className="text-xs bg-destructive/10 text-destructive p-4 rounded-md overflow-x-auto">
-                        {rulesError ? JSON.stringify(rulesError, Object.getOwnPropertyNames(rulesError), 2) : "No error."}
-                    </pre>
-                </CardContent>
-            </Card>
-          )}
-
           <div
-            className="flex-1 rounded-lg"
+            className="flex-1 rounded-lg mt-6"
           >
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {isLoading && Array.from({ length: 8 }).map((_, i) => (

@@ -55,7 +55,7 @@ export type BoardMember = {
     responsibilities: string[];
 };
 
-export type ResidentsDirectoryMember = {
+export type ManualResident = {
     id: string;
     name: string;
     address: string;
@@ -64,5 +64,3 @@ export type ResidentsDirectoryMember = {
     avatar?: string;
     createdAt: string | Timestamp; 
 }
-
-    

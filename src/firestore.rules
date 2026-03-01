@@ -31,7 +31,7 @@ service cloud.firestore {
       allow delete: if request.auth.uid == userId;
     }
     
-    match /residentsDirectory/{memberId} {
+    match /manualResidents/{memberId} {
       // Any approved user can read the directory.
       // The UI in (app)/layout.tsx already restricts access to this page to approved users.
       allow read, list: if isApprovedUser();
@@ -47,22 +47,22 @@ service cloud.firestore {
     }
 
     match /events/{eventId} {
-      allow read, list: if isApprovedUser();
+      allow read: if isApprovedUser();
       allow write: if isAdmin();
     }
 
     match /newsletters/{newsletterId} {
-       allow read, list: if isApprovedUser();
+       allow read: if isApprovedUser();
        allow write: if isAdmin();
     }
 
     match /rules/{ruleId} {
-       allow read, list: if isApprovedUser();
+       allow read: if isApprovedUser();
        allow write: if isAdmin();
     }
 
     match /boardMembers/{memberId} {
-       allow read, list: if isApprovedUser();
+       allow read: if isApprovedUser();
        allow write: if isAdmin();
     }
 

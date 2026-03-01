@@ -66,7 +66,7 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
 
     setIsSubmitting(true);
     try {
-      await addDoc(collection(firestore, 'residentsDirectory'), {
+      await addDoc(collection(firestore, 'manualResidents'), {
         name: formData.name,
         address: formData.address,
         email: formData.email,
