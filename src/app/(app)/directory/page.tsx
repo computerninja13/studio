@@ -19,7 +19,7 @@ import { collection, doc, deleteDoc, setDoc, query, where, Timestamp } from 'fir
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
 import { AddMemberDialog } from './AddMemberDialog';
-import type { DirectoryMember, RuleAndTip } from '@/context/residents-context';
+import type { ResidentsDirectoryMember, RuleAndTip } from '@/context/residents-context';
 
 function ManageUserDialog({ userToManage, open, onOpenChange }: { userToManage: User; open: boolean; onOpenChange: (open: boolean) => void; }) {
     const { firestore } = useFirebase();
@@ -116,7 +116,7 @@ function ResidentCardSkeleton() {
 function DirectoryPageContents() {
     const [searchTerm, setSearchTerm] = useState("");
     const [userToManage, setUserToManage] = useState<User | null>(null);
-    const [userToDelete, setUserToDelete] = useState<(User | DirectoryMember) | null>(null);
+    const [userToDelete, setUserToDelete] = useState<(User | ResidentsDirectoryMember) | null>(null);
     const [isAddMemberDialogOpen, setIsAddMemberDialogOpen] = useState(false);
     
     const { firestore } = useFirebase();
@@ -129,11 +129,11 @@ function DirectoryPageContents() {
     }, [firestore]);
     const { data: approvedUsers, isLoading: usersLoading } = useCollection<User>(usersQuery);
 
-    const directoryMembersQuery = useMemoFirebase(() => {
+    const residentsDirectoryQuery = useMemoFirebase(() => {
         if (!firestore) return null;
-        return collection(firestore, 'directoryMembers');
+        return collection(firestore, 'residentsDirectory');
     }, [firestore]);
-    const { data: directoryMembers, isLoading: directoryMembersLoading, error: directoryMembersError } = useCollection<DirectoryMember>(directoryMembersQuery);
+    const { data: residentsDirectory, isLoading: directoryMembersLoading, error: directoryMembersError } = useCollection<ResidentsDirectoryMember>(residentsDirectoryQuery);
 
     const rulesQuery = useMemoFirebase(() => {
         if (!firestore) return null;
@@ -164,9 +164,9 @@ function DirectoryPageContents() {
 
 
     const households = useMemo(() => {
-        const allMembers: (User | DirectoryMember)[] = [
+        const allMembers: (User | ResidentsDirectoryMember)[] = [
             ...(approvedUsers || []),
-            ...(directoryMembers || [])
+            ...(residentsDirectory || [])
         ];
 
         if (!allMembers.length) return {};
@@ -178,11 +178,11 @@ function DirectoryPageContents() {
             }
             acc[address].push(member);
             return acc;
-        }, {} as Record<string, (User | DirectoryMember)[]>);
+        }, {} as Record<string, (User | ResidentsDirectoryMember)[]>);
 
         const sortedAddresses = Object.keys(groupedByAddress).sort();
         
-        const sortedHouseholds: Record<string, (User | DirectoryMember)[]> = {};
+        const sortedHouseholds: Record<string, (User | ResidentsDirectoryMember)[]> = {};
         for(const address of sortedAddresses) {
             sortedHouseholds[address] = groupedByAddress[address];
         }
@@ -190,7 +190,7 @@ function DirectoryPageContents() {
         if (!searchTerm) return sortedHouseholds;
 
         const lowercasedTerm = searchTerm.toLowerCase();
-        const filteredHouseholds: Record<string, (User | DirectoryMember)[]> = {};
+        const filteredHouseholds: Record<string, (User | ResidentsDirectoryMember)[]> = {};
 
         for (const address in sortedHouseholds) {
             const membersInHousehold = sortedHouseholds[address];
@@ -209,7 +209,7 @@ function DirectoryPageContents() {
         
         return filteredHouseholds;
 
-    }, [searchTerm, approvedUsers, directoryMembers]);
+    }, [searchTerm, approvedUsers, residentsDirectory]);
     
     const handleDownloadCsv = () => {
         const headers = ["Name", "Email", "Phone", "Address", "Role"];
@@ -239,7 +239,7 @@ function DirectoryPageContents() {
         document.body.removeChild(link);
     };
 
-    const handleDeleteClick = (resident: User | DirectoryMember) => {
+    const handleDeleteClick = (resident: User | ResidentsDirectoryMember) => {
         setUserToDelete(resident);
     };
 
@@ -247,7 +247,7 @@ function DirectoryPageContents() {
         if (!userToDelete || !firestore) return;
 
         const isManual = !('providerId' in userToDelete);
-        const collectionName = isManual ? 'directoryMembers' : 'users';
+        const collectionName = isManual ? 'residentsDirectory' : 'users';
         const docRef = doc(firestore, collectionName, userToDelete.id);
 
         try {
@@ -308,11 +308,11 @@ function DirectoryPageContents() {
                     <CardDescription>This is a temporary panel to diagnose the permission error. It shows the results of two queries side-by-side.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <h3 className="font-semibold mb-2">Query for `directoryMembers`:</h3>
+                    <h3 className="font-semibold mb-2">Query for `residentsDirectory`:</h3>
                     <p className="text-sm text-muted-foreground mb-2">This is the query that is failing.</p>
                     <h4 className="text-xs uppercase font-bold text-muted-foreground">Data Received:</h4>
                     <pre className="text-xs bg-muted p-4 rounded-md overflow-x-auto">
-                        {directoryMembersLoading ? "Loading..." : JSON.stringify(directoryMembers, null, 2)}
+                        {directoryMembersLoading ? "Loading..." : JSON.stringify(residentsDirectory, null, 2)}
                     </pre>
                     <h4 className="text-xs uppercase font-bold text-muted-foreground mt-2">Error Received:</h4>
                     <pre className="text-xs bg-destructive/10 text-destructive p-4 rounded-md overflow-x-auto">

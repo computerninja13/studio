@@ -55,7 +55,7 @@ export type BoardMember = {
     responsibilities: string[];
 };
 
-export type DirectoryMember = {
+export type ResidentsDirectoryMember = {
     id: string;
     name: string;
     address: string;
