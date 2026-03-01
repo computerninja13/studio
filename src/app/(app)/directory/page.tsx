@@ -139,6 +139,9 @@ function DirectoryPageContents() {
         if (!createdAt) return 'Date unavailable';
         
         // Handle Firestore Timestamp object
+        if (createdAt instanceof Timestamp) {
+            return createdAt.toDate().toLocaleDateString();
+        }
         if (typeof createdAt.toDate === 'function') {
             return createdAt.toDate().toLocaleDateString();
         }

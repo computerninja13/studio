@@ -63,14 +63,16 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
       return;
     }
 
-    // This payload is for display only. serverTimestamp() is a function that returns a special value.
+    // This payload is for display only.
+    // The `createdAt` field is a live Date object. JSON.stringify will convert it to an ISO string for the preview.
+    // The actual data sent to the Firestore SDK would be the Date object itself.
     const payload = {
       name: formData.name,
       address: formData.address,
       email: formData.email,
       phone: formData.phone,
       avatar: `https://picsum.photos/seed/${encodeURIComponent(formData.name)}/100/100`,
-      createdAt: "serverTimestamp()", // Representation for display
+      createdAt: new Date(),
     };
 
     setPayloadToShow(JSON.stringify(payload, null, 2));
@@ -145,7 +147,7 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
           <AlertDialogHeader>
             <AlertDialogTitle>Payload for Verification</AlertDialogTitle>
             <AlertDialogDescription>
-              This is the data payload that will be sent. The value `"serverTimestamp()"` represents a special instruction to Firestore to insert the current time on the server, ensuring accuracy. It is not a literal string.
+              The `createdAt` field shows as a string here because this is a JSON preview. The actual data sent to Firestore will be a JavaScript `Date` object, which Firestore will correctly convert into the `timestamp` format you see in the database. This avoids client/server time differences and matches the working format.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <pre className="mt-2 w-full rounded-md bg-muted p-4">

@@ -117,6 +117,21 @@
          "responsibilities": { "type": "array", "items": { "type": "string" } }
        },
        "required": ["userId", "primaryMember", "district"]
+    },
+    "DirectoryMember": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "DirectoryMember",
+      "type": "object",
+      "description": "Represents a manually added resident who does not have login credentials.",
+      "properties": {
+        "name": { "type": "string" },
+        "address": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "avatar": { "type": "string", "format": "uri" },
+        "createdAt": {}
+      },
+      "required": ["name", "address"]
     }
   },
   "auth": {
@@ -135,6 +150,14 @@
             "$ref": "#/backend/entities/User"
           },
           "description": "Stores user profile information, preferences, role, address, and approval status."
+        }
+      },
+      {
+        "path": "/directoryMembers/{memberId}",
+        "definition": {
+            "entityName": "DirectoryMember",
+            "schema": { "$ref": "#/backend/entities/DirectoryMember" },
+            "description": "Stores manually-added offline residents for the directory."
         }
       },
       {
