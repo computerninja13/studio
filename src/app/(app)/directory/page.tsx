@@ -18,7 +18,7 @@ import { collection, doc, deleteDoc, setDoc, query, where, Timestamp } from 'fir
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
 import { AddMemberDialog } from './AddMemberDialog';
-import type { ManualAddition } from '@/context/residents-context';
+import type { DirectoryMember } from '@/context/residents-context';
 
 function ManageUserDialog({ userToManage, open, onOpenChange }: { userToManage: User; open: boolean; onOpenChange: (open: boolean) => void; }) {
     const { firestore } = useFirebase();
@@ -115,7 +115,7 @@ function ResidentCardSkeleton() {
 function DirectoryPageContents() {
     const [searchTerm, setSearchTerm] = useState("");
     const [userToManage, setUserToManage] = useState<User | null>(null);
-    const [userToDelete, setUserToDelete] = useState<(User | ManualAddition) | null>(null);
+    const [userToDelete, setUserToDelete] = useState<(User | DirectoryMember) | null>(null);
     const [isAddMemberDialogOpen, setIsAddMemberDialogOpen] = useState(false);
     
     const { firestore } = useFirebase();
@@ -128,16 +128,16 @@ function DirectoryPageContents() {
     }, [firestore]);
     const { data: approvedUsers, isLoading: usersLoading } = useCollection<User>(usersQuery);
 
-    const manualAdditionsQuery = useMemoFirebase(() => {
+    const directoryMembersQuery = useMemoFirebase(() => {
         if (!firestore) return null;
-        return collection(firestore, 'manualAdditions');
+        return collection(firestore, 'directoryMembers');
     }, [firestore]);
-    const { data: manualAdditions, isLoading: manualAdditionsLoading } = useCollection<ManualAddition>(manualAdditionsQuery);
+    const { data: directoryMembers, isLoading: directoryMembersLoading } = useCollection<DirectoryMember>(directoryMembersQuery);
 
     const households = useMemo(() => {
-        const allMembers: (User | ManualAddition)[] = [
+        const allMembers: (User | DirectoryMember)[] = [
             ...(approvedUsers || []),
-            ...(manualAdditions || [])
+            ...(directoryMembers || [])
         ];
 
         if (!allMembers.length) return {};
@@ -149,11 +149,11 @@ function DirectoryPageContents() {
             }
             acc[address].push(member);
             return acc;
-        }, {} as Record<string, (User | ManualAddition)[]>);
+        }, {} as Record<string, (User | DirectoryMember)[]>);
 
         const sortedAddresses = Object.keys(groupedByAddress).sort();
         
-        const sortedHouseholds: Record<string, (User | ManualAddition)[]> = {};
+        const sortedHouseholds: Record<string, (User | DirectoryMember)[]> = {};
         for(const address of sortedAddresses) {
             sortedHouseholds[address] = groupedByAddress[address];
         }
@@ -161,7 +161,7 @@ function DirectoryPageContents() {
         if (!searchTerm) return sortedHouseholds;
 
         const lowercasedTerm = searchTerm.toLowerCase();
-        const filteredHouseholds: Record<string, (User | ManualAddition)[]> = {};
+        const filteredHouseholds: Record<string, (User | DirectoryMember)[]> = {};
 
         for (const address in sortedHouseholds) {
             const membersInHousehold = sortedHouseholds[address];
@@ -180,7 +180,7 @@ function DirectoryPageContents() {
         
         return filteredHouseholds;
 
-    }, [searchTerm, approvedUsers, manualAdditions]);
+    }, [searchTerm, approvedUsers, directoryMembers]);
     
     const handleDownloadCsv = () => {
         const headers = ["Name", "Email", "Phone", "Address", "Role"];
@@ -210,7 +210,7 @@ function DirectoryPageContents() {
         document.body.removeChild(link);
     };
 
-    const handleDeleteClick = (resident: User | ManualAddition) => {
+    const handleDeleteClick = (resident: User | DirectoryMember) => {
         setUserToDelete(resident);
     };
 
@@ -218,7 +218,7 @@ function DirectoryPageContents() {
         if (!userToDelete || !firestore) return;
 
         const isManual = !('providerId' in userToDelete);
-        const collectionName = isManual ? 'manualAdditions' : 'users';
+        const collectionName = isManual ? 'directoryMembers' : 'users';
         const docRef = doc(firestore, collectionName, userToDelete.id);
 
         try {
@@ -240,7 +240,7 @@ function DirectoryPageContents() {
         }
     };
     
-    const isLoading = usersLoading || manualAdditionsLoading;
+    const isLoading = usersLoading || directoryMembersLoading;
 
     return (
         <>
