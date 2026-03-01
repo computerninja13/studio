@@ -18,7 +18,7 @@ import { collection, doc, deleteDoc, setDoc, query, where, Timestamp } from 'fir
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
 import { AddMemberDialog } from './AddMemberDialog';
-import type { DirectoryMember } from '@/context/residents-context';
+import type { ManualAddition } from '@/context/residents-context';
 
 function ManageUserDialog({ userToManage, open, onOpenChange }: { userToManage: User; open: boolean; onOpenChange: (open: boolean) => void; }) {
     const { firestore } = useFirebase();
@@ -115,7 +115,7 @@ function ResidentCardSkeleton() {
 function DirectoryPageContents() {
     const [searchTerm, setSearchTerm] = useState("");
     const [userToManage, setUserToManage] = useState<User | null>(null);
-    const [userToDelete, setUserToDelete] = useState<(User | DirectoryMember) | null>(null);
+    const [userToDelete, setUserToDelete] = useState<(User | ManualAddition) | null>(null);
     const [isAddMemberDialogOpen, setIsAddMemberDialogOpen] = useState(false);
     
     const { firestore } = useFirebase();
@@ -126,18 +126,18 @@ function DirectoryPageContents() {
         if (!firestore) return null;
         return query(collection(firestore, 'users'), where('approved', '==', true));
     }, [firestore]);
-    const { data: approvedUsers, isLoading: usersLoading, error: usersError } = useCollection<User>(usersQuery);
+    const { data: approvedUsers, isLoading: usersLoading } = useCollection<User>(usersQuery);
 
-    const directoryMembersQuery = useMemoFirebase(() => {
+    const manualAdditionsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
-        return collection(firestore, 'directoryMembers');
+        return collection(firestore, 'manualAdditions');
     }, [firestore]);
-    const { data: directoryMembers, isLoading: directoryMembersLoading, error: directoryMembersError } = useCollection<DirectoryMember>(directoryMembersQuery);
+    const { data: manualAdditions, isLoading: manualAdditionsLoading } = useCollection<ManualAddition>(manualAdditionsQuery);
 
     const households = useMemo(() => {
-        const allMembers: (User | DirectoryMember)[] = [
+        const allMembers: (User | ManualAddition)[] = [
             ...(approvedUsers || []),
-            ...(directoryMembers || [])
+            ...(manualAdditions || [])
         ];
 
         if (!allMembers.length) return {};
@@ -149,11 +149,11 @@ function DirectoryPageContents() {
             }
             acc[address].push(member);
             return acc;
-        }, {} as Record<string, (User | DirectoryMember)[]>);
+        }, {} as Record<string, (User | ManualAddition)[]>);
 
         const sortedAddresses = Object.keys(groupedByAddress).sort();
         
-        const sortedHouseholds: Record<string, (User | DirectoryMember)[]> = {};
+        const sortedHouseholds: Record<string, (User | ManualAddition)[]> = {};
         for(const address of sortedAddresses) {
             sortedHouseholds[address] = groupedByAddress[address];
         }
@@ -161,7 +161,7 @@ function DirectoryPageContents() {
         if (!searchTerm) return sortedHouseholds;
 
         const lowercasedTerm = searchTerm.toLowerCase();
-        const filteredHouseholds: Record<string, (User | DirectoryMember)[]> = {};
+        const filteredHouseholds: Record<string, (User | ManualAddition)[]> = {};
 
         for (const address in sortedHouseholds) {
             const membersInHousehold = sortedHouseholds[address];
@@ -180,7 +180,7 @@ function DirectoryPageContents() {
         
         return filteredHouseholds;
 
-    }, [searchTerm, approvedUsers, directoryMembers]);
+    }, [searchTerm, approvedUsers, manualAdditions]);
     
     const handleDownloadCsv = () => {
         const headers = ["Name", "Email", "Phone", "Address", "Role"];
@@ -210,7 +210,7 @@ function DirectoryPageContents() {
         document.body.removeChild(link);
     };
 
-    const handleDeleteClick = (resident: User | DirectoryMember) => {
+    const handleDeleteClick = (resident: User | ManualAddition) => {
         setUserToDelete(resident);
     };
 
@@ -218,7 +218,7 @@ function DirectoryPageContents() {
         if (!userToDelete || !firestore) return;
 
         const isManual = !('providerId' in userToDelete);
-        const collectionName = isManual ? 'directoryMembers' : 'users';
+        const collectionName = isManual ? 'manualAdditions' : 'users';
         const docRef = doc(firestore, collectionName, userToDelete.id);
 
         try {
@@ -240,43 +240,10 @@ function DirectoryPageContents() {
         }
     };
     
-    const isLoading = usersLoading || directoryMembersLoading;
+    const isLoading = usersLoading || manualAdditionsLoading;
 
     return (
         <>
-            {user && user.role === 'admin' && (
-                <Card className="mb-6 bg-yellow-50 border-yellow-200">
-                    <CardHeader>
-                        <CardTitle>Admin Debug Panel</CardTitle>
-                        <CardDescription>This panel shows the raw data from Firestore to diagnose issues.</CardDescription>
-                    </CardHeader>
-                    <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                        <div>
-                            <h4 className="font-bold">Query for `users`:</h4>
-                            <p className="font-semibold mt-2">Data Received:</p>
-                            <pre className="p-2 mt-1 bg-gray-100 text-gray-800 rounded-md text-xs overflow-auto h-48">
-                                {usersLoading ? 'Loading...' : JSON.stringify(approvedUsers, null, 2) || 'null'}
-                            </pre>
-                            <p className="font-semibold mt-2">Error Received:</p>
-                            <pre className="p-2 mt-1 bg-red-100 text-red-800 rounded-md text-xs overflow-auto">
-                                {usersError ? JSON.stringify(usersError, Object.getOwnPropertyNames(usersError), 2) : 'No error.'}
-                            </pre>
-                        </div>
-                        <div>
-                            <h4 className="font-bold">Query for `directoryMembers`:</h4>
-                            <p className="font-semibold mt-2">Data Received:</p>
-                            <pre className="p-2 mt-1 bg-gray-100 text-gray-800 rounded-md text-xs overflow-auto h-48">
-                                {directoryMembersLoading ? 'Loading...' : JSON.stringify(directoryMembers, null, 2) || 'null'}
-                            </pre>
-                            <p className="font-semibold mt-2">Error Received:</p>
-                            <pre className="p-2 mt-1 bg-red-100 text-red-800 rounded-md text-xs overflow-auto">
-                                {directoryMembersError ? JSON.stringify(directoryMembersError, Object.getOwnPropertyNames(directoryMembersError), 2) : 'No error.'}
-                            </pre>
-                        </div>
-                    </CardContent>
-                </Card>
-            )}
-
           <div className="flex items-center justify-between gap-4">
             <h1 className="text-lg font-semibold md:text-2xl font-headline">Resident Directory</h1>
             <div className="flex items-center gap-2 ml-auto">

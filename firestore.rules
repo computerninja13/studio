@@ -31,7 +31,7 @@ service cloud.firestore {
       allow delete: if request.auth.uid == userId;
     }
     
-    match /directoryMembers/{memberId} {
+    match /manualAdditions/{additionId} {
       // Any authenticated user can read the directory.
       // The UI in (app)/layout.tsx already restricts access to this page to approved users.
       allow read, list: if request.auth != null;
