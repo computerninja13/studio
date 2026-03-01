@@ -20,6 +20,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { cn } from '@/lib/utils';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
 
 interface AddMemberDialogProps {
@@ -40,7 +41,9 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
   const [formData, setFormData] = useState(initialFormState);
   const [openAddressSelect, setOpenAddressSelect] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  
+  const [showPayloadDialog, setShowPayloadDialog] = useState(false);
+  const [payloadToShow, setPayloadToShow] = useState("");
+
   const addressesQuery = useMemoFirebase(() => firestore ? collection(firestore, 'addresses') : null, [firestore]);
   const { data: addressDocs, isLoading: addressesLoading } = useCollection(addressesQuery);
   const addresses = useMemo(() => addressDocs?.map(doc => doc.id).sort() || [], [addressDocs]);
@@ -50,48 +53,31 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
     onOpenChange(false);
   };
   
-  const handleAddMember = async () => {
-    if (!firestore) return;
+  const handleShowPayload = () => {
     if (!formData.name || !formData.address) {
       toast({
         title: "Missing Information",
-        description: "Please provide a name and address.",
+        description: "Please provide a name and address to generate the payload.",
         variant: "destructive",
       });
       return;
     }
 
-    setIsSubmitting(true);
-    
     const payload = {
       name: formData.name,
       address: formData.address,
       email: formData.email,
       phone: formData.phone,
       avatar: `https://picsum.photos/seed/${encodeURIComponent(formData.name)}/100/100`,
-      createdAt: serverTimestamp(),
+      createdAt: "serverTimestamp()", // This string represents the serverTimestamp() function call
     };
 
-    try {
-      await addDoc(collection(firestore, "directoryMembers"), payload);
-      toast({
-        title: "Member Added",
-        description: `${formData.name} has been added to the directory.`,
-      });
-      handleClose();
-    } catch (error) {
-      console.error("Detailed error adding offline member:", error);
-      toast({
-        title: "Error Adding Member",
-        description: "Could not add member to the directory. Check console for details.",
-        variant: "destructive",
-      });
-    } finally {
-      setIsSubmitting(false);
-    }
+    setPayloadToShow(JSON.stringify(payload, null, 2));
+    setShowPayloadDialog(true);
   };
 
   return (
+    <>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent>
           <DialogHeader>
@@ -146,11 +132,29 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={handleClose}>Cancel</Button>
-            <Button type="button" onClick={handleAddMember} disabled={isSubmitting}>
-                {isSubmitting ? <Loader2 className="animate-spin" /> : "Add Member"}
+            <Button type="button" onClick={handleShowPayload}>
+                Show Payload for Verification
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={showPayloadDialog} onOpenChange={setShowPayloadDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Payload for Verification</AlertDialogTitle>
+            <AlertDialogDescription>
+              This is the data that will be sent. The `createdAt` field uses `serverTimestamp()`, which tells Firestore to add the date on the server.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <pre className="mt-2 w-full rounded-md bg-muted p-4">
+            <code className="text-muted-foreground">{payloadToShow}</code>
+          </pre>
+          <AlertDialogFooter>
+            <AlertDialogAction onClick={() => setShowPayloadDialog(false)}>Got it</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }

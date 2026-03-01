@@ -6,7 +6,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { PlusCircle, Search, Shield, Settings as SettingsIcon, Trash2, Download, Mail, Phone } from 'lucide-react';
+import { PlusCircle, Search, Shield, Settings as SettingsIcon, Trash2, Download, Mail, Phone, Calendar } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -135,6 +135,20 @@ function DirectoryPageContents() {
     }, [firestore]);
     const { data: manualMembers, isLoading: manualMembersLoading } = useCollection<ManualMember>(manualMembersQuery);
 
+    const getCreatedAtDate = (createdAt: any): string => {
+      if (!createdAt) return '';
+      if (createdAt instanceof Timestamp) {
+        return createdAt.toDate().toLocaleDateString();
+      }
+      if (typeof createdAt === 'string') {
+        const date = new Date(createdAt);
+        if (!isNaN(date.getTime())) {
+            return date.toLocaleDateString();
+        }
+      }
+      return 'Date unavailable';
+    }
+
 
     const households = useMemo(() => {
         const allMembers: User[] = [
@@ -149,7 +163,7 @@ function DirectoryPageContents() {
                 role: 'user',
                 approved: true,
                 providerId: 'manual', // Differentiator for offline members
-                createdAt: mm.createdAt, // This should now be a valid Timestamp
+                createdAt: mm.createdAt,
                 notifications: { emailNotifications: false, notificationFrequency: "never" },
                 subscriptions: { newsletters: false, events: false, alerts: false },
             }))
@@ -319,6 +333,9 @@ function DirectoryPageContents() {
                                                 {resident.phone && <a href={`tel:${resident.phone}`} className="flex items-center gap-1.5 text-sm text-primary hover:underline">
                                                     <Phone className="w-3 h-3"/> {resident.phone}
                                                 </a>}
+                                                {resident.createdAt && resident.providerId === 'manual' && <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                                    <Calendar className="w-3 h-3"/> Member since {getCreatedAtDate(resident.createdAt)}
+                                                </div>}
                                             </div>
                                         </div>
                                          {user && user.role === 'admin' && resident.providerId !== 'manual' && (

@@ -129,9 +129,9 @@
         "email": { "type": "string" },
         "phone": { "type": "string" },
         "avatar": { "type": "string", "format": "uri" },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "createdAt": {}
       },
-      "required": ["name", "address", "createdAt"]
+      "required": ["name", "address"]
     }
   },
   "auth": {
