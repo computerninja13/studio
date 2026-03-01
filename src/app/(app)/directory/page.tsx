@@ -19,7 +19,7 @@ import { collection, doc, deleteDoc, setDoc, query, where, Timestamp } from 'fir
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
 import { AddMemberDialog } from './AddMemberDialog';
-import type { DirectoryMember } from '@/context/residents-context';
+import type { DirectoryMember, RuleAndTip } from '@/context/residents-context';
 
 function ManageUserDialog({ userToManage, open, onOpenChange }: { userToManage: User; open: boolean; onOpenChange: (open: boolean) => void; }) {
     const { firestore } = useFirebase();
@@ -135,30 +135,30 @@ function DirectoryPageContents() {
     }, [firestore]);
     const { data: directoryMembers, isLoading: directoryMembersLoading, error: directoryMembersError } = useCollection<DirectoryMember>(directoryMembersQuery);
 
+    const rulesQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return collection(firestore, 'rules');
+    }, [firestore]);
+    const { data: rulesData, isLoading: rulesLoading, error: rulesError } = useCollection<RuleAndTip>(rulesQuery);
+
+
     const getCreatedAtDate = (createdAt: any): string => {
       if (!createdAt) return 'Date unavailable';
-      
-      // Case 1: It's a Firestore Timestamp object with a toDate method.
       if (createdAt && typeof createdAt.toDate === 'function') {
         return createdAt.toDate().toLocaleDateString();
       }
-
-      // Case 2: It's a string (from previous broken attempts).
       if (typeof createdAt === 'string') {
         const date = new Date(createdAt);
         if (!isNaN(date.getTime())) {
           return date.toLocaleDateString();
         }
       }
-      
-      // Case 3: It's a plain object with seconds (deserialized from JSON).
       if (typeof createdAt === 'object' && createdAt.seconds) {
         const date = new Date(createdAt.seconds * 1000);
         if (!isNaN(date.getTime())) {
           return date.toLocaleDateString();
         }
       }
-
       return 'Invalid Date';
     }
 
@@ -305,17 +305,31 @@ function DirectoryPageContents() {
             <Card className="my-4 border-destructive">
                 <CardHeader>
                     <CardTitle>Admin Debug Panel</CardTitle>
-                    <CardDescription>This is a temporary panel to diagnose the missing record. It shows the raw data and any errors from the `directoryMembers` query.</CardDescription>
+                    <CardDescription>This is a temporary panel to diagnose the permission error. It shows the results of two queries side-by-side.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <h3 className="font-semibold mb-2">`directoryMembers` data:</h3>
+                    <h3 className="font-semibold mb-2">Query for `directoryMembers`:</h3>
+                    <p className="text-sm text-muted-foreground mb-2">This is the query that is failing.</p>
+                    <h4 className="text-xs uppercase font-bold text-muted-foreground">Data Received:</h4>
                     <pre className="text-xs bg-muted p-4 rounded-md overflow-x-auto">
                         {directoryMembersLoading ? "Loading..." : JSON.stringify(directoryMembers, null, 2)}
                     </pre>
-
-                    <h3 className="font-semibold mt-4 mb-2">`directoryMembers` query error:</h3>
+                    <h4 className="text-xs uppercase font-bold text-muted-foreground mt-2">Error Received:</h4>
                     <pre className="text-xs bg-destructive/10 text-destructive p-4 rounded-md overflow-x-auto">
                         {directoryMembersError ? JSON.stringify(directoryMembersError, Object.getOwnPropertyNames(directoryMembersError), 2) : "No error."}
+                    </pre>
+                    
+                    <Separator className="my-6" />
+
+                    <h3 className="font-semibold mb-2">Test Query for `rules`:</h3>
+                    <p className="text-sm text-muted-foreground mb-2">This is a test query against a known-working collection to isolate the problem.</p>
+                    <h4 className="text-xs uppercase font-bold text-muted-foreground">Data Received:</h4>
+                    <pre className="text-xs bg-muted p-4 rounded-md overflow-x-auto">
+                        {rulesLoading ? "Loading..." : JSON.stringify(rulesData, null, 2)}
+                    </pre>
+                    <h4 className="text-xs uppercase font-bold text-muted-foreground mt-2">Error Received:</h4>
+                    <pre className="text-xs bg-destructive/10 text-destructive p-4 rounded-md overflow-x-auto">
+                        {rulesError ? JSON.stringify(rulesError, Object.getOwnPropertyNames(rulesError), 2) : "No error."}
                     </pre>
                 </CardContent>
             </Card>
