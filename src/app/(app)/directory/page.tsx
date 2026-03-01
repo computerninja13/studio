@@ -123,7 +123,10 @@ function DirectoryPageContents() {
     const { toast } = useToast();
 
     // --- Diagnostic Queries ---
-    const rulesQuery = useMemoFirebase(() => firestore ? collection(firestore, 'rules') : null, [firestore, user, isUserLoading]);
+    const rulesQuery = useMemoFirebase(() => {
+        if (!firestore || isUserLoading || !user) return null;
+        return collection(firestore, 'rules');
+    }, [firestore, user, isUserLoading]);
     const { data: rulesData, isLoading: rulesLoading, error: rulesError } = useCollection<RuleAndTip>(rulesQuery);
     
     const directoryMembersQuery = useMemoFirebase(() => {
