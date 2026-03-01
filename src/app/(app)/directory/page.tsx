@@ -19,7 +19,7 @@ import { collection, doc, deleteDoc, setDoc, query, where, Timestamp } from 'fir
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
 import { AddMemberDialog } from './AddMemberDialog';
-import type { ManualMember } from '@/context/residents-context';
+import type { DirectoryMember } from '@/context/residents-context';
 
 function ManageUserDialog({ userToManage, open, onOpenChange }: { userToManage: User; open: boolean; onOpenChange: (open: boolean) => void; }) {
     const { firestore } = useFirebase();
@@ -116,7 +116,7 @@ function ResidentCardSkeleton() {
 function DirectoryPageContents() {
     const [searchTerm, setSearchTerm] = useState("");
     const [userToManage, setUserToManage] = useState<User | null>(null);
-    const [userToDelete, setUserToDelete] = useState<(User | ManualMember) | null>(null);
+    const [userToDelete, setUserToDelete] = useState<(User | DirectoryMember) | null>(null);
     const [isAddMemberDialogOpen, setIsAddMemberDialogOpen] = useState(false);
     
     const { firestore } = useFirebase();
@@ -129,11 +129,11 @@ function DirectoryPageContents() {
     }, [firestore]);
     const { data: approvedUsers, isLoading: usersLoading } = useCollection<User>(usersQuery);
 
-    const manualMembersQuery = useMemoFirebase(() => {
+    const directoryMembersQuery = useMemoFirebase(() => {
         if (!firestore) return null;
-        return collection(firestore, 'manualMembers');
+        return collection(firestore, 'directoryMembers');
     }, [firestore]);
-    const { data: manualMembers, isLoading: manualMembersLoading } = useCollection<ManualMember>(manualMembersQuery);
+    const { data: directoryMembers, isLoading: directoryMembersLoading } = useCollection<DirectoryMember>(directoryMembersQuery);
 
     const getCreatedAtDate = (createdAt: any): string => {
       if (!createdAt) return 'Date unavailable';
@@ -164,9 +164,9 @@ function DirectoryPageContents() {
 
 
     const households = useMemo(() => {
-        const allMembers: (User | ManualMember)[] = [
+        const allMembers: (User | DirectoryMember)[] = [
             ...(approvedUsers || []),
-            ...(manualMembers || [])
+            ...(directoryMembers || [])
         ];
 
         if (!allMembers.length) return {};
@@ -178,11 +178,11 @@ function DirectoryPageContents() {
             }
             acc[address].push(member);
             return acc;
-        }, {} as Record<string, (User | ManualMember)[]>);
+        }, {} as Record<string, (User | DirectoryMember)[]>);
 
         const sortedAddresses = Object.keys(groupedByAddress).sort();
         
-        const sortedHouseholds: Record<string, (User | ManualMember)[]> = {};
+        const sortedHouseholds: Record<string, (User | DirectoryMember)[]> = {};
         for(const address of sortedAddresses) {
             sortedHouseholds[address] = groupedByAddress[address];
         }
@@ -190,7 +190,7 @@ function DirectoryPageContents() {
         if (!searchTerm) return sortedHouseholds;
 
         const lowercasedTerm = searchTerm.toLowerCase();
-        const filteredHouseholds: Record<string, (User | ManualMember)[]> = {};
+        const filteredHouseholds: Record<string, (User | DirectoryMember)[]> = {};
 
         for (const address in sortedHouseholds) {
             const membersInHousehold = sortedHouseholds[address];
@@ -209,7 +209,7 @@ function DirectoryPageContents() {
         
         return filteredHouseholds;
 
-    }, [searchTerm, approvedUsers, manualMembers]);
+    }, [searchTerm, approvedUsers, directoryMembers]);
     
     const handleDownloadCsv = () => {
         const headers = ["Name", "Email", "Phone", "Address", "Role"];
@@ -239,7 +239,7 @@ function DirectoryPageContents() {
         document.body.removeChild(link);
     };
 
-    const handleDeleteClick = (resident: User | ManualMember) => {
+    const handleDeleteClick = (resident: User | DirectoryMember) => {
         setUserToDelete(resident);
     };
 
@@ -247,7 +247,7 @@ function DirectoryPageContents() {
         if (!userToDelete || !firestore) return;
 
         const isManual = !('providerId' in userToDelete);
-        const collectionName = isManual ? 'manualMembers' : 'users';
+        const collectionName = isManual ? 'directoryMembers' : 'users';
         const docRef = doc(firestore, collectionName, userToDelete.id);
 
         try {
@@ -269,7 +269,7 @@ function DirectoryPageContents() {
         }
     };
     
-    const isLoading = usersLoading || manualMembersLoading;
+    const isLoading = usersLoading || directoryMembersLoading;
 
     return (
         <>
@@ -305,12 +305,12 @@ function DirectoryPageContents() {
             <Card className="my-4 border-destructive">
                 <CardHeader>
                     <CardTitle>Admin Debug Panel</CardTitle>
-                    <CardDescription>This is a temporary panel to diagnose the missing record. It shows the raw data for `manualMembers`.</CardDescription>
+                    <CardDescription>This is a temporary panel to diagnose the missing record. It shows the raw data for `directoryMembers`.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <h3 className="font-semibold mb-2">`manualMembers` data:</h3>
+                    <h3 className="font-semibold mb-2">`directoryMembers` data:</h3>
                     <pre className="text-xs bg-muted p-4 rounded-md overflow-x-auto">
-                        {manualMembersLoading ? "Loading..." : JSON.stringify(manualMembers, null, 2)}
+                        {directoryMembersLoading ? "Loading..." : JSON.stringify(directoryMembers, null, 2)}
                     </pre>
                 </CardContent>
             </Card>
@@ -433,5 +433,7 @@ export default function DirectoryPage() {
 
     return <DirectoryPageContents />;
 }
+
+    
 
     

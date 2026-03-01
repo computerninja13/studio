@@ -55,7 +55,7 @@ export type BoardMember = {
     responsibilities: string[];
 };
 
-export type ManualMember = {
+export type DirectoryMember = {
     id: string;
     name: string;
     address: string;
@@ -64,3 +64,5 @@ export type ManualMember = {
     avatar?: string;
     createdAt: string | Timestamp; 
 }
+
+    

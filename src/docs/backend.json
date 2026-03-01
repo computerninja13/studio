@@ -118,9 +118,9 @@
        },
        "required": ["userId", "primaryMember", "district"]
     },
-    "ManualMember": {
+    "DirectoryMember": {
       "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "ManualMember",
+      "title": "DirectoryMember",
       "type": "object",
       "description": "Represents a manually added resident who does not have login credentials.",
       "properties": {
@@ -153,10 +153,10 @@
         }
       },
       {
-        "path": "/manualMembers/{memberId}",
+        "path": "/directoryMembers/{memberId}",
         "definition": {
-            "entityName": "ManualMember",
-            "schema": { "$ref": "#/backend/entities/ManualMember" },
+            "entityName": "DirectoryMember",
+            "schema": { "$ref": "#/backend/entities/DirectoryMember" },
             "description": "Stores manually-added offline residents for the directory."
         }
       },
@@ -217,3 +217,5 @@
     ]
   }
 }
+
+    
