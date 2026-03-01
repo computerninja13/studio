@@ -134,13 +134,6 @@ function DirectoryPageContents() {
     }, [firestore]);
     const { data: directoryMembers, isLoading: directoryMembersLoading, error: directoryMembersError } = useCollection<DirectoryMember>(directoryMembersQuery);
 
-    const rulesQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return collection(firestore, "rules");
-    }, [firestore]);
-    const { data: rulesData, isLoading: rulesLoading, error: rulesError } = useCollection(rulesQuery);
-
-
     const households = useMemo(() => {
         const allMembers: (User | DirectoryMember)[] = [
             ...(approvedUsers || []),
@@ -247,7 +240,7 @@ function DirectoryPageContents() {
         }
     };
     
-    const isLoading = usersLoading || directoryMembersLoading || rulesLoading;
+    const isLoading = usersLoading || directoryMembersLoading;
 
     return (
         <>
@@ -260,27 +253,13 @@ function DirectoryPageContents() {
                     <CardContent className="space-y-4 text-sm">
                         <div>
                             <h4 className="font-bold">Query for `directoryMembers`:</h4>
-                            <p className="text-xs text-muted-foreground">This is the query that is failing.</p>
                             <p className="font-semibold mt-2">Data Received:</p>
                             <pre className="p-2 mt-1 bg-gray-100 text-gray-800 rounded-md text-xs overflow-auto">
-                                {JSON.stringify(directoryMembers, null, 2) || 'null'}
+                                {directoryMembersLoading ? 'Loading...' : JSON.stringify(directoryMembers, null, 2) || 'null'}
                             </pre>
                             <p className="font-semibold mt-2">Error Received:</p>
                             <pre className="p-2 mt-1 bg-red-100 text-red-800 rounded-md text-xs overflow-auto">
                                 {directoryMembersError ? JSON.stringify(directoryMembersError, Object.getOwnPropertyNames(directoryMembersError), 2) : 'No error.'}
-                            </pre>
-                        </div>
-                        <Separator />
-                        <div>
-                            <h4 className="font-bold">Test Query for `rules`:</h4>
-                            <p className="text-xs text-muted-foreground">This is a test query against a known-working collection to isolate the problem.</p>
-                            <p className="font-semibold mt-2">Data Received:</p>
-                            <pre className="p-2 mt-1 bg-gray-100 text-gray-800 rounded-md text-xs overflow-auto">
-                                {JSON.stringify(rulesData, null, 2) || 'null'}
-                            </pre>
-                            <p className="font-semibold mt-2">Error Received:</p>
-                            <pre className="p-2 mt-1 bg-red-100 text-red-800 rounded-md text-xs overflow-auto">
-                                {rulesError ? JSON.stringify(rulesError, Object.getOwnPropertyNames(rulesError), 2) : 'No error.'}
                             </pre>
                         </div>
                     </CardContent>
