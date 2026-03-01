@@ -17,7 +17,7 @@ export type User = {
   address?: string;
   approved: boolean;
   requestDate?: Timestamp;
-  createdAt?: Timestamp;
+  createdAt?: Timestamp | string;
   notifications: {
     emailNotifications: boolean;
     notificationFrequency: 'immediately' | 'daily' | 'weekly' | 'never';

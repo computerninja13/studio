@@ -62,5 +62,5 @@ export type ManualMember = {
     email?: string;
     phone?: string;
     avatar?: string;
-    createdAt: Timestamp; 
+    createdAt: string | Timestamp; 
 }

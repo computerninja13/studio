@@ -19,7 +19,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
 
@@ -69,7 +69,7 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
       email: formData.email,
       phone: formData.phone,
       avatar: `https://picsum.photos/seed/${encodeURIComponent(formData.name)}/100/100`,
-      createdAt: "serverTimestamp()", // This string represents the serverTimestamp() function call
+      createdAt: new Date().toISOString(),
     };
 
     setPayloadToShow(JSON.stringify(payload, null, 2));
@@ -133,7 +133,7 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
           <DialogFooter>
             <Button type="button" variant="outline" onClick={handleClose}>Cancel</Button>
             <Button type="button" onClick={handleShowPayload}>
-                Show Payload for Verification
+                Show Payload to Confirm
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -144,7 +144,7 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
           <AlertDialogHeader>
             <AlertDialogTitle>Payload for Verification</AlertDialogTitle>
             <AlertDialogDescription>
-              This is the data that will be sent. The `createdAt` field uses `serverTimestamp()`, which tells Firestore to add the date on the server.
+              This is the data that will be sent. The `createdAt` field is an ISO 8601 formatted string, a standard and reliable way to store dates.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <pre className="mt-2 w-full rounded-md bg-muted p-4">

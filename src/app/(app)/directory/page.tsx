@@ -136,17 +136,19 @@ function DirectoryPageContents() {
     const { data: manualMembers, isLoading: manualMembersLoading } = useCollection<ManualMember>(manualMembersQuery);
 
     const getCreatedAtDate = (createdAt: any): string => {
-      if (!createdAt) return '';
-      if (createdAt instanceof Timestamp) {
-        return createdAt.toDate().toLocaleDateString();
-      }
-      if (typeof createdAt === 'string') {
-        const date = new Date(createdAt);
-        if (!isNaN(date.getTime())) {
-            return date.toLocaleDateString();
+        if (!createdAt) return '';
+        // Handle Firestore Timestamp object
+        if (createdAt.seconds && typeof createdAt.toDate === 'function') {
+            return createdAt.toDate().toLocaleDateString();
         }
-      }
-      return 'Date unavailable';
+        // Handle ISO string
+        if (typeof createdAt === 'string') {
+            const date = new Date(createdAt);
+            if (!isNaN(date.getTime())) {
+                return date.toLocaleDateString();
+            }
+        }
+        return 'Date unavailable';
     }
 
 
