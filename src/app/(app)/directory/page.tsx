@@ -133,7 +133,7 @@ function DirectoryPageContents() {
         if (!firestore) return null;
         return collection(firestore, 'directoryMembers');
     }, [firestore]);
-    const { data: directoryMembers, isLoading: directoryMembersLoading } = useCollection<DirectoryMember>(directoryMembersQuery);
+    const { data: directoryMembers, isLoading: directoryMembersLoading, error: directoryMembersError } = useCollection<DirectoryMember>(directoryMembersQuery);
 
     const getCreatedAtDate = (createdAt: any): string => {
       if (!createdAt) return 'Date unavailable';
@@ -305,12 +305,17 @@ function DirectoryPageContents() {
             <Card className="my-4 border-destructive">
                 <CardHeader>
                     <CardTitle>Admin Debug Panel</CardTitle>
-                    <CardDescription>This is a temporary panel to diagnose the missing record. It shows the raw data for `directoryMembers`.</CardDescription>
+                    <CardDescription>This is a temporary panel to diagnose the missing record. It shows the raw data and any errors from the `directoryMembers` query.</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <h3 className="font-semibold mb-2">`directoryMembers` data:</h3>
                     <pre className="text-xs bg-muted p-4 rounded-md overflow-x-auto">
                         {directoryMembersLoading ? "Loading..." : JSON.stringify(directoryMembers, null, 2)}
+                    </pre>
+
+                    <h3 className="font-semibold mt-4 mb-2">`directoryMembers` query error:</h3>
+                    <pre className="text-xs bg-destructive/10 text-destructive p-4 rounded-md overflow-x-auto">
+                        {directoryMembersError ? JSON.stringify(directoryMembersError, Object.getOwnPropertyNames(directoryMembersError), 2) : "No error."}
                     </pre>
                 </CardContent>
             </Card>
@@ -433,6 +438,8 @@ export default function DirectoryPage() {
 
     return <DirectoryPageContents />;
 }
+
+    
 
     
 
