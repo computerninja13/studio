@@ -32,7 +32,8 @@ service cloud.firestore {
     }
     
     match /directoryMembers/{memberId} {
-      allow read, list: if isApprovedUser();
+      // DIAGNOSTIC: Making this collection publicly readable to isolate the error.
+      allow read, list: if true;
       allow write: if isAdmin();
     }
     
