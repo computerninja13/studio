@@ -62,5 +62,5 @@ export type ManualMember = {
     email?: string;
     phone?: string;
     avatar?: string;
-    createdAt: string | Timestamp;
+    createdAt: Timestamp | string; // Allow string for backward compatibility
 }

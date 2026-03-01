@@ -140,20 +140,17 @@ function DirectoryPageContents() {
         const allMembers: User[] = [
             ...(approvedUsers || []),
             ...((manualMembers || [])).map((mm): User => {
-                let normalizedCreatedAt: Timestamp;
-                // This logic handles both native Timestamps (from manual entries) and strings.
+                // This ensures that createdAt is a valid Firestore Timestamp.
+                // It correctly handles Firestore's native Timestamp objects.
+                // If data is somehow a string (from old records), it converts it.
+                let createdAtTimestamp: Timestamp;
                 if (mm.createdAt instanceof Timestamp) {
-                    normalizedCreatedAt = mm.createdAt;
+                    createdAtTimestamp = mm.createdAt;
                 } else if (typeof mm.createdAt === 'string') {
-                    // Handle both ISO strings and YYYY-MM-DD strings
-                    const dateString = mm.createdAt.includes('T') ? mm.createdAt : `${mm.createdAt}T00:00:00Z`;
-                    normalizedCreatedAt = Timestamp.fromDate(new Date(dateString));
-                } else if (mm.createdAt && typeof (mm.createdAt as any).toDate === 'function') {
-                    // This handles other Firestore-like date objects, making it robust
-                    normalizedCreatedAt = mm.createdAt as Timestamp;
+                    createdAtTimestamp = Timestamp.fromDate(new Date(mm.createdAt));
                 } else {
-                    // Fallback for unexpected formats
-                    normalizedCreatedAt = Timestamp.now();
+                    // Fallback for any other legacy format or null/undefined
+                    createdAtTimestamp = Timestamp.now();
                 }
 
                 return {
@@ -166,7 +163,7 @@ function DirectoryPageContents() {
                     role: 'user',
                     approved: true,
                     providerId: 'manual', // Differentiator for offline members
-                    createdAt: normalizedCreatedAt,
+                    createdAt: createdAtTimestamp,
                     notifications: { emailNotifications: false, notificationFrequency: "never" },
                     subscriptions: { newsletters: false, events: false, alerts: false },
                 };
