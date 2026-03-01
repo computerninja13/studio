@@ -306,7 +306,7 @@ function DirectoryPageContents() {
                                                     </a>}
                                                 </div>
                                             </div>
-                                             {user && user.role === 'admin' && resident.providerId !== 'manual' && (
+                                             {user && user.role === 'admin' && 'providerId' in resident && resident.providerId !== 'manual' && (
                                                 <div className="flex items-center justify-end gap-2">
                                                     <Button size="sm" variant="ghost" onClick={() => setUserToManage(resident as User)}>
                                                         <SettingsIcon className="mr-2 h-4 w-4"/>
