@@ -19,7 +19,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
-import { collection, addDoc, Timestamp } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 
 
 interface AddMemberDialogProps {
@@ -41,9 +41,6 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
   const [openAddressSelect, setOpenAddressSelect] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   
-  const [isPayloadDialogOpen, setIsPayloadDialogOpen] = useState(false);
-  const [payloadToShow, setPayloadToShow] = useState('');
-
   const addressesQuery = useMemoFirebase(() => firestore ? collection(firestore, 'addresses') : null, [firestore]);
   const { data: addressDocs, isLoading: addressesLoading } = useCollection(addressesQuery);
   const addresses = useMemo(() => addressDocs?.map(doc => doc.id).sort() || [], [addressDocs]);
@@ -52,49 +49,49 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
     setFormData(initialFormState);
     onOpenChange(false);
   };
-
-  const handleShowPayload = () => {
+  
+  const handleAddMember = async () => {
+    if (!firestore) return;
     if (!formData.name || !formData.address) {
       toast({
-        title: "Missing Required Fields",
-        description: "Please provide a name and address to generate the payload.",
+        title: "Missing Information",
+        description: "Please provide a name and address.",
         variant: "destructive",
       });
       return;
     }
 
+    setIsSubmitting(true);
+    
     const payload = {
       name: formData.name,
       address: formData.address,
       email: formData.email,
       phone: formData.phone,
       avatar: `https://picsum.photos/seed/${encodeURIComponent(formData.name)}/100/100`,
-      createdAt: Timestamp.fromDate(new Date()),
+      createdAt: serverTimestamp(),
     };
 
-    // The 'replacer' function handles the Timestamp object for display.
-    const replacer = (key: any, value: any) => {
-        if (value instanceof Timestamp) {
-            return {
-                _seconds: value.seconds,
-                _nanoseconds: value.nanoseconds,
-                note: "This is a Firestore Timestamp object",
-            };
-        }
-        return value;
-    };
-
-    setPayloadToShow(JSON.stringify(payload, replacer, 2));
-    setIsPayloadDialogOpen(true);
-    navigator.clipboard.writeText(JSON.stringify(payload, replacer, 2));
-    toast({
-      title: "Payload Generated",
-      description: "The data payload has been copied to your clipboard.",
-    });
+    try {
+      await addDoc(collection(firestore, "directoryMembers"), payload);
+      toast({
+        title: "Member Added",
+        description: `${formData.name} has been added to the directory.`,
+      });
+      handleClose();
+    } catch (error) {
+      console.error("Detailed error adding offline member:", error);
+      toast({
+        title: "Error Adding Member",
+        description: "Could not add member to the directory. Check console for details.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
-    <>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent>
           <DialogHeader>
@@ -149,26 +146,11 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={handleClose}>Cancel</Button>
-            <Button type="button" onClick={handleShowPayload}>Show Payload to Confirm</Button>
+            <Button type="button" onClick={handleAddMember} disabled={isSubmitting}>
+                {isSubmitting ? <Loader2 className="animate-spin" /> : "Add Member"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <Dialog open={isPayloadDialogOpen} onOpenChange={setIsPayloadDialogOpen}>
-        <DialogContent className="sm:max-w-2xl">
-            <DialogHeader>
-                <DialogTitle>Generated Payload for Verification</DialogTitle>
-                <DialogDescription>
-                    This is the data that will be sent to Firestore. The `createdAt` field is a native Firestore Timestamp object.
-                </DialogDescription>
-            </DialogHeader>
-            <pre className="mt-2 w-full rounded-md bg-slate-950 p-4 overflow-x-auto">
-                <code className="text-white">{payloadToShow}</code>
-            </pre>
-            <DialogFooter>
-                <Button onClick={() => setIsPayloadDialogOpen(false)}>Close</Button>
-            </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
   );
 }

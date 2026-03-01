@@ -139,35 +139,20 @@ function DirectoryPageContents() {
     const households = useMemo(() => {
         const allMembers: User[] = [
             ...(approvedUsers || []),
-            ...((manualMembers || [])).map((mm): User => {
-                // This ensures that createdAt is a valid Firestore Timestamp.
-                // It correctly handles Firestore's native Timestamp objects.
-                // If data is somehow a string (from old records), it converts it.
-                let createdAtTimestamp: Timestamp;
-                if (mm.createdAt instanceof Timestamp) {
-                    createdAtTimestamp = mm.createdAt;
-                } else if (typeof mm.createdAt === 'string') {
-                    createdAtTimestamp = Timestamp.fromDate(new Date(mm.createdAt));
-                } else {
-                    // Fallback for any other legacy format or null/undefined
-                    createdAtTimestamp = Timestamp.now();
-                }
-
-                return {
-                    id: mm.id,
-                    name: mm.name,
-                    address: mm.address,
-                    email: mm.email || '',
-                    phone: mm.phone || '',
-                    avatar: mm.avatar || `https://picsum.photos/seed/${mm.id}/100/100`,
-                    role: 'user',
-                    approved: true,
-                    providerId: 'manual', // Differentiator for offline members
-                    createdAt: createdAtTimestamp,
-                    notifications: { emailNotifications: false, notificationFrequency: "never" },
-                    subscriptions: { newsletters: false, events: false, alerts: false },
-                };
-            })
+            ...((manualMembers || [])).map((mm): User => ({
+                id: mm.id,
+                name: mm.name,
+                address: mm.address,
+                email: mm.email || '',
+                phone: mm.phone || '',
+                avatar: mm.avatar || `https://picsum.photos/seed/${mm.id}/100/100`,
+                role: 'user',
+                approved: true,
+                providerId: 'manual', // Differentiator for offline members
+                createdAt: mm.createdAt, // This should now be a valid Timestamp
+                notifications: { emailNotifications: false, notificationFrequency: "never" },
+                subscriptions: { newsletters: false, events: false, alerts: false },
+            }))
         ];
 
         if (!allMembers.length) return {};
