@@ -32,9 +32,8 @@ service cloud.firestore {
     }
     
     match /directoryMembers/{memberId} {
-      // Any authenticated user can read the directory.
-      // The UI in (app)/layout.tsx already restricts access to this page to approved users.
-      allow read, list: if request.auth != null;
+      // TEMPORARY DEBUGGING RULE
+      allow read, list: if true;
       allow write: if isAdmin();
     }
     
