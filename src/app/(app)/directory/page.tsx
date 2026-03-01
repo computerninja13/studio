@@ -1,11 +1,10 @@
-
 "use client";
 
 import React, { useState, useMemo, useEffect } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { PlusCircle, Search, Shield, Settings as SettingsIcon, Trash2, Download, Mail, Phone, Calendar } from 'lucide-react';
+import { PlusCircle, Search, Shield, Settings as SettingsIcon, Trash2, Download, Mail, Phone, Calendar, AlertCircle } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription as DialogDesc, DialogFooter, DialogHeader, DialogTitle as DialogT } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -19,6 +18,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
 import { AddMemberDialog } from './AddMemberDialog';
 import type { DirectoryMember } from '@/context/residents-context';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 function ManageUserDialog({ userToManage, open, onOpenChange }: { userToManage: User; open: boolean; onOpenChange: (open: boolean) => void; }) {
     const { firestore } = useFirebase();
@@ -126,13 +126,13 @@ function DirectoryPageContents() {
         if (!firestore || isUserLoading || !user) return null;
         return collection(firestore, 'directoryMembers');
     }, [firestore, isUserLoading, user]);
-    const { data: directoryMembers, isLoading: directoryMembersLoading } = useCollection<DirectoryMember>(directoryMembersQuery);
+    const { data: directoryMembers, isLoading: directoryMembersLoading, error: directoryMembersError } = useCollection<DirectoryMember>(directoryMembersQuery);
 
     const usersQuery = useMemoFirebase(() => {
         if (!firestore || isUserLoading || !user) return null;
         return query(collection(firestore, 'users'), where('approved', '==', true));
     }, [firestore, isUserLoading, user]);
-    const { data: approvedUsers, isLoading: usersLoading } = useCollection<User>(usersQuery);
+    const { data: approvedUsers, isLoading: usersLoading, error: usersError } = useCollection<User>(usersQuery);
 
     const households = useMemo(() => {
         const allMembers: (User | DirectoryMember)[] = [
@@ -241,6 +241,27 @@ function DirectoryPageContents() {
     };
     
     const isLoading = usersLoading || directoryMembersLoading || isUserLoading;
+    const error = usersError || directoryMembersError;
+
+    if (error) {
+        return (
+             <div className="flex flex-col gap-4">
+                <div className="flex items-center justify-between gap-4">
+                    <h1 className="text-lg font-semibold md:text-2xl font-headline">Resident Directory</h1>
+                </div>
+                 <Alert variant="destructive">
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertTitle>Error Loading Directory Data</AlertTitle>
+                    <AlertDescription>
+                        <p>There was a problem fetching directory data from the database. This is likely due to a security rule misconfiguration.</p>
+                        <pre className="mt-2 text-xs bg-destructive-foreground/10 p-2 rounded-md">
+                            <code>{error.message}</code>
+                        </pre>
+                    </AlertDescription>
+                </Alert>
+            </div>
+        )
+    }
 
     return (
         <>

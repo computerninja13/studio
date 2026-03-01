@@ -6,7 +6,6 @@ import { FirebaseClientProvider } from '@/firebase';
 import { UserProvider } from '@/context/user-context';
 import { AppGatekeeper } from './app-gatekeeper';
 import { Suspense } from 'react';
-import { FirebaseErrorListener } from '@/components/FirebaseErrorListener';
 
 
 export const metadata: Metadata = {
@@ -50,7 +49,6 @@ export default function RootLayout({
             <Suspense fallback={null}>
               <AppGatekeeper />
             </Suspense>
-            <FirebaseErrorListener />
             {children}
           </UserProvider>
         </FirebaseClientProvider>
