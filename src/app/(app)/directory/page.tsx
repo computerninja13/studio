@@ -126,7 +126,7 @@ function DirectoryPageContents() {
         if (!firestore) return null;
         return query(collection(firestore, 'users'), where('approved', '==', true));
     }, [firestore]);
-    const { data: approvedUsers, isLoading: usersLoading } = useCollection<User>(usersQuery);
+    const { data: approvedUsers, isLoading: usersLoading, error: usersError } = useCollection<User>(usersQuery);
 
     const directoryMembersQuery = useMemoFirebase(() => {
         if (!firestore) return null;
@@ -250,11 +250,22 @@ function DirectoryPageContents() {
                         <CardTitle>Admin Debug Panel</CardTitle>
                         <CardDescription>This panel shows the raw data from Firestore to diagnose issues.</CardDescription>
                     </CardHeader>
-                    <CardContent className="space-y-4 text-sm">
+                    <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                        <div>
+                            <h4 className="font-bold">Query for `users`:</h4>
+                            <p className="font-semibold mt-2">Data Received:</p>
+                            <pre className="p-2 mt-1 bg-gray-100 text-gray-800 rounded-md text-xs overflow-auto h-48">
+                                {usersLoading ? 'Loading...' : JSON.stringify(approvedUsers, null, 2) || 'null'}
+                            </pre>
+                            <p className="font-semibold mt-2">Error Received:</p>
+                            <pre className="p-2 mt-1 bg-red-100 text-red-800 rounded-md text-xs overflow-auto">
+                                {usersError ? JSON.stringify(usersError, Object.getOwnPropertyNames(usersError), 2) : 'No error.'}
+                            </pre>
+                        </div>
                         <div>
                             <h4 className="font-bold">Query for `directoryMembers`:</h4>
                             <p className="font-semibold mt-2">Data Received:</p>
-                            <pre className="p-2 mt-1 bg-gray-100 text-gray-800 rounded-md text-xs overflow-auto">
+                            <pre className="p-2 mt-1 bg-gray-100 text-gray-800 rounded-md text-xs overflow-auto h-48">
                                 {directoryMembersLoading ? 'Loading...' : JSON.stringify(directoryMembers, null, 2) || 'null'}
                             </pre>
                             <p className="font-semibold mt-2">Error Received:</p>

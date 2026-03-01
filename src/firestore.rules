@@ -32,8 +32,7 @@ service cloud.firestore {
     }
     
     match /directoryMembers/{memberId} {
-      // TEMPORARY DEBUGGING RULE
-      allow read, list: if true;
+      allow read, list: if request.auth != null;
       allow write: if isAdmin();
     }
     
