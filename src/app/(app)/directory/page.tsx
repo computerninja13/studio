@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import React, { useState, useMemo, useEffect } from 'react';
@@ -133,7 +132,14 @@ function DirectoryPageContents() {
         if (!firestore) return null;
         return collection(firestore, 'manualResidents');
     }, [firestore]);
-    const { data: manualResidents, isLoading: directoryMembersLoading } = useCollection<ManualResident>(manualResidentsQuery);
+    const { data: manualResidents, isLoading: directoryMembersLoading, error: manualResidentsError } = useCollection<ManualResident>(manualResidentsQuery);
+
+    const rulesQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return collection(firestore, "rules");
+    }, [firestore]);
+    const { data: rulesData, isLoading: rulesLoading, error: rulesError } = useCollection(rulesQuery);
+
 
     const households = useMemo(() => {
         const allMembers: (User | ManualResident)[] = [
@@ -241,10 +247,46 @@ function DirectoryPageContents() {
         }
     };
     
-    const isLoading = usersLoading || directoryMembersLoading;
+    const isLoading = usersLoading || directoryMembersLoading || rulesLoading;
 
     return (
         <>
+            {user && user.role === 'admin' && (
+                <Card className="mb-6 bg-yellow-50 border-yellow-200">
+                    <CardHeader>
+                        <CardTitle>Admin Debug Panel</CardTitle>
+                        <CardDescription>This panel shows the raw data from Firestore to diagnose issues.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4 text-sm">
+                        <div>
+                            <h4 className="font-bold">Query for `manualResidents`:</h4>
+                            <p className="text-xs text-muted-foreground">This is the query we are testing.</p>
+                            <p className="font-semibold mt-2">Data Received:</p>
+                            <pre className="p-2 mt-1 bg-gray-100 text-gray-800 rounded-md text-xs overflow-auto">
+                                {JSON.stringify(manualResidents, null, 2) || 'null'}
+                            </pre>
+                            <p className="font-semibold mt-2">Error Received:</p>
+                            <pre className="p-2 mt-1 bg-red-100 text-red-800 rounded-md text-xs overflow-auto">
+                                {manualResidentsError ? JSON.stringify(manualResidentsError, Object.getOwnPropertyNames(manualResidentsError), 2) : 'No error.'}
+                            </pre>
+                        </div>
+                        <Separator />
+                        <div>
+                            <h4 className="font-bold">Test Query for `rules`:</h4>
+                            <p className="text-xs text-muted-foreground">This is a test query against a known-working collection to isolate the problem.</p>
+                            <p className="font-semibold mt-2">Data Received:</p>
+                            <pre className="p-2 mt-1 bg-gray-100 text-gray-800 rounded-md text-xs overflow-auto">
+                                {JSON.stringify(rulesData, null, 2) || 'null'}
+                            </pre>
+                            <p className="font-semibold mt-2">Error Received:</p>
+                            <pre className="p-2 mt-1 bg-red-100 text-red-800 rounded-md text-xs overflow-auto">
+                                {rulesError ? JSON.stringify(rulesError, Object.getOwnPropertyNames(rulesError), 2) : 'No error.'}
+                            </pre>
+                        </div>
+                    </CardContent>
+                </Card>
+            )}
+
           <div className="flex items-center justify-between gap-4">
             <h1 className="text-lg font-semibold md:text-2xl font-headline">Resident Directory</h1>
             <div className="flex items-center gap-2 ml-auto">
@@ -390,9 +432,3 @@ export default function DirectoryPage() {
 
     return <DirectoryPageContents />;
 }
-
-    
-
-    
-
-    
