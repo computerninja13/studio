@@ -18,7 +18,7 @@ import { collection, doc, deleteDoc, setDoc, query, where, Timestamp } from 'fir
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
 import { AddMemberDialog } from './AddMemberDialog';
-import type { DirectoryMember, RuleAndTip } from '@/context/residents-context';
+import type { DirectoryMember } from '@/context/residents-context';
 
 function ManageUserDialog({ userToManage, open, onOpenChange }: { userToManage: User; open: boolean; onOpenChange: (open: boolean) => void; }) {
     const { firestore } = useFirebase();
@@ -121,20 +121,12 @@ function DirectoryPageContents() {
     const { firestore } = useFirebase();
     const { user, isLoading: isUserLoading } = useUser();
     const { toast } = useToast();
-
-    // --- Diagnostic Queries ---
-    const rulesQuery = useMemoFirebase(() => {
-        if (!firestore || isUserLoading || !user) return null;
-        return collection(firestore, 'rules');
-    }, [firestore, user, isUserLoading]);
-    const { data: rulesData, isLoading: rulesLoading, error: rulesError } = useCollection<RuleAndTip>(rulesQuery);
     
     const directoryMembersQuery = useMemoFirebase(() => {
         if (!firestore || isUserLoading || !user) return null;
         return collection(firestore, 'directoryMembers');
     }, [firestore, isUserLoading, user]);
-    const { data: directoryMembers, isLoading: directoryMembersLoading, error: directoryMembersError } = useCollection<DirectoryMember>(directoryMembersQuery);
-    // --- End Diagnostic Queries ---
+    const { data: directoryMembers, isLoading: directoryMembersLoading } = useCollection<DirectoryMember>(directoryMembersQuery);
 
     const usersQuery = useMemoFirebase(() => {
         if (!firestore || isUserLoading || !user) return null;
@@ -252,31 +244,6 @@ function DirectoryPageContents() {
 
     return (
         <>
-            <Card className="mb-6 bg-yellow-50 border-yellow-200">
-                <CardHeader>
-                    <CardTitle className="text-lg">Admin Debug Panel</CardTitle>
-                    <CardDescription className="text-sm">This panel shows the raw data from Firestore to diagnose issues.</CardDescription>
-                </CardHeader>
-                <CardContent className="grid grid-cols-2 gap-4 text-xs">
-                    <div>
-                        <h4 className="font-bold">Query for `rules`:</h4>
-                        <p>Loading: {rulesLoading.toString()}</p>
-                        <h5 className="font-medium mt-1">Data Received:</h5>
-                        <pre className="mt-1 p-2 bg-slate-100 rounded-md max-h-24 overflow-auto">{JSON.stringify(rulesData, null, 2) || 'null'}</pre>
-                        <h5 className="font-medium mt-1">Error Received:</h5>
-                        <pre className="mt-1 p-2 bg-red-100 text-red-800 rounded-md max-h-24 overflow-auto">{rulesError ? JSON.stringify(rulesError, Object.getOwnPropertyNames(rulesError), 2) : 'No error.'}</pre>
-                    </div>
-                    <div>
-                        <h4 className="font-bold">Query for `directoryMembers`:</h4>
-                        <p>Loading: {directoryMembersLoading.toString()}</p>
-                        <h5 className="font-medium mt-1">Data Received:</h5>
-                        <pre className="mt-1 p-2 bg-slate-100 rounded-md max-h-24 overflow-auto">{JSON.stringify(directoryMembers, null, 2) || 'null'}</pre>
-                        <h5 className="font-medium mt-1">Error Received:</h5>
-                        <pre className="mt-1 p-2 bg-red-100 text-red-800 rounded-md max-h-24 overflow-auto">{directoryMembersError ? JSON.stringify(directoryMembersError, Object.getOwnPropertyNames(directoryMembersError), 2) : 'No error.'}</pre>
-                    </div>
-                </CardContent>
-            </Card>
-
             <div className="flex items-center justify-between gap-4">
                 <h1 className="text-lg font-semibold md:text-2xl font-headline">Resident Directory</h1>
                 <div className="flex items-center gap-2 ml-auto">
