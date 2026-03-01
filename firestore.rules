@@ -14,9 +14,9 @@ service cloud.firestore {
       // Any authenticated user can read any user profile (for the directory)
       allow read: if request.auth != null;
 
-      // An admin can create a user document (for manually adding members)
       // A user can create their own document after sign-up
-      allow create: if isAdmin() || request.auth.uid == userId;
+      // An admin can also create users, but this is less common
+      allow create: if request.auth.uid == userId || isAdmin();
 
       // A user can update their own profile, OR an admin can update any user's profile
       allow update: if request.auth.uid == userId || isAdmin();
@@ -25,14 +25,12 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
     
+    // Rule for manually added members who do not have logins
     match /manualMembers/{memberId} {
       allow read: if request.auth != null;
       allow write: if isAdmin();
     }
 
-    // Rules for all other collections
-    // Default to read-only for any authenticated user
-    // Write access is controlled by admin role
     match /addresses/{addressId} {
       allow read: if request.auth != null;
       allow write: if isAdmin();
