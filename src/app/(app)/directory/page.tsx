@@ -124,15 +124,22 @@ function DirectoryPageContents() {
     const { toast } = useToast();
     
     const directoryMembersQuery = useMemoFirebase(() => {
-        if (!firestore || isUserLoading || !user) return null;
+        if (!firestore) return null;
         return collection(firestore, 'directoryMembers');
-    }, [firestore, isUserLoading, user]);
+    }, [firestore]);
     const { data: directoryMembers, isLoading: directoryMembersLoading, error: directoryMembersError } = useCollection<DirectoryMember>(directoryMembersQuery);
 
+    const rulesQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return collection(firestore, 'rules');
+    }, [firestore]);
+    const { data: rulesData, isLoading: rulesLoading, error: rulesError } = useCollection(rulesQuery);
+
+
     const usersQuery = useMemoFirebase(() => {
-        if (!firestore || isUserLoading || !user) return null;
+        if (!firestore) return null;
         return query(collection(firestore, 'users'), where('approved', '==', true));
-    }, [firestore, isUserLoading, user]);
+    }, [firestore]);
     const { data: approvedUsers, isLoading: usersLoading, error: usersError } = useCollection<User>(usersQuery);
 
     const households = useMemo(() => {
@@ -242,32 +249,35 @@ function DirectoryPageContents() {
     };
     
     const isLoading = usersLoading || directoryMembersLoading || isUserLoading;
-    const error = usersError || directoryMembersError;
-
-    if (error) {
-        return (
-             <div className="flex flex-col gap-4">
-                <div className="flex items-center justify-between gap-4">
-                    <h1 className="text-lg font-semibold md:text-2xl font-headline">Resident Directory</h1>
-                </div>
-                 <Alert variant="destructive">
-                    <AlertCircle className="h-4 w-4" />
-                    <AlertTitle>Error Loading Directory Data</AlertTitle>
-                    <AlertDescription>
-                        <p>There was a problem fetching directory data from the database. This is likely due to a security rule misconfiguration.</p>
-                        <pre className="mt-2 text-xs bg-destructive-foreground/10 p-2 rounded-md">
-                            <code>{error.message}</code>
-                        </pre>
-                    </AlertDescription>
-                </Alert>
-            </div>
-        )
-    }
 
     return (
         <>
+            <div className="grid grid-cols-2 gap-4 mb-4">
+                <Card>
+                    <CardHeader><CardTitle>Query for `directoryMembers`</CardTitle></CardHeader>
+                    <CardContent>
+                        <p><b>Loading:</b> {JSON.stringify(directoryMembersLoading)}</p>
+                        <b>Data Received:</b>
+                        <pre className="text-xs bg-muted p-2 rounded-md mt-1">{JSON.stringify(directoryMembers, null, 2)}</pre>
+                        <b>Error Received:</b>
+                        <pre className="text-xs bg-destructive/10 text-destructive p-2 rounded-md mt-1">{JSON.stringify(directoryMembersError, null, 2)}</pre>
+                    </CardContent>
+                </Card>
+                <Card>
+                    <CardHeader><CardTitle>Query for `rules`</CardTitle></CardHeader>
+                    <CardContent>
+                        <p><b>Loading:</b> {JSON.stringify(rulesLoading)}</p>
+                        <b>Data Received:</b>
+                        <pre className="text-xs bg-muted p-2 rounded-md mt-1">{JSON.stringify(rulesData, null, 2)}</pre>
+                        <b>Error Received:</b>
+                        <pre className="text-xs bg-destructive/10 text-destructive p-2 rounded-md mt-1">{JSON.stringify(rulesError, null, 2)}</pre>
+                    </CardContent>
+                </Card>
+            </div>
+
+
             <div className="flex items-center justify-between gap-4">
-                <h1 className="text-lg font-semibold md:text-2xl font-headline">Resident Directory</h1>
+                <h1 className="text-lg font-semibold md:text-2xl font-headline">Resident Directory <span className="text-sm font-normal text-muted-foreground ml-2">Diagnostic Version: 1.0</span></h1>
                 <div className="flex items-center gap-2 ml-auto">
                     <div className="relative flex-1 md:grow-0">
                       <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -411,3 +421,5 @@ export default function DirectoryPage() {
 
     return <DirectoryPageContents />;
 }
+
+    
