@@ -19,7 +19,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
-import { collection, addDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
 
@@ -63,13 +63,14 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
       return;
     }
 
+    // This payload is for display only. serverTimestamp() is a function that returns a special value.
     const payload = {
       name: formData.name,
       address: formData.address,
       email: formData.email,
       phone: formData.phone,
       avatar: `https://picsum.photos/seed/${encodeURIComponent(formData.name)}/100/100`,
-      createdAt: new Date().toISOString(),
+      createdAt: "serverTimestamp()", // Representation for display
     };
 
     setPayloadToShow(JSON.stringify(payload, null, 2));
@@ -144,7 +145,7 @@ export function AddMemberDialog({ open, onOpenChange }: AddMemberDialogProps) {
           <AlertDialogHeader>
             <AlertDialogTitle>Payload for Verification</AlertDialogTitle>
             <AlertDialogDescription>
-              This is the data that will be sent. The `createdAt` field is an ISO 8601 formatted string, a standard and reliable way to store dates.
+              This is the data payload that will be sent. The value `"serverTimestamp()"` represents a special instruction to Firestore to insert the current time on the server, ensuring accuracy. It is not a literal string.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <pre className="mt-2 w-full rounded-md bg-muted p-4">

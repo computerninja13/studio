@@ -138,14 +138,6 @@
         }
       },
       {
-        "path": "/directoryMembers/{memberId}",
-        "definition": {
-            "entityName": "DirectoryMember",
-            "schema": { "$ref": "#/backend/entities/DirectoryMember" },
-            "description": "Stores manually-added offline residents for the directory."
-        }
-      },
-      {
         "path": "/addresses/{addressId}",
         "definition": {
           "entityName": "Address",

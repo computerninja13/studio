@@ -116,7 +116,7 @@ function ResidentCardSkeleton() {
 function DirectoryPageContents() {
     const [searchTerm, setSearchTerm] = useState("");
     const [userToManage, setUserToManage] = useState<User | null>(null);
-    const [userToDelete, setUserToDelete] = useState<User | null>(null);
+    const [userToDelete, setUserToDelete] = useState<(User | ManualMember) | null>(null);
     const [isAddMemberDialogOpen, setIsAddMemberDialogOpen] = useState(false);
     
     const { firestore } = useFirebase();
@@ -136,39 +136,29 @@ function DirectoryPageContents() {
     const { data: manualMembers, isLoading: manualMembersLoading } = useCollection<ManualMember>(manualMembersQuery);
 
     const getCreatedAtDate = (createdAt: any): string => {
-        if (!createdAt) return '';
+        if (!createdAt) return 'Date unavailable';
+        
         // Handle Firestore Timestamp object
-        if (createdAt.seconds && typeof createdAt.toDate === 'function') {
+        if (typeof createdAt.toDate === 'function') {
             return createdAt.toDate().toLocaleDateString();
         }
-        // Handle ISO string
+
+        // Handle ISO string or other string formats
         if (typeof createdAt === 'string') {
             const date = new Date(createdAt);
             if (!isNaN(date.getTime())) {
                 return date.toLocaleDateString();
             }
         }
-        return 'Date unavailable';
+        
+        return 'Invalid Date';
     }
 
 
     const households = useMemo(() => {
-        const allMembers: User[] = [
+        const allMembers: (User | ManualMember)[] = [
             ...(approvedUsers || []),
-            ...((manualMembers || [])).map((mm): User => ({
-                id: mm.id,
-                name: mm.name,
-                address: mm.address,
-                email: mm.email || '',
-                phone: mm.phone || '',
-                avatar: mm.avatar || `https://picsum.photos/seed/${mm.id}/100/100`,
-                role: 'user',
-                approved: true,
-                providerId: 'manual', // Differentiator for offline members
-                createdAt: mm.createdAt,
-                notifications: { emailNotifications: false, notificationFrequency: "never" },
-                subscriptions: { newsletters: false, events: false, alerts: false },
-            }))
+            ...(manualMembers || [])
         ];
 
         if (!allMembers.length) return {};
@@ -180,11 +170,11 @@ function DirectoryPageContents() {
             }
             acc[address].push(member);
             return acc;
-        }, {} as Record<string, User[]>);
+        }, {} as Record<string, (User | ManualMember)[]>);
 
         const sortedAddresses = Object.keys(groupedByAddress).sort();
         
-        const sortedHouseholds: Record<string, User[]> = {};
+        const sortedHouseholds: Record<string, (User | ManualMember)[]> = {};
         for(const address of sortedAddresses) {
             sortedHouseholds[address] = groupedByAddress[address];
         }
@@ -192,7 +182,7 @@ function DirectoryPageContents() {
         if (!searchTerm) return sortedHouseholds;
 
         const lowercasedTerm = searchTerm.toLowerCase();
-        const filteredHouseholds: Record<string, User[]> = {};
+        const filteredHouseholds: Record<string, (User | ManualMember)[]> = {};
 
         for (const address in sortedHouseholds) {
             const membersInHousehold = sortedHouseholds[address];
@@ -223,7 +213,7 @@ function DirectoryPageContents() {
                 `"${res.email || ''}"`,
                 `"${res.phone || ''}"`,
                 `"${res.address || ''}"`,
-                `"${res.role}"`
+                `"${(res as User).role || 'user'}"`
             ].join(',')
         );
 
@@ -241,14 +231,15 @@ function DirectoryPageContents() {
         document.body.removeChild(link);
     };
 
-    const handleDeleteClick = (resident: User) => {
+    const handleDeleteClick = (resident: User | ManualMember) => {
         setUserToDelete(resident);
     };
 
     const confirmDelete = async () => {
         if (!userToDelete || !firestore) return;
 
-        const collectionName = userToDelete.providerId === 'manual' ? 'directoryMembers' : 'users';
+        const isManual = !('providerId' in userToDelete);
+        const collectionName = isManual ? 'directoryMembers' : 'users';
         const docRef = doc(firestore, collectionName, userToDelete.id);
 
         try {
@@ -327,7 +318,7 @@ function DirectoryPageContents() {
                                             <div className="space-y-0.5">
                                                 <div className="font-medium flex items-center gap-1.5">
                                                   {resident.name}
-                                                  {resident.role === 'admin' && <Badge variant="secondary" className="gap-1"><Shield className="h-3 w-3"/>Admin</Badge>}
+                                                  {'role' in resident && resident.role === 'admin' && <Badge variant="secondary" className="gap-1"><Shield className="h-3 w-3"/>Admin</Badge>}
                                                 </div>
                                                 {resident.email && !resident.email.includes('@placeholder.user') && <a href={`mailto:${resident.email}`} className="flex items-center gap-1.5 text-sm text-primary hover:underline">
                                                     <Mail className="w-3 h-3"/> {resident.email}
@@ -335,14 +326,14 @@ function DirectoryPageContents() {
                                                 {resident.phone && <a href={`tel:${resident.phone}`} className="flex items-center gap-1.5 text-sm text-primary hover:underline">
                                                     <Phone className="w-3 h-3"/> {resident.phone}
                                                 </a>}
-                                                {resident.createdAt && resident.providerId === 'manual' && <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                                {resident.createdAt && !('providerId' in resident) && <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                                                     <Calendar className="w-3 h-3"/> Member since {getCreatedAtDate(resident.createdAt)}
                                                 </div>}
                                             </div>
                                         </div>
-                                         {user && user.role === 'admin' && resident.providerId !== 'manual' && (
+                                         {user && user.role === 'admin' && 'providerId' in resident && resident.providerId !== 'manual' && (
                                             <div className="flex items-center justify-end gap-2">
-                                                <Button size="sm" variant="ghost" onClick={() => setUserToManage(resident)}>
+                                                <Button size="sm" variant="ghost" onClick={() => setUserToManage(resident as User)}>
                                                     <SettingsIcon className="mr-2 h-4 w-4"/>
                                                     Manage Role
                                                 </Button>
