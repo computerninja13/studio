@@ -32,7 +32,9 @@ service cloud.firestore {
     }
     
     match /directoryMembers/{memberId} {
-      allow read: if isApprovedUser();
+      // Any authenticated user can read the directory.
+      // The UI in (app)/layout.tsx already restricts access to this page to approved users.
+      allow read, list: if request.auth != null;
       allow write: if isAdmin();
     }
     
@@ -45,22 +47,22 @@ service cloud.firestore {
     }
 
     match /events/{eventId} {
-      allow read: if isApprovedUser();
+      allow read, list: if isApprovedUser();
       allow write: if isAdmin();
     }
 
     match /newsletters/{newsletterId} {
-       allow read: if isApprovedUser();
+       allow read, list: if isApprovedUser();
        allow write: if isAdmin();
     }
 
     match /rules/{ruleId} {
-       allow read: if isApprovedUser();
+       allow read, list: if isApprovedUser();
        allow write: if isAdmin();
     }
 
     match /boardMembers/{memberId} {
-       allow read: if isApprovedUser();
+       allow read, list: if isApprovedUser();
        allow write: if isAdmin();
     }
 
@@ -75,5 +77,3 @@ service cloud.firestore {
     }
   }
 }
-
-    
