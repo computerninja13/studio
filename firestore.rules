@@ -1,3 +1,3 @@
 
 // This file is no longer in use.
-// The active rules are now in firestore.new.rules as defined in firebase.json.
+// The active rules are now in firestore.latest.rules as defined in firebase.json.

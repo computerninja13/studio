@@ -16,7 +16,7 @@
     "runtime": "nodejs20"
   },
   "firestore": {
-    "rules": "firestore.new.rules"
+    "rules": "firestore.latest.rules"
   },
   "storage": {
     "rules": "storage.rules"
