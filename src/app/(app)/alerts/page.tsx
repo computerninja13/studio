@@ -37,6 +37,7 @@ import { useState, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
 import { useUser } from "@/context/user-context";
+import type { User as UserType } from "@/context/user-context";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { collection, addDoc, query, where, orderBy, doc, deleteDoc, serverTimestamp, Timestamp } from "firebase/firestore";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -85,6 +86,9 @@ function AlertsPageContents() {
   }, [firestore]);
 
   const { data: alerts, isLoading: alertsLoading } = useCollection<Alert>(alertsQuery);
+  
+  const usersQuery = useMemoFirebase(() => firestore ? collection(firestore, 'users') : null, [firestore]);
+  const { data: allUsers } = useCollection<UserType>(usersQuery);
 
   const handlePhotoChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -130,6 +134,28 @@ function AlertsPageContents() {
             approved: false,
             timestamp: serverTimestamp(),
         });
+        
+        if (allUsers) {
+            const admins = allUsers.filter(u => u.role === 'admin');
+            const adminEmails = admins.map(a => a.email);
+
+            if (adminEmails.length > 0) {
+                 await fetch('/api/send-email', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        to: adminEmails,
+                        subject: 'New Neighborhood Alert Pending Approval',
+                        html: `
+                            <h1>New Alert Submitted</h1>
+                            <p>A new alert titled "<strong>${newAlert.title}</strong>" has been submitted by <strong>${user.name}</strong> and is waiting for approval.</p>
+                            <p>Please visit the admin panel to review and publish it.</p>
+                            <a href="{{APP_BASE_URL}}/admin">Go to Admin Panel</a>
+                        `
+                    })
+                });
+            }
+        }
 
         toast({
             title: "Alert Submitted",
@@ -399,3 +425,5 @@ export default function AlertsPage() {
   // If this page renders, the user is guaranteed to be approved.
   return <AlertsPageContents />;
 }
+
+    

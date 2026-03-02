@@ -30,7 +30,7 @@ import { Label } from '@/components/ui/label';
 import { cn } from "@/lib/utils";
 import { useToast } from '@/hooks/use-toast';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
-import { useUser } from '@/context/user-context';
+import { useUser, type User } from '@/context/user-context';
 import {
   doc,
   setDoc,
@@ -87,6 +87,9 @@ export function PendingApprovalForm() {
     const addressesQuery = useMemoFirebase(() => firestore ? collection(firestore, 'addresses') : null, [firestore]);
     const { data: addressDocs, isLoading: addressesLoading } = useCollection(addressesQuery);
     
+    const usersQuery = useMemoFirebase(() => firestore ? collection(firestore, 'users') : null, [firestore]);
+    const { data: allUsers, isLoading: usersLoading } = useCollection<User>(usersQuery);
+    
     const availableAddresses = addressDocs?.map(doc => doc.id).sort() || [];
     
     const handleSubmitAddress = async () => {
@@ -106,18 +109,41 @@ export function PendingApprovalForm() {
             email: user.email,
             phone: phone,
             avatar: user.avatar || `https://picsum.photos/seed/${user.id}/100/100`,
-            role: 'user',
+            role: 'user' as 'user' | 'admin',
             providerId: user.providerId,
             address: selectedAddress,
             approved: false, // New users need approval
             requestDate: serverTimestamp(),
             createdAt: serverTimestamp(),
-            notifications: { emailNotifications: true, notificationFrequency: "immediately" },
+            notifications: { emailNotifications: true, notificationFrequency: "immediately" as 'immediately' | 'daily' | 'weekly' | 'never' },
             subscriptions: { newsletters: true, events: true, alerts: true },
         };
 
         try {
             await setDoc(userDocRef, newUserData, { merge: true });
+
+            if (allUsers) {
+                const admins = allUsers.filter(u => u.role === 'admin');
+                const adminEmails = admins.map(a => a.email);
+
+                if (adminEmails.length > 0) {
+                    await fetch('/api/send-email', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            to: adminEmails,
+                            subject: 'New Resident Request Pending Approval',
+                            html: `
+                                <h1>New Resident Request</h1>
+                                <p>A new resident, <strong>${newUserData.name}</strong> (${newUserData.email}), has requested to join the portal.</p>
+                                <p>Please visit the admin panel to approve or deny their request.</p>
+                                <a href="{{APP_BASE_URL}}/admin">Go to Admin Panel</a>
+                            `
+                        })
+                    });
+                }
+            }
+            
             toast({
                 title: "Request Sent!",
                 description: "Your request to join has been sent. You will be notified by email upon approval.",
@@ -130,7 +156,7 @@ export function PendingApprovalForm() {
         }
     };
     
-    const isPageLoading = isLoading || addressesLoading;
+    const isPageLoading = isLoading || addressesLoading || usersLoading;
 
     if (isPageLoading || !user) {
         return <PendingApprovalSkeleton />
@@ -214,3 +240,5 @@ export function PendingApprovalForm() {
     // Default state while processing or if user is approved and waiting for redirect
     return <PendingApprovalSkeleton />;
 }
+
+    
