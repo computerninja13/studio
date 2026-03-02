@@ -36,6 +36,10 @@ import {
   setDoc,
   collection,
   serverTimestamp,
+  query,
+  where,
+  getDocs,
+  writeBatch,
 } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -69,19 +73,83 @@ export function PendingApprovalForm() {
     const { user, isLoading } = useUser();
     const { toast } = useToast();
     const router = useRouter();
+    
+    const [isUpgrading, setIsUpgrading] = useState(false);
+    const [hasCheckedForUpgrade, setHasCheckedForUpgrade] = useState(false);
 
     useEffect(() => {
-        if (isLoading) return; // Wait until user status is resolved
+        if (isLoading) return;
 
         if (!user) {
-            // Not logged in, redirect to login page
             router.replace('/');
         } else if (user.approved) {
-            // Already approved, redirect to the dashboard
             router.replace('/dashboard');
         }
-        // If user exists but is not approved, this component will render the form.
     }, [isLoading, user, router]);
+    
+    useEffect(() => {
+        if (isLoading || !user || user.approved || !firestore || hasCheckedForUpgrade || !user.email) {
+            if (!isLoading && user && !hasCheckedForUpgrade) {
+                setHasCheckedForUpgrade(true);
+            }
+            return;
+        }
+
+        const checkForExistingManualMember = async () => {
+            setIsUpgrading(true);
+            const manualMembersRef = collection(firestore, 'manualMembers');
+            const q = query(manualMembersRef, where('email', '==', user.email));
+
+            try {
+                const querySnapshot = await getDocs(q);
+                if (!querySnapshot.empty) {
+                    const manualMemberDoc = querySnapshot.docs[0];
+                    const manualMemberData = manualMemberDoc.data();
+
+                    const userDocRef = doc(firestore, 'users', user.id);
+
+                    const newUserData = {
+                        id: user.id,
+                        name: user.name,
+                        email: user.email,
+                        phone: manualMemberData.phone || '',
+                        avatar: user.avatar,
+                        role: 'user',
+                        providerId: user.providerId,
+                        notifications: { emailNotifications: true, notificationFrequency: "immediately" },
+                        subscriptions: { newsletters: true, events: true, alerts: true },
+                        createdAt: serverTimestamp(),
+                        address: manualMemberData.address,
+                        approved: true,
+                        requestDate: serverTimestamp(),
+                    };
+
+                    const batch = writeBatch(firestore);
+                    batch.set(userDocRef, newUserData);
+                    batch.delete(manualMemberDoc.ref);
+                    await batch.commit();
+
+                    toast({
+                        title: "Welcome Back!",
+                        description: "We've linked your new login to your existing resident record and approved your account.",
+                    });
+                }
+            } catch (error) {
+                console.error("Error during account upgrade check:", error);
+                toast({
+                    title: "Upgrade Failed",
+                    description: "There was an error linking your new login. Please contact an admin.",
+                    variant: "destructive"
+                });
+            } finally {
+                setIsUpgrading(false);
+                setHasCheckedForUpgrade(true);
+            }
+        };
+
+        checkForExistingManualMember();
+    }, [user, isLoading, firestore, hasCheckedForUpgrade, toast]);
+
 
     const [phone, setPhone] = useState('');
     const [selectedAddress, setSelectedAddress] = useState("");
@@ -97,7 +165,6 @@ export function PendingApprovalForm() {
     const addressesQuery = useMemoFirebase(() => firestore ? collection(firestore, 'addresses') : null, [firestore]);
     const { data: addressDocs, isLoading: addressesLoading } = useCollection(addressesQuery);
     
-    // Correctly show all available addresses, don't filter by who has already registered.
     const availableAddresses = addressDocs?.map(doc => doc.id).sort() || [];
     
     const handleSubmitAddress = async () => {
@@ -133,8 +200,6 @@ export function PendingApprovalForm() {
                 title: "Request Sent!",
                 description: "Your request to join has been sent. You will be notified by email upon approval.",
             });
-            // The useUser hook will automatically update its state, causing this component to re-render
-            // and show the "Request Sent!" message.
         } catch (error) {
             console.error("Error creating user record:", error);
             toast({ title: "Submission Failed", description: "Could not submit your request. Please try again.", variant: "destructive" });
@@ -144,12 +209,11 @@ export function PendingApprovalForm() {
     };
     
     const isDataLoading = isLoading || addressesLoading;
-    if (isDataLoading || !user) { // Show skeleton while loading or before redirect
+    if (isDataLoading || !user || isUpgrading) {
         return <PendingApprovalSkeleton />
     }
     
-    // User has submitted a request and is waiting for approval
-    if ((user as any).isPending) {
+    if (user.address && !user.approved) {
       return (
           <Card className="w-full max-w-lg shadow-2xl text-center">
               <CardHeader>
@@ -167,8 +231,7 @@ export function PendingApprovalForm() {
       );
     }
     
-    // New user who needs to select their address
-    if (!user.approved && !(user as any).isPending) {
+    if (!user.approved && hasCheckedForUpgrade) {
         return (
           <Card className="w-full max-w-lg shadow-2xl">
               <CardHeader className="text-center">
@@ -222,6 +285,5 @@ export function PendingApprovalForm() {
         );
     }
     
-    // Fallback for the approved user case before the redirect effect kicks in
     return <PendingApprovalSkeleton />;
 }
