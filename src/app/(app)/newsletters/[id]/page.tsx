@@ -47,8 +47,7 @@ export default function NewsletterDetailPage() {
   const { toast } = useToast();
   const newsletterId = Array.isArray(params.id) ? params.id[0] : params.id;
 
-  const [metadata, setMetadata] = useState<Omit<Newsletter, 'pdfUrl'> | null>(null);
-  const [pdfData, setPdfData] = useState<string | null>(null);
+  const [newsletter, setNewsletter] = useState<Newsletter | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   
   useEffect(() => {
@@ -57,13 +56,9 @@ export default function NewsletterDetailPage() {
     const docRef = doc(firestore, 'newsletters', newsletterId);
     const unsubscribe = onSnapshot(docRef, (docSnap) => {
         if (docSnap.exists()) {
-            const fullData = docSnap.data() as Newsletter;
-            const { pdfUrl, ...meta } = fullData;
-            setMetadata({ ...meta, id: docSnap.id });
-            setPdfData(pdfUrl);
+            setNewsletter({ id: docSnap.id, ...docSnap.data() } as Newsletter);
         } else {
-            setMetadata(null);
-            setPdfData(null);
+            setNewsletter(null);
         }
         setIsLoading(false);
     }, (error) => {
@@ -75,37 +70,9 @@ export default function NewsletterDetailPage() {
     return () => unsubscribe();
   }, [firestore, newsletterId, toast]);
 
-  const dataUriToBlob = (dataUri: string) => {
-    try {
-      const [header, data] = dataUri.split(',');
-      if (!header || !data) throw new Error("Invalid data URI format");
-      const mime = header.match(/:(.*?);/)?.[1];
-      if (!mime) throw new Error("Could not determine MIME type from data URI");
-      const byteString = atob(data);
-      let n = byteString.length;
-      const u8arr = new Uint8Array(n);
-      while(n--){
-          u8arr[n] = byteString.charCodeAt(n);
-      }
-      return new Blob([u8arr], {type: mime});
-    } catch (e: any) {
-      console.error("Error converting data URI to Blob:", e);
-      toast({
-          title: "Corrupted PDF Data",
-          description: e.message || "Could not process the PDF data stored in the database.",
-          variant: "destructive",
-      });
-      return null;
-    }
-  }
-
   const handleViewPdf = () => {
-    if (!pdfData) return;
-    const blob = dataUriToBlob(pdfData);
-    if (!blob) return;
-
-    const url = URL.createObjectURL(blob);
-    const newWindow = window.open(url, '_blank', 'noopener,noreferrer');
+    if (!newsletter?.pdfUrl) return;
+    const newWindow = window.open(newsletter.pdfUrl, '_blank', 'noopener,noreferrer');
     if (!newWindow) {
       toast({
           title: "Pop-up Blocked",
@@ -113,34 +80,28 @@ export default function NewsletterDetailPage() {
           variant: "destructive",
       });
     }
-    setTimeout(() => URL.revokeObjectURL(url), 100);
   };
 
   const handleDownloadPdf = () => {
-    if (!pdfData || !metadata) return;
-    const blob = dataUriToBlob(pdfData);
-    if (!blob) return;
-
-    const url = URL.createObjectURL(blob);
+    if (!newsletter?.pdfUrl || !newsletter.name) return;
     const a = document.createElement('a');
-    a.href = url;
-    a.download = `${metadata.name || 'newsletter'}.pdf`;
+    a.href = newsletter.pdfUrl;
+    a.download = `${newsletter.name}.pdf`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    URL.revokeObjectURL(url);
   };
 
   if (isLoading) {
     return <NewsletterDetailSkeleton />;
   }
 
-  if (!metadata) {
+  if (!newsletter) {
     notFound();
   }
 
-  const name = metadata.name || "Untitled Newsletter";
-  const publishedDate = metadata.publishedDate;
+  const name = newsletter.name || "Untitled Newsletter";
+  const publishedDate = newsletter.publishedDate;
 
   let formattedDate = "Publication date not available";
   if (publishedDate) {
@@ -177,7 +138,7 @@ export default function NewsletterDetailPage() {
             </div>
         </CardHeader>
         <CardContent className="p-6 text-center">
-            {pdfData ? (
+            {newsletter.pdfUrl ? (
                 <div className="flex flex-col items-center justify-center h-full gap-4 py-16">
                     <FileText className="w-24 h-24 text-muted-foreground" />
                     <p className="text-muted-foreground max-w-md">This newsletter is available as a PDF. Click the button below to open it in a new tab or download it to your device.</p>

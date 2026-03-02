@@ -39,6 +39,7 @@ import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
 import { collection, query, where, doc, getDocs, orderBy, writeBatch, setDoc, deleteDoc, serverTimestamp, addDoc, getDoc } from "firebase/firestore";
+import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from "firebase/storage";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { User } from "@/context/user-context";
 import dynamic from 'next/dynamic';
@@ -50,7 +51,8 @@ const SunEditor = dynamic(() => import("suneditor-react"), {
 
 export default function AdminPage() {
   const { toast } = useToast();
-  const { firestore } = useFirebase();
+  const { firestore, firebaseApp } = useFirebase();
+  const storage = useMemo(() => firebaseApp ? getStorage(firebaseApp) : null, [firebaseApp]);
   const { user } = useUser();
   const router = useRouter();
   
@@ -444,7 +446,7 @@ export default function AdminPage() {
   };
 
   const handleSaveNewsletter = async () => {
-    if (!firestore) return;
+    if (!firestore || !storage) return;
 
     const isEditing = !!editingNewsletter;
     const dataToSave = newNewsletter;
@@ -460,12 +462,9 @@ export default function AdminPage() {
         let finalPdfUrl = isEditing ? editingNewsletter!.pdfUrl : "";
 
         if (newNewsletterPdf) {
-            finalPdfUrl = await new Promise((resolve, reject) => {
-                const reader = new FileReader();
-                reader.onload = () => resolve(reader.result as string);
-                reader.onerror = reject;
-                reader.readAsDataURL(newNewsletterPdf);
-            });
+            const pdfStorageRef = storageRef(storage, `newsletters/${docId}/${newNewsletterPdf.name}`);
+            await uploadBytes(pdfStorageRef, newNewsletterPdf);
+            finalPdfUrl = await getDownloadURL(pdfStorageRef);
         }
     
         const payload: Omit<Newsletter, 'id'> = {
@@ -503,36 +502,9 @@ export default function AdminPage() {
       await deleteDoc(doc(firestore, 'newsletters', newsletter.id));
       toast({ title: "Newsletter Deleted", description: "The newsletter has been removed.", variant: "destructive" });
   };
-  
-  const dataUriToBlob = (dataUri: string) => {
-    try {
-      const [header, data] = dataUri.split(',');
-      if (!header || !data) throw new Error("Invalid data URI format");
-      const mime = header.match(/:(.*?);/)?.[1];
-      if (!mime) throw new Error("Could not determine MIME type from data URI");
-      const byteString = atob(data);
-      let n = byteString.length;
-      const u8arr = new Uint8Array(n);
-      while(n--){
-          u8arr[n] = byteString.charCodeAt(n);
-      }
-      return new Blob([u8arr], {type: mime});
-    } catch (e: any) {
-      console.error("Error converting data URI to Blob:", e);
-      toast({
-          title: "Corrupted PDF Data",
-          description: e.message || "Could not process the PDF data stored in the database.",
-          variant: "destructive",
-      });
-      return null;
-    }
-  }
 
-  const handleViewPdf = (pdfDataUrl: string) => {
-    const blob = dataUriToBlob(pdfDataUrl);
-    if (!blob) return;
-    const url = URL.createObjectURL(blob);
-    const newWindow = window.open(url, '_blank', 'noopener,noreferrer');
+  const handleViewPdf = (pdfUrl: string) => {
+    const newWindow = window.open(pdfUrl, '_blank', 'noopener,noreferrer');
     if (!newWindow) {
       toast({
           title: "Pop-up Blocked",
@@ -540,21 +512,16 @@ export default function AdminPage() {
           variant: "destructive",
       });
     }
-    setTimeout(() => URL.revokeObjectURL(url), 100);
   };
   
-  const handleDownloadPdf = (pdfDataUrl: string, fileName: string) => {
-    const blob = dataUriToBlob(pdfDataUrl);
-    if (!blob) return;
-
-    const url = URL.createObjectURL(blob);
+  const handleDownloadPdf = (pdfUrl: string, fileName: string) => {
     const a = document.createElement('a');
-    a.href = url;
+    a.href = pdfUrl;
     a.download = `${fileName}.pdf`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    URL.revokeObjectURL(a.href);
   };
 
   const handleSendNewsletterNotification = async () => {
@@ -659,6 +626,17 @@ export default function AdminPage() {
     setEventToSend(null);
   };
 
+  const handleRemoveEventImage = () => {
+    if (editingEvent) {
+      const updatedEvent = { ...editingEvent, image: null };
+      setEditingEvent(updatedEvent);
+      setNewEvent(updatedEvent);
+    } else {
+      setNewEvent({ ...newEvent, image: null });
+    }
+  };
+
+
   const currentRuleData = editingRule || newRule;
   const setCurrentRuleData = (editingRule ? setEditingRule : setNewRule) as React.Dispatch<React.SetStateAction<any>>;
 
@@ -673,17 +651,6 @@ export default function AdminPage() {
   const setBoardMemberData = isEditingBoardMember ? setEditingBoardMember : setNewBoardMember as any;
   const getUserAddress = (userId: string) => approvedUsersForDropdown.find(u => u.id === userId)?.address || 'Unknown Address';
   
-  const handleRemoveEventImage = () => {
-    if (editingEvent) {
-      const updatedEvent = { ...editingEvent, image: null };
-      setEditingEvent(updatedEvent);
-      setNewEvent(updatedEvent);
-    } else {
-      setNewEvent({ ...newEvent, image: null });
-    }
-  };
-
-
   return (
     <div className="flex flex-col flex-1">
       <div className="flex items-center">
