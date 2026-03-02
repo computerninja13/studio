@@ -104,12 +104,14 @@ export function PendingApprovalForm() {
             }
             
             const manualMembersRef = collection(firestore, 'manualMembers');
-            const q = query(manualMembersRef, where('email', '==', user.email));
             
             try {
-                const querySnapshot = await getDocs(q);
-                if (!querySnapshot.empty) {
-                    const manualMemberDoc = querySnapshot.docs[0];
+                // Fetch all manual members and find a match on the client side.
+                // This avoids a query that requires a composite index.
+                const querySnapshot = await getDocs(manualMembersRef);
+                const manualMemberDoc = querySnapshot.docs.find(doc => doc.data().email === user.email);
+
+                if (manualMemberDoc) {
                     const manualData = manualMemberDoc.data();
                     
                     const userDocRef = doc(firestore, 'users', user.id);
