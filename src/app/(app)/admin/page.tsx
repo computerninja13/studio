@@ -1,4 +1,5 @@
 
+
 "use client"
 
 import Link from "next/link";
@@ -39,7 +40,7 @@ import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
 import { collection, query, where, doc, getDocs, orderBy, writeBatch, setDoc, deleteDoc, serverTimestamp, addDoc, getDoc } from "firebase/firestore";
-import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from "firebase/storage";
+import { getStorage, ref as storageRef, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { User } from "@/context/user-context";
 import dynamic from 'next/dynamic';
@@ -524,9 +525,29 @@ export default function AdminPage() {
   };
 
   const handleDeleteNewsletter = async (newsletter: Newsletter) => {
-      if (!firestore) return;
-      await deleteDoc(doc(firestore, 'newsletters', newsletter.id));
-      toast({ title: "Newsletter Deleted", description: "The newsletter has been removed.", variant: "destructive" });
+    if (!firestore || !storage) return;
+
+    try {
+        if (newsletter.pdfUrl) {
+            const fileRef = storageRef(storage, newsletter.pdfUrl);
+            await deleteObject(fileRef);
+        }
+        
+        await deleteDoc(doc(firestore, 'newsletters', newsletter.id));
+        
+        toast({ title: "Newsletter Deleted", description: "The newsletter and its file have been removed.", variant: "destructive" });
+
+    } catch (error: any) {
+        if (error.code === 'storage/object-not-found') {
+            // The file was already gone, but we should still delete the document.
+            console.warn("Storage file not found, proceeding to delete Firestore document.");
+            await deleteDoc(doc(firestore, 'newsletters', newsletter.id));
+            toast({ title: "Newsletter Deleted", description: "The newsletter record has been removed (file was already deleted).", variant: "destructive" });
+        } else {
+            console.error("Error deleting newsletter:", error);
+            toast({ title: "Deletion Failed", description: "Could not delete the newsletter. See console for details.", variant: "destructive" });
+        }
+    }
   };
 
   const handleViewPdf = (pdfUrl: string) => {
