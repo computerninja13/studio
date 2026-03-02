@@ -169,13 +169,14 @@ export default function AdminPage() {
         }),
       });
       if (!response.ok) {
-        throw new Error(`Server error: ${response.statusText}`);
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || `Server error: ${response.statusText}`);
       }
     } catch (error) {
       console.error('Failed to send email:', error);
       toast({
         title: "Email Failed",
-        description: "Could not send notification emails.",
+        description: error instanceof Error ? error.message : "Could not send notification emails.",
         variant: "destructive"
       });
     }
@@ -1449,5 +1450,7 @@ export default function AdminPage() {
     </div>
   );
 }
+
+    
 
     
