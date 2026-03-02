@@ -521,7 +521,6 @@ export default function AdminPage() {
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    URL.revokeObjectURL(a.href);
   };
 
   const handleSendNewsletterNotification = async () => {
@@ -1431,3 +1430,5 @@ export default function AdminPage() {
     </div>
   );
 }
+
+    
