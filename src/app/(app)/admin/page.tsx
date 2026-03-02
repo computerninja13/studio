@@ -166,10 +166,10 @@ export default function AdminPage() {
     if (!firestore) return;
     const userRef = doc(firestore, 'users', approval.id);
     setDoc(userRef, { approved: true }, { merge: true });
-
+    // The onUserApproved Cloud Function will send the email.
     toast({
       title: "User Approved",
-      description: `${approval.name} can now access the portal.`,
+      description: `${approval.name} can now access the portal. They will receive a welcome email shortly.`,
     });
   };
 
@@ -524,10 +524,16 @@ export default function AdminPage() {
   };
 
   const handleSendNewsletterNotification = async () => {
-    if (!newsletterToSend || !liveUsers) return;
+    if (!newsletterToSend || !firestore) return;
+    
+    await addDoc(collection(firestore, "notifications"), {
+        type: "newsletter",
+        id: newsletterToSend.id,
+    });
+    
     toast({
-        title: "Newsletter Published",
-        description: `"${newsletterToSend.name}" has been published.`,
+        title: "Notification Queued",
+        description: `An email for "${newsletterToSend.name}" will be sent to subscribers shortly.`,
     });
     setIsNotifyNewsletterDialogOpen(false);
     setNewsletterToSend(null);
@@ -616,10 +622,16 @@ export default function AdminPage() {
   };
   
   const handleSendEventNotification = async () => {
-    if (!eventToSend || !liveUsers) return;
+    if (!eventToSend || !firestore) return;
+    
+    await addDoc(collection(firestore, "notifications"), {
+        type: "event",
+        id: eventToSend.id,
+    });
+
     toast({
-        title: "Event Published",
-        description: `"${eventToSend.title}" has been published.`,
+        title: "Notification Queued",
+        description: `An email for "${eventToSend.title}" will be sent to subscribers shortly.`,
     });
     setIsNotifyEventDialogOpen(false);
     setEventToSend(null);
