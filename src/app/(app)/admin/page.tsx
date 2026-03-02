@@ -164,7 +164,7 @@ export default function AdminPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           to,
-          from: 'Silver Lake Portal <noreply@silverlakemi.com>',
+          from: 'Silver Lake Portal <onboarding@resend.dev>',
           subject,
           html,
         }),
@@ -1447,3 +1447,5 @@ export default function AdminPage() {
     </div>
   );
 }
+
+    
