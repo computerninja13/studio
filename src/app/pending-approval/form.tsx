@@ -73,9 +73,6 @@ export function PendingApprovalForm() {
     const { user, isLoading } = useUser();
     const { toast } = useToast();
     
-    const [isProcessing, setIsProcessing] = useState(true);
-    const [upgradeChecked, setUpgradeChecked] = useState(false);
-
     const [phone, setPhone] = useState('');
     const [selectedAddress, setSelectedAddress] = useState("");
     const [openAddressSelect, setOpenAddressSelect] = useState(false);
@@ -86,79 +83,6 @@ export function PendingApprovalForm() {
             setPhone(user.phone);
         }
     }, [user?.phone]);
-
-    useEffect(() => {
-        if (isLoading || !user || !firestore || upgradeChecked) {
-            if (!isLoading) {
-                setIsProcessing(false);
-            }
-            return;
-        }
-
-        const checkForUpgrade = async () => {
-            if (!user.email) {
-                setUpgradeChecked(true);
-                setIsProcessing(false);
-                return;
-            }
-            
-            const manualMembersRef = collection(firestore, 'manualMembers');
-            
-            try {
-                const q = query(manualMembersRef, where("email", "==", user.email));
-                const querySnapshot = await getDocs(q);
-
-                if (!querySnapshot.empty) {
-                    const manualMemberDoc = querySnapshot.docs[0];
-                    const manualData = manualMemberDoc.data();
-                    
-                    const userDocRef = doc(firestore, 'users', user.id);
-                    
-                    const userData = {
-                        id: user.id,
-                        name: user.name,
-                        email: user.email,
-                        phone: manualData.phone || user.phone || '',
-                        avatar: user.avatar || `https://picsum.photos/seed/${user.id}/100/100`,
-                        role: 'user',
-                        providerId: user.providerId,
-                        address: manualData.address,
-                        approved: true, // Auto-approve
-                        requestDate: serverTimestamp(),
-                        createdAt: serverTimestamp(),
-                        notifications: { emailNotifications: true, notificationFrequency: "immediately" },
-                        subscriptions: { newsletters: true, events: true, alerts: true },
-                    };
-
-                    const batch = writeBatch(firestore);
-                    batch.set(userDocRef, userData);
-                    batch.delete(manualMemberDoc.ref);
-                    
-                    await batch.commit();
-                    
-                    toast({
-                        title: "Welcome Back!",
-                        description: "We've linked your new login to your existing resident record.",
-                    });
-                    // The user state will update automatically via onSnapshot,
-                    // and the AppGatekeeper will handle the redirect.
-                }
-            } catch (error) {
-                console.error("Error during account upgrade:", error);
-                toast({
-                    title: "Upgrade Failed",
-                    description: "There was an error checking for an existing record.",
-                    variant: "destructive",
-                });
-            } finally {
-                setUpgradeChecked(true);
-                setIsProcessing(false);
-            }
-        };
-
-        checkForUpgrade();
-
-    }, [isLoading, user, firestore, upgradeChecked, toast]);
 
     const addressesQuery = useMemoFirebase(() => firestore ? collection(firestore, 'addresses') : null, [firestore]);
     const { data: addressDocs, isLoading: addressesLoading } = useCollection(addressesQuery);
@@ -206,7 +130,7 @@ export function PendingApprovalForm() {
         }
     };
     
-    const isPageLoading = isLoading || isProcessing || addressesLoading;
+    const isPageLoading = isLoading || addressesLoading;
 
     if (isPageLoading || !user) {
         return <PendingApprovalSkeleton />
@@ -232,8 +156,8 @@ export function PendingApprovalForm() {
       );
     }
     
-    // Only show form if upgrade check is done AND user isn't approved/pending
-    if (upgradeChecked && !user.approved && !user.address) {
+    // Only show form if user isn't approved/pending
+    if (!user.approved && !user.address) {
         return (
           <Card className="w-full max-w-lg shadow-2xl">
               <CardHeader className="text-center">
