@@ -112,8 +112,8 @@ export function PendingApprovalForm() {
                         id: user.id,
                         name: user.name,
                         email: user.email,
-                        phone: manualMemberData.phone || '',
-                        avatar: user.avatar,
+                        phone: manualMemberData.phone || user.phone || '',
+                        avatar: user.avatar || `https://picsum.photos/seed/${user.id}/100/100`,
                         role: 'user',
                         providerId: user.providerId,
                         notifications: { emailNotifications: true, notificationFrequency: "immediately" },
@@ -133,6 +133,12 @@ export function PendingApprovalForm() {
                         title: "Welcome Back!",
                         description: "We've linked your new login to your existing resident record and approved your account.",
                     });
+
+                    router.replace('/dashboard');
+                    return;
+
+                } else {
+                  setHasCheckedForUpgrade(true);
                 }
             } catch (error) {
                 console.error("Error during account upgrade check:", error);
@@ -141,14 +147,14 @@ export function PendingApprovalForm() {
                     description: "There was an error linking your new login. Please contact an admin.",
                     variant: "destructive"
                 });
+                setHasCheckedForUpgrade(true);
             } finally {
                 setIsUpgrading(false);
-                setHasCheckedForUpgrade(true);
             }
         };
 
         checkForExistingManualMember();
-    }, [user, isLoading, firestore, hasCheckedForUpgrade, toast]);
+    }, [user, isLoading, firestore, hasCheckedForUpgrade, router, toast]);
 
 
     const [phone, setPhone] = useState('');
@@ -208,8 +214,9 @@ export function PendingApprovalForm() {
         }
     };
     
-    const isDataLoading = isLoading || addressesLoading;
-    if (isDataLoading || !user || isUpgrading) {
+    const isDataLoading = isLoading || addressesLoading || isUpgrading;
+
+    if (isDataLoading || !user) {
         return <PendingApprovalSkeleton />
     }
     
@@ -231,7 +238,7 @@ export function PendingApprovalForm() {
       );
     }
     
-    if (!user.approved && hasCheckedForUpgrade) {
+    if (hasCheckedForUpgrade && !user.approved) {
         return (
           <Card className="w-full max-w-lg shadow-2xl">
               <CardHeader className="text-center">
