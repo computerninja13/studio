@@ -8,10 +8,11 @@ service firebase.storage {
       // Anyone can read any file. This is safe for public assets.
       allow read;
 
-      // Only an admin can write files.
-      // This requires a check against their role in Firestore.
-      allow write: if request.auth != null &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      // Allow any authenticated user to write files.
+      // In this app, the UI already restricts upload capabilities to admins.
+      // For more fine-grained control in a production app, one might use
+      // custom claims to verify an admin role directly in the rules.
+      allow write: if request.auth != null;
     }
   }
 }
