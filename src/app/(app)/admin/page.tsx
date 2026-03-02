@@ -110,6 +110,7 @@ export default function AdminPage() {
     imageHint: "event photo",
   };
   const [newEvent, setNewEvent] = useState<Omit<Event, 'id'>>(initialNewEventState);
+  const [itemToNotify, setItemToNotify] = useState<{ type: 'newsletter' | 'event', data: any } | null>(null);
 
   // Firestore Queries
   const pendingAlertsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, "alerts"), where("approved", "==", false), orderBy("timestamp", "desc")) : null, [firestore]);
@@ -156,13 +157,47 @@ export default function AdminPage() {
     });
   }, [liveBoardMembers, liveUsers]);
 
-  const handleApprove = (approval: User) => {
+  const handleSendEmail = async ({ to, subject, html }: { to: string[], subject: string, html: string }) => {
+    try {
+      await fetch('/api/send-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          to,
+          from: 'Silver Lake Portal <noreply@silverlakemi.com>',
+          subject,
+          html,
+        }),
+      });
+    } catch (error) {
+      console.error('Failed to send email:', error);
+      toast({
+        title: "Email Failed",
+        description: "Could not send notification emails.",
+        variant: "destructive"
+      });
+    }
+  };
+  
+  const handleApprove = async (approval: User) => {
     if (!firestore) return;
     const userRef = doc(firestore, 'users', approval.id);
-    setDoc(userRef, { approved: true }, { merge: true });
+    await setDoc(userRef, { approved: true }, { merge: true });
+
     toast({
       title: "User Approved",
       description: `${approval.name} can now access the portal.`,
+    });
+    
+    await handleSendEmail({
+        to: [approval.email],
+        subject: "Your Silver Lake Portal Account is Approved!",
+        html: `
+            <h1>Welcome to the Silver Lake Portal!</h1>
+            <p>Hi ${approval.name},</p>
+            <p>Your account has been approved by an administrator. You can now log in and access all the features of the neighborhood portal.</p>
+            <a href="${window.location.origin}">Click here to log in</a>
+        `,
     });
   };
 
@@ -475,6 +510,7 @@ export default function AdminPage() {
         });
     
         closeNewsletterDialog();
+        setItemToNotify({ type: 'newsletter', data: { ...payload, id: docId } });
     
     } catch (error: any) {
         console.error("Error saving newsletter:", error);
@@ -571,11 +607,14 @@ export default function AdminPage() {
         const eventRef = doc(firestore, 'events', editingEvent.id);
         await setDoc(eventRef, payload, { merge: true });
         toast({ title: "Event Updated", description: "The event has been successfully updated." });
+        closeEventDialog();
+        setItemToNotify({ type: 'event', data: { ...payload, id: editingEvent.id } });
       } else {
         const docRef = await addDoc(collection(firestore, 'events'), payload);
         toast({ title: "Event Added", description: "The new event has been successfully created." });
+        closeEventDialog();
+        setItemToNotify({ type: 'event', data: { ...payload, id: docRef.id } });
       }
-      closeEventDialog();
     } catch (error) {
       console.error("Failed to save event:", error);
       toast({ title: "Save Failed", description: "Could not save the event. Please try again.", variant: "destructive" });
@@ -598,6 +637,46 @@ export default function AdminPage() {
     }
   };
 
+  const handleConfirmNotification = async () => {
+    if (!itemToNotify || !liveUsers) return;
+
+    const { type, data } = itemToNotify;
+    let subject = '';
+    let html = '';
+    let userList: User[] = [];
+
+    if (type === 'newsletter') {
+      subject = `New Newsletter Published: ${data.name}`;
+      html = `<h1>A new newsletter has been published!</h1><p>The "${data.name}" newsletter is now available. <a href="${window.location.origin}/newsletters/${data.id}">Click here to view it.</a></p>`;
+      userList = liveUsers.filter(u => u.subscriptions.newsletters);
+    } else if (type === 'event') {
+      subject = `New Event: ${data.title}`;
+      html = `<h1>A new event has been scheduled!</h1><p>Join us for "${data.title}" on ${data.date} at ${data.time}. <a href="${window.location.origin}/events/${data.id}">Click here for details.</a></p>`;
+      userList = liveUsers.filter(u => u.subscriptions.events);
+    }
+
+    const recipientEmails = userList.map(u => u.email);
+
+    if (recipientEmails.length > 0) {
+        await handleSendEmail({
+            to: recipientEmails,
+            subject,
+            html,
+        });
+        toast({
+            title: "Notifications Sent",
+            description: `Sent notifications to ${recipientEmails.length} subscribed residents.`,
+        });
+    } else {
+        toast({
+            title: "No Subscribers",
+            description: `No residents are currently subscribed to ${type} notifications.`,
+        });
+    }
+
+    setItemToNotify(null);
+  };
+
 
   const currentRuleData = editingRule || newRule;
   const setCurrentRuleData = (editingRule ? setEditingRule : setNewRule) as React.Dispatch<React.SetStateAction<any>>;
@@ -615,6 +694,21 @@ export default function AdminPage() {
   
   return (
     <div className="flex flex-col flex-1">
+      <AlertDialog open={!!itemToNotify} onOpenChange={() => setItemToNotify(null)}>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle>Notify Subscribers?</AlertDialogTitle>
+                <AlertDialogDescription>
+                    Do you want to send an email notification to all subscribed residents about this new {itemToNotify?.type}?
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel>No, Don't Send</AlertDialogCancel>
+                <AlertDialogAction onClick={handleConfirmNotification}>Yes, Notify Subscribers</AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <div className="flex items-center">
           <h1 className="text-lg font-semibold md:text-2xl font-headline">Admin Panel</h1>
       </div>
