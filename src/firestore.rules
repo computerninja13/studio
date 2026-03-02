@@ -1,9 +1,0 @@
-
-rules_version = '2';
-
-service cloud.firestore {
-  match /databases/{database}/documents {
-    // This file is intentionally left empty.
-    // See firestore.rules for active rules as defined in firebase.json.
-  }
-}
