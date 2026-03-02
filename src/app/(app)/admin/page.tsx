@@ -97,9 +97,6 @@ export default function AdminPage() {
   const [newNewsletter, setNewNewsletter] = useState<Omit<Newsletter, 'id'>>(initialNewNewsletterState as Newsletter);
   const [newNewsletterPdf, setNewNewsletterPdf] = useState<File | null>(null);
   const [isSubmittingNewsletter, setIsSubmittingNewsletter] = useState(false);
-
-  const [isNotifyNewsletterDialogOpen, setIsNotifyNewsletterDialogOpen] = useState(false);
-  const [newsletterToSend, setNewsletterToSend] = useState<Newsletter | null>(null);
   
   const [isEventDialogOpen, setIsEventDialogOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<Event | null>(null);
@@ -113,9 +110,6 @@ export default function AdminPage() {
     imageHint: "event photo",
   };
   const [newEvent, setNewEvent] = useState<Omit<Event, 'id'>>(initialNewEventState);
-  
-  const [isNotifyEventDialogOpen, setIsNotifyEventDialogOpen] = useState(false);
-  const [eventToSend, setEventToSend] = useState<Event | null>(null);
 
   // Firestore Queries
   const pendingAlertsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, "alerts"), where("approved", "==", false), orderBy("timestamp", "desc")) : null, [firestore]);
@@ -166,10 +160,9 @@ export default function AdminPage() {
     if (!firestore) return;
     const userRef = doc(firestore, 'users', approval.id);
     setDoc(userRef, { approved: true }, { merge: true });
-    // The onUserApproved Cloud Function will send the email.
     toast({
       title: "User Approved",
-      description: `${approval.name} can now access the portal. They will receive a welcome email shortly.`,
+      description: `${approval.name} can now access the portal.`,
     });
   };
 
@@ -476,8 +469,6 @@ export default function AdminPage() {
         const newsletterDocRef = doc(firestore, 'newsletters', docId);
         await setDoc(newsletterDocRef, payload, { merge: true });
     
-        const finalNewsletterData: Newsletter = { ...payload, id: docId };
-    
         toast({
           title: isEditing ? "Newsletter Updated" : "Newsletter Added",
           description: `The newsletter has been successfully ${isEditing ? 'updated' : 'saved'}.`,
@@ -485,10 +476,6 @@ export default function AdminPage() {
     
         closeNewsletterDialog();
     
-        if (!isEditing) {
-          setNewsletterToSend(finalNewsletterData);
-          setIsNotifyNewsletterDialogOpen(true);
-        }
     } catch (error: any) {
         console.error("Error saving newsletter:", error);
         toast({ title: "Save Failed", description: "Could not save the newsletter. Please try again.", variant: "destructive" });
@@ -521,22 +508,6 @@ export default function AdminPage() {
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-  };
-
-  const handleSendNewsletterNotification = async () => {
-    if (!newsletterToSend || !firestore) return;
-    
-    await addDoc(collection(firestore, "notifications"), {
-        type: "newsletter",
-        id: newsletterToSend.id,
-    });
-    
-    toast({
-        title: "Notification Queued",
-        description: `An email for "${newsletterToSend.name}" will be sent to subscribers shortly.`,
-    });
-    setIsNotifyNewsletterDialogOpen(false);
-    setNewsletterToSend(null);
   };
 
   const openEventDialog = (event?: Event) => {
@@ -603,10 +574,6 @@ export default function AdminPage() {
       } else {
         const docRef = await addDoc(collection(firestore, 'events'), payload);
         toast({ title: "Event Added", description: "The new event has been successfully created." });
-        
-        const newEventForNotification: Event = { ...payload, id: docRef.id };
-        setEventToSend(newEventForNotification);
-        setIsNotifyEventDialogOpen(true);
       }
       closeEventDialog();
     } catch (error) {
@@ -621,22 +588,6 @@ export default function AdminPage() {
     toast({ title: "Event Deleted", description: "The event has been removed.", variant: "destructive" });
   };
   
-  const handleSendEventNotification = async () => {
-    if (!eventToSend || !firestore) return;
-    
-    await addDoc(collection(firestore, "notifications"), {
-        type: "event",
-        id: eventToSend.id,
-    });
-
-    toast({
-        title: "Notification Queued",
-        description: `An email for "${eventToSend.title}" will be sent to subscribers shortly.`,
-    });
-    setIsNotifyEventDialogOpen(false);
-    setEventToSend(null);
-  };
-
   const handleRemoveEventImage = () => {
     if (editingEvent) {
       const updatedEvent = { ...editingEvent, image: null };
@@ -866,27 +817,6 @@ export default function AdminPage() {
                       </DialogContent>
                   </Dialog>
 
-                  <Dialog open={isNotifyNewsletterDialogOpen} onOpenChange={setIsNotifyNewsletterDialogOpen}>
-                      <DialogContent>
-                          <DialogHeader>
-                              <DialogTitle>Newsletter Added!</DialogTitle>
-                              <DialogDescription>
-                                  Would you like to send an email notification to all subscribed residents about this new newsletter?
-                              </DialogDescription>
-                          </DialogHeader>
-                          <DialogFooter>
-                              <Button variant="outline" onClick={() => {
-                                  toast({ title: "Newsletter Published", description: "The new newsletter has been saved." });
-                                  setIsNotifyNewsletterDialogOpen(false);
-                                  setNewsletterToSend(null);
-                              }}>
-                                  No, just publish
-                              </Button>
-                              <Button onClick={handleSendNewsletterNotification}>Yes, notify subscribers</Button>
-                          </DialogFooter>
-                      </DialogContent>
-                  </Dialog>
-
                   <Table>
                       <TableHeader>
                           <TableRow>
@@ -1029,26 +959,7 @@ export default function AdminPage() {
                         </DialogFooter>
                     </DialogContent>
                 </Dialog>
-                <Dialog open={isNotifyEventDialogOpen} onOpenChange={setIsNotifyEventDialogOpen}>
-                    <DialogContent>
-                        <DialogHeader>
-                            <DialogTitle>Event Added!</DialogTitle>
-                            <DialogDescription>
-                                Would you like to send an email notification to all subscribed residents about this new event?
-                            </DialogDescription>
-                        </DialogHeader>
-                        <DialogFooter>
-                            <Button variant="outline" onClick={() => {
-                                toast({ title: "Event Published", description: "The new event has been saved." });
-                                setIsNotifyEventDialogOpen(false);
-                                setEventToSend(null);
-                            }}>
-                                No, just publish
-                            </Button>
-                            <Button onClick={handleSendEventNotification}>Yes, notify subscribers</Button>
-                        </DialogFooter>
-                    </DialogContent>
-                </Dialog>
+
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -1442,5 +1353,3 @@ export default function AdminPage() {
     </div>
   );
 }
-
-    

@@ -83,12 +83,5 @@ service cloud.firestore {
       // An admin or the original author can delete an alert.
       allow delete: if request.auth != null && (isAdmin() || resource.data.authorId == request.auth.uid);
     }
-
-    match /notifications/{notificationId} {
-        // Only admins can create notification requests.
-        allow create: if request.auth != null && isAdmin();
-        // The cloud function will delete the notification, so no other client access is needed.
-        allow read, update, delete: if false;
-    }
   }
 }

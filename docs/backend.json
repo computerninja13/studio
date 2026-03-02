@@ -133,17 +133,6 @@
          "responsibilities": { "type": "array", "items": { "type": "string" } }
        },
        "required": ["userId", "primaryMember", "district"]
-    },
-    "Notification": {
-       "$schema": "http://json-schema.org/draft-07/schema#",
-       "title": "Notification",
-       "type": "object",
-       "description": "Represents a request to send a mass email notification, processed by a Cloud Function.",
-       "properties": {
-         "type": { "type": "string", "enum": ["newsletter", "event"], "description": "The type of content to notify about." },
-         "id": { "type": "string", "description": "The ID of the newsletter or event document." }
-       },
-       "required": ["type", "id"]
     }
   },
   "auth": {
@@ -226,14 +215,6 @@
             "entityName": "BoardMember",
             "schema": { "$ref": "#/backend/entities/BoardMember" },
             "description": "Stores information about board members."
-        }
-      },
-       {
-        "path": "/notifications/{notificationId}",
-        "definition": {
-            "entityName": "Notification",
-            "schema": { "$ref": "#/backend/entities/Notification" },
-            "description": "A queue for sending batch email notifications via a Cloud Function."
         }
       }
     ]
