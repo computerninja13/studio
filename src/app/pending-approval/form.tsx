@@ -78,20 +78,20 @@ export function PendingApprovalForm() {
     const [hasCheckedForUpgrade, setHasCheckedForUpgrade] = useState(false);
 
     useEffect(() => {
-        if (isLoading) return;
-
-        if (!user) {
-            router.replace('/');
-        } else if (user.approved) {
-            router.replace('/dashboard');
+        // Wait until we have all the necessary info.
+        if (isLoading || !user || !firestore || hasCheckedForUpgrade) {
+            return;
         }
-    }, [isLoading, user, router]);
-    
-    useEffect(() => {
-        if (isLoading || !user || user.approved || !firestore || hasCheckedForUpgrade || !user.email) {
-            if (!isLoading && user && !hasCheckedForUpgrade) {
-                setHasCheckedForUpgrade(true);
-            }
+
+        // If user is already approved (e.g. they hit the back button), send them to the dashboard.
+        if (user.approved) {
+            router.replace('/dashboard');
+            return;
+        }
+        
+        // If user doesn't have an email, we can't check for an upgrade.
+        if (!user.email) {
+            setHasCheckedForUpgrade(true);
             return;
         }
 
@@ -103,9 +103,9 @@ export function PendingApprovalForm() {
             try {
                 const querySnapshot = await getDocs(q);
                 if (!querySnapshot.empty) {
+                    // Account Upgrade Path
                     const manualMemberDoc = querySnapshot.docs[0];
                     const manualMemberData = manualMemberDoc.data();
-
                     const userDocRef = doc(firestore, 'users', user.id);
 
                     const newUserData = {
@@ -120,13 +120,13 @@ export function PendingApprovalForm() {
                         subscriptions: { newsletters: true, events: true, alerts: true },
                         createdAt: serverTimestamp(),
                         address: manualMemberData.address,
-                        approved: true,
+                        approved: true, // Auto-approve the user
                         requestDate: serverTimestamp(),
                     };
 
                     const batch = writeBatch(firestore);
-                    batch.set(userDocRef, newUserData);
-                    batch.delete(manualMemberDoc.ref);
+                    batch.set(userDocRef, newUserData); // Create the full user record
+                    batch.delete(manualMemberDoc.ref); // Delete the old manual record
                     await batch.commit();
 
                     toast({
@@ -134,20 +134,21 @@ export function PendingApprovalForm() {
                         description: "We've linked your new login to your existing resident record and approved your account.",
                     });
 
+                    // Redirect immediately to the dashboard.
                     router.replace('/dashboard');
-                    return;
 
                 } else {
+                  // New User Path: No existing manual account found.
                   setHasCheckedForUpgrade(true);
                 }
             } catch (error) {
                 console.error("Error during account upgrade check:", error);
                 toast({
-                    title: "Upgrade Failed",
-                    description: "There was an error linking your new login. Please contact an admin.",
+                    title: "Upgrade Check Failed",
+                    description: "There was an error checking for an existing record. Please contact an admin if this persists.",
                     variant: "destructive"
                 });
-                setHasCheckedForUpgrade(true);
+                setHasCheckedForUpgrade(true); // Proceed to the form even if check fails
             } finally {
                 setIsUpgrading(false);
             }
