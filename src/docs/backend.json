@@ -42,12 +42,15 @@
       "type": "object",
       "description": "Represents a resident added manually by an admin, who does not have a login.",
       "properties": {
+        "id": { "type": "string", "description": "Unique identifier for the ManualMember entity." },
         "name": { "type": "string" },
         "address": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "phone": { "type": "string" },
         "role": { "type": "string", "enum": ["user"] },
         "providerId": { "type": "string", "enum": ["manual"] }
       },
-      "required": ["name", "address", "role", "providerId"]
+      "required": ["id", "name", "address", "role", "providerId"]
     },
     "Address": {
       "$schema": "http://json-schema.org/draft-07/schema#",

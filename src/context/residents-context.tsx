@@ -23,6 +23,8 @@ export type ManualMember = {
     id: string;
     name: string;
     address: string;
+    email?: string;
+    phone?: string;
     role: 'user';
     providerId: 'manual';
 };

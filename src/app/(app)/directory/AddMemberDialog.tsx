@@ -16,21 +16,27 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { useFirebase } from '@/firebase';
 import { collection, addDoc } from 'firebase/firestore';
-import { Loader2 } from 'lucide-react';
+import { Check, ChevronsUpDown, Loader2 } from 'lucide-react';
 import type { ManualMember } from '@/context/residents-context';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { cn } from '@/lib/utils';
 
-export function AddMemberDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+export function AddMemberDialog({ open, onOpenChange, addresses }: { open: boolean; onOpenChange: (open: boolean) => void, addresses: string[] }) {
     const [name, setName] = useState('');
-    const [address, setAddress] = useState('');
+    const [selectedAddress, setSelectedAddress] = useState('');
+    const [email, setEmail] = useState('');
+    const [phone, setPhone] = useState('');
+    const [openAddressSelect, setOpenAddressSelect] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const { firestore } = useFirebase();
     const { toast } = useToast();
 
     const handleAddMember = async () => {
-        if (!name || !address) {
+        if (!name || !selectedAddress) {
             toast({
                 title: "Missing Information",
-                description: "Please provide a name and address.",
+                description: "Please provide a name and select an address.",
                 variant: "destructive"
             });
             return;
@@ -49,7 +55,9 @@ export function AddMemberDialog({ open, onOpenChange }: { open: boolean; onOpenC
         try {
             const newMember: Omit<ManualMember, 'id'> = {
                 name,
-                address,
+                address: selectedAddress,
+                email: email || undefined,
+                phone: phone || undefined,
                 role: 'user',
                 providerId: 'manual',
             };
@@ -73,7 +81,9 @@ export function AddMemberDialog({ open, onOpenChange }: { open: boolean; onOpenC
 
     const closeDialog = () => {
         setName('');
-        setAddress('');
+        setSelectedAddress('');
+        setEmail('');
+        setPhone('');
         onOpenChange(false);
     };
 
@@ -97,12 +107,50 @@ export function AddMemberDialog({ open, onOpenChange }: { open: boolean; onOpenC
                         />
                     </div>
                     <div className="space-y-2">
-                        <Label htmlFor="address">Address</Label>
+                      <Label>Address</Label>
+                      <Popover open={openAddressSelect} onOpenChange={setOpenAddressSelect}>
+                          <PopoverTrigger asChild>
+                          <Button variant="outline" role="combobox" className="w-full justify-between">
+                              {selectedAddress ? selectedAddress : "Select address..."}
+                              <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                          </Button>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0">
+                          <Command>
+                              <CommandInput placeholder="Search address..." />
+                              <CommandList>
+                              <CommandEmpty>No available addresses found.</CommandEmpty>
+                              <CommandGroup>
+                                  {addresses.map((address) => (
+                                  <CommandItem key={address} value={address} onSelect={(currentValue) => { setSelectedAddress(currentValue); setOpenAddressSelect(false); }}>
+                                      <Check className={cn("mr-2 h-4 w-4", selectedAddress === address ? "opacity-100" : "opacity-0")}/>
+                                      {address}
+                                  </CommandItem>
+                                  ))}
+                              </CommandGroup>
+                              </CommandList>
+                          </Command>
+                          </PopoverContent>
+                      </Popover>
+                    </div>
+                     <div className="space-y-2">
+                        <Label htmlFor="email">Email (Optional)</Label>
                         <Input
-                            id="address"
-                            value={address}
-                            onChange={(e) => setAddress(e.target.value)}
-                            placeholder="123 Main Street"
+                            id="email"
+                            type="email"
+                            value={email}
+                            onChange={(e) => setEmail(e.target.value)}
+                            placeholder="name@example.com"
+                        />
+                    </div>
+                     <div className="space-y-2">
+                        <Label htmlFor="phone">Phone (Optional)</Label>
+                        <Input
+                            id="phone"
+                            type="tel"
+                            value={phone}
+                            onChange={(e) => setPhone(e.target.value)}
+                            placeholder="(555) 555-5555"
                         />
                     </div>
                 </div>
