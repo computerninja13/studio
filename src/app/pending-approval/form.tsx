@@ -72,91 +72,9 @@ export function PendingApprovalForm() {
     const { firestore } = useFirebase();
     const { user, isLoading } = useUser();
     const { toast } = useToast();
-    const router = useRouter();
     
-    const [isUpgrading, setIsUpgrading] = useState(false);
-    const [hasCheckedForUpgrade, setHasCheckedForUpgrade] = useState(false);
-
-    useEffect(() => {
-        // Wait until we have all the necessary info.
-        if (isLoading || !user || !firestore || hasCheckedForUpgrade) {
-            return;
-        }
-
-        // If user is already approved (e.g. they hit the back button), send them to the dashboard.
-        if (user.approved) {
-            router.replace('/dashboard');
-            return;
-        }
-        
-        // If user doesn't have an email, we can't check for an upgrade.
-        if (!user.email) {
-            setHasCheckedForUpgrade(true);
-            return;
-        }
-
-        const checkForExistingManualMember = async () => {
-            setIsUpgrading(true);
-            const manualMembersRef = collection(firestore, 'manualMembers');
-            const q = query(manualMembersRef, where('email', '==', user.email));
-
-            try {
-                const querySnapshot = await getDocs(q);
-                if (!querySnapshot.empty) {
-                    // Account Upgrade Path
-                    const manualMemberDoc = querySnapshot.docs[0];
-                    const manualMemberData = manualMemberDoc.data();
-                    const userDocRef = doc(firestore, 'users', user.id);
-
-                    const newUserData = {
-                        id: user.id,
-                        name: user.name,
-                        email: user.email,
-                        phone: manualMemberData.phone || user.phone || '',
-                        avatar: user.avatar || `https://picsum.photos/seed/${user.id}/100/100`,
-                        role: 'user',
-                        providerId: user.providerId,
-                        notifications: { emailNotifications: true, notificationFrequency: "immediately" },
-                        subscriptions: { newsletters: true, events: true, alerts: true },
-                        createdAt: serverTimestamp(),
-                        address: manualMemberData.address,
-                        approved: true, // Auto-approve the user
-                        requestDate: serverTimestamp(),
-                    };
-
-                    const batch = writeBatch(firestore);
-                    batch.set(userDocRef, newUserData); // Create the full user record
-                    batch.delete(manualMemberDoc.ref); // Delete the old manual record
-                    await batch.commit();
-
-                    toast({
-                        title: "Welcome Back!",
-                        description: "We've linked your new login to your existing resident record and approved your account.",
-                    });
-
-                    // Redirect immediately to the dashboard.
-                    router.replace('/dashboard');
-
-                } else {
-                  // New User Path: No existing manual account found.
-                  setHasCheckedForUpgrade(true);
-                }
-            } catch (error) {
-                console.error("Error during account upgrade check:", error);
-                toast({
-                    title: "Upgrade Check Failed",
-                    description: "There was an error checking for an existing record. Please contact an admin if this persists.",
-                    variant: "destructive"
-                });
-                setHasCheckedForUpgrade(true); // Proceed to the form even if check fails
-            } finally {
-                setIsUpgrading(false);
-            }
-        };
-
-        checkForExistingManualMember();
-    }, [user, isLoading, firestore, hasCheckedForUpgrade, router, toast]);
-
+    const [isProcessing, setIsProcessing] = useState(true);
+    const [upgradeChecked, setUpgradeChecked] = useState(false);
 
     const [phone, setPhone] = useState('');
     const [selectedAddress, setSelectedAddress] = useState("");
@@ -168,6 +86,79 @@ export function PendingApprovalForm() {
             setPhone(user.phone);
         }
     }, [user?.phone]);
+
+    useEffect(() => {
+        if (isLoading || !user || !firestore || upgradeChecked) {
+            if (!isLoading) {
+                setIsProcessing(false);
+            }
+            return;
+        }
+
+        // This effect will run once after the user is loaded.
+        const checkForUpgrade = async () => {
+            if (!user.email) {
+                setUpgradeChecked(true);
+                setIsProcessing(false);
+                return;
+            }
+            
+            const manualMembersRef = collection(firestore, 'manualMembers');
+            const q = query(manualMembersRef, where('email', '==', user.email));
+            
+            try {
+                const querySnapshot = await getDocs(q);
+                if (!querySnapshot.empty) {
+                    const manualMemberDoc = querySnapshot.docs[0];
+                    const manualData = manualMemberDoc.data();
+                    
+                    const userDocRef = doc(firestore, 'users', user.id);
+                    
+                    const userData = {
+                        id: user.id,
+                        name: user.name,
+                        email: user.email,
+                        phone: manualData.phone || user.phone || '',
+                        avatar: user.avatar || `https://picsum.photos/seed/${user.id}/100/100`,
+                        role: 'user',
+                        providerId: user.providerId,
+                        address: manualData.address,
+                        approved: true, // Auto-approve
+                        requestDate: serverTimestamp(),
+                        createdAt: serverTimestamp(),
+                        notifications: { emailNotifications: true, notificationFrequency: "immediately" },
+                        subscriptions: { newsletters: true, events: true, alerts: true },
+                    };
+
+                    const batch = writeBatch(firestore);
+                    batch.set(userDocRef, userData);
+                    batch.delete(manualMemberDoc.ref);
+                    
+                    await batch.commit();
+                    
+                    toast({
+                        title: "Welcome Back!",
+                        description: "We've linked your new login to your existing resident record.",
+                    });
+                    // The user state will update automatically via onSnapshot,
+                    // and the AppGatekeeper will handle the redirect.
+                }
+            } catch (error) {
+                console.error("Error during account upgrade:", error);
+                toast({
+                    title: "Upgrade Failed",
+                    description: "There was an error checking for an existing record.",
+                    variant: "destructive",
+                });
+            } finally {
+                setUpgradeChecked(true);
+                setIsProcessing(false);
+            }
+        };
+
+        checkForUpgrade();
+
+    }, [isLoading, user, firestore, upgradeChecked, toast]);
 
     const addressesQuery = useMemoFirebase(() => firestore ? collection(firestore, 'addresses') : null, [firestore]);
     const { data: addressDocs, isLoading: addressesLoading } = useCollection(addressesQuery);
@@ -193,12 +184,12 @@ export function PendingApprovalForm() {
             avatar: user.avatar || `https://picsum.photos/seed/${user.id}/100/100`,
             role: 'user',
             providerId: user.providerId,
+            address: selectedAddress,
+            approved: false, // New users need approval
+            requestDate: serverTimestamp(),
+            createdAt: serverTimestamp(),
             notifications: { emailNotifications: true, notificationFrequency: "immediately" },
             subscriptions: { newsletters: true, events: true, alerts: true },
-            createdAt: serverTimestamp(),
-            address: selectedAddress,
-            approved: false,
-            requestDate: serverTimestamp(),
         };
 
         try {
@@ -215,12 +206,14 @@ export function PendingApprovalForm() {
         }
     };
     
-    const isDataLoading = isLoading || addressesLoading || isUpgrading;
+    const isPageLoading = isLoading || isProcessing || addressesLoading;
 
-    if (isDataLoading || !user) {
+    if (isPageLoading || !user) {
         return <PendingApprovalSkeleton />
     }
     
+    // If user's record has an address, they are pending approval or approved.
+    // AppGatekeeper handles the redirect if approved, so here we show pending.
     if (user.address && !user.approved) {
       return (
           <Card className="w-full max-w-lg shadow-2xl text-center">
@@ -239,7 +232,8 @@ export function PendingApprovalForm() {
       );
     }
     
-    if (hasCheckedForUpgrade && !user.approved) {
+    // Only show form if upgrade check is done AND user isn't approved/pending
+    if (upgradeChecked && !user.approved && !user.address) {
         return (
           <Card className="w-full max-w-lg shadow-2xl">
               <CardHeader className="text-center">
@@ -293,5 +287,6 @@ export function PendingApprovalForm() {
         );
     }
     
+    // Default state while processing or if user is approved and waiting for redirect
     return <PendingApprovalSkeleton />;
 }

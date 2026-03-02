@@ -20,17 +20,27 @@ export function AppGatekeeper() {
             return; // Wait until user status is known
         }
         
-        // This is the primary redirect for already-logged-in users.
-        // It handles the case where a logged-in user lands on a public page.
-        if (user && user.approved) {
-            const isOnAuthPage = ['/', '/login', '/signup', '/forgot-password', '/pending-approval'].includes(pathname);
-            if (isOnAuthPage) {
-                const redirectUrl = searchParams.get('redirect');
-                // If there's a redirect param from an email link, go there.
-                // Otherwise, they just landed on the login page, so send them to the dashboard.
-                router.replace(redirectUrl || '/dashboard');
+        const isOnAuthPage = ['/', '/login', '/signup', '/forgot-password'].includes(pathname);
+        const isOnPendingPage = pathname === '/pending-approval';
+
+        if (user) { // User is logged in
+            if (user.approved) {
+                // If an approved user lands on a public auth page or the pending page,
+                // redirect them to the app dashboard.
+                if (isOnAuthPage || isOnPendingPage) {
+                    const redirectUrl = searchParams.get('redirect');
+                    router.replace(redirectUrl || '/dashboard');
+                }
+            } else { // User is logged in but NOT approved
+                // If an unapproved user is anywhere EXCEPT the pending page,
+                // send them to the pending page.
+                if (!isOnPendingPage) {
+                    router.replace('/pending-approval');
+                }
             }
         }
+        // If `user` is null, no action is taken. The user can browse public pages.
+        // Protected pages under `(app)` are guarded by `src/app/(app)/layout.tsx`.
 
     }, [isLoading, user, pathname, router, searchParams]);
 
