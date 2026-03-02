@@ -95,7 +95,6 @@ export function PendingApprovalForm() {
             return;
         }
 
-        // This effect will run once after the user is loaded.
         const checkForUpgrade = async () => {
             if (!user.email) {
                 setUpgradeChecked(true);
@@ -106,12 +105,11 @@ export function PendingApprovalForm() {
             const manualMembersRef = collection(firestore, 'manualMembers');
             
             try {
-                // Fetch all manual members and find a match on the client side.
-                // This avoids a query that requires a composite index.
-                const querySnapshot = await getDocs(manualMembersRef);
-                const manualMemberDoc = querySnapshot.docs.find(doc => doc.data().email === user.email);
+                const q = query(manualMembersRef, where("email", "==", user.email));
+                const querySnapshot = await getDocs(q);
 
-                if (manualMemberDoc) {
+                if (!querySnapshot.empty) {
+                    const manualMemberDoc = querySnapshot.docs[0];
                     const manualData = manualMemberDoc.data();
                     
                     const userDocRef = doc(firestore, 'users', user.id);
