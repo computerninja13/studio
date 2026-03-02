@@ -159,16 +159,18 @@ export default function AdminPage() {
 
   const handleSendEmail = async ({ to, subject, html }: { to: string[], subject: string, html: string }) => {
     try {
-      await fetch('/api/send-email', {
+      const response = await fetch('/api/send-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           to,
-          from: 'Silver Lake Portal <onboarding@resend.dev>',
           subject,
           html,
         }),
       });
+      if (!response.ok) {
+        throw new Error(`Server error: ${response.statusText}`);
+      }
     } catch (error) {
       console.error('Failed to send email:', error);
       toast({
@@ -196,7 +198,7 @@ export default function AdminPage() {
             <h1>Welcome to the Silver Lake Portal!</h1>
             <p>Hi ${approval.name},</p>
             <p>Your account has been approved by an administrator. You can now log in and access all the features of the neighborhood portal.</p>
-            <a href="${window.location.origin}">Click here to log in</a>
+            <a href="{{APP_BASE_URL}}">Click here to log in</a>
         `,
     });
   };
@@ -647,11 +649,11 @@ export default function AdminPage() {
 
     if (type === 'newsletter') {
       subject = `New Newsletter Published: ${data.name}`;
-      html = `<h1>A new newsletter has been published!</h1><p>The "${data.name}" newsletter is now available. <a href="${window.location.origin}/newsletters/${data.id}">Click here to view it.</a></p>`;
+      html = `<h1>A new newsletter has been published!</h1><p>The "${data.name}" newsletter is now available. <a href="{{APP_BASE_URL}}/newsletters/${data.id}">Click here to view it.</a></p>`;
       userList = liveUsers.filter(u => u.subscriptions.newsletters);
     } else if (type === 'event') {
       subject = `New Event: ${data.title}`;
-      html = `<h1>A new event has been scheduled!</h1><p>Join us for "${data.title}" on ${data.date} at ${data.time}. <a href="${window.location.origin}/events/${data.id}">Click here for details.</a></p>`;
+      html = `<h1>A new event has been scheduled!</h1><p>Join us for "${data.title}" on ${data.date} at ${data.time}. <a href="{{APP_BASE_URL}}/events/${data.id}">Click here for details.</a></p>`;
       userList = liveUsers.filter(u => u.subscriptions.events);
     }
 
