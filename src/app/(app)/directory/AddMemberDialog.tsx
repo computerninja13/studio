@@ -56,22 +56,28 @@ export function AddMemberDialog({ open, onOpenChange, addresses }: { open: boole
             const newMember: Omit<ManualMember, 'id'> = {
                 name,
                 address: selectedAddress,
-                email: email || undefined,
-                phone: phone || undefined,
                 role: 'user',
                 providerId: 'manual',
             };
+
+            if (email) {
+                newMember.email = email;
+            }
+            if (phone) {
+                newMember.phone = phone;
+            }
+
             await addDoc(collection(firestore, 'manualMembers'), newMember);
             toast({
                 title: "Member Added",
                 description: `${name} has been added to the directory.`
             });
             closeDialog();
-        } catch (error) {
+        } catch (error: any) {
             console.error("Error adding member:", error);
             toast({
-                title: "Error",
-                description: "Could not add the member. Please check permissions and try again.",
+                title: "Error Adding Member",
+                description: "Could not add the member. Please see the console for details.",
                 variant: "destructive"
             });
         } finally {
