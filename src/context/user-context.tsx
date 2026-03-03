@@ -2,7 +2,7 @@
 "use client";
 
 import React, { createContext, useContext, useMemo, useState, useEffect } from "react";
-import { doc, setDoc, getDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { doc, setDoc, onSnapshot, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { useUser as useFirebaseAuth, useFirebase } from '@/firebase';
 import type { User as AuthUser } from 'firebase/auth';
 
@@ -57,50 +57,60 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    const fetchUserDoc = async (firebaseUser: AuthUser) => {
-      const userDocRef = doc(firestore, 'users', firebaseUser.uid);
-      try {
-        const userDocSnap = await getDoc(userDocRef);
+    setIsLoading(true);
+    const userDocRef = doc(firestore, 'users', authUser.uid);
 
-        const baseUser: User = {
-          id: firebaseUser.uid,
-          email: firebaseUser.email || "",
-          name: firebaseUser.displayName || "New User",
-          avatar: firebaseUser.photoURL || `https://picsum.photos/seed/${firebaseUser.uid}/100/100`,
-          providerId: firebaseUser.providerData?.[0]?.providerId || 'password',
-          role: 'user', 
-          approved: false,
-          notifications: { emailNotifications: true, notificationFrequency: 'immediately' },
-          subscriptions: { newsletters: true, events: true, alerts: true },
-        };
+    const unsubscribe = onSnapshot(userDocRef, (userDocSnap) => {
+      const baseUser: User = {
+        id: authUser.uid,
+        email: authUser.email || "",
+        name: authUser.displayName || "New User",
+        avatar: authUser.photoURL || `https://picsum.photos/seed/${authUser.uid}/100/100`,
+        providerId: authUser.providerData?.[0]?.providerId || 'password',
+        role: 'user',
+        approved: false,
+        notifications: { emailNotifications: true, notificationFrequency: 'immediately' },
+        subscriptions: { newsletters: true, events: true, alerts: true },
+      };
 
-        if (userDocSnap.exists()) {
-          const userDoc = userDocSnap.data();
-          
-          baseUser.name = userDoc.name ?? baseUser.name;
-          baseUser.email = userDoc.email ?? baseUser.email;
-          baseUser.avatar = userDoc.avatar ?? baseUser.avatar;
-          baseUser.role = userDoc.role ?? 'user';
-          baseUser.phone = userDoc.phone ?? null;
-          baseUser.address = userDoc.address;
-          baseUser.approved = userDoc.approved ?? false;
-          baseUser.requestDate = userDoc.requestDate;
-          baseUser.createdAt = userDoc.createdAt;
-          if (userDoc.notifications) baseUser.notifications = { ...baseUser.notifications, ...userDoc.notifications };
-          if (userDoc.subscriptions) baseUser.subscriptions = { ...baseUser.subscriptions, ...userDoc.subscriptions };
-
-        }
+      if (userDocSnap.exists()) {
+        const userDoc = userDocSnap.data();
         
-        setUser(baseUser);
-      } catch (error) {
-        console.error("Error fetching user document:", error);
-        setUser(null);
-      } finally {
-        setIsLoading(false);
+        baseUser.name = userDoc.name ?? baseUser.name;
+        baseUser.email = userDoc.email ?? baseUser.email;
+        baseUser.avatar = userDoc.avatar ?? baseUser.avatar;
+        baseUser.role = userDoc.role ?? 'user';
+        baseUser.phone = userDoc.phone ?? null;
+        baseUser.address = userDoc.address;
+        baseUser.approved = userDoc.approved ?? false;
+        baseUser.requestDate = userDoc.requestDate;
+        baseUser.createdAt = userDoc.createdAt;
+        if (userDoc.notifications) baseUser.notifications = { ...baseUser.notifications, ...userDoc.notifications };
+        if (userDoc.subscriptions) baseUser.subscriptions = { ...baseUser.subscriptions, ...userDoc.subscriptions };
       }
-    };
-    
-    fetchUserDoc(authUser);
+      
+      setUser(baseUser);
+      setIsLoading(false);
+
+    }, (error) => {
+        console.error("Error listening to user document:", error);
+        // Fallback to auth-only info if firestore fails
+        const baseUserOnError: User = {
+            id: authUser.uid,
+            email: authUser.email || "",
+            name: authUser.displayName || "New User",
+            avatar: authUser.photoURL || `https://picsum.photos/seed/${authUser.uid}/100/100`,
+            providerId: authUser.providerData?.[0]?.providerId || 'password',
+            role: 'user', 
+            approved: false,
+            notifications: { emailNotifications: true, notificationFrequency: 'immediately' },
+            subscriptions: { newsletters: true, events: true, alerts: true },
+        };
+        setUser(baseUserOnError);
+        setIsLoading(false);
+    });
+
+    return () => unsubscribe(); // Cleanup snapshot listener on unmount
 
   }, [authUser, authLoading, firestore]);
 
