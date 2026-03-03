@@ -85,58 +85,66 @@ function FullDashboardView({ stats, recentAlerts }: { stats: { residents: number
       >
         <div className="flex flex-col gap-4 p-4 w-full">
             <div className="grid gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-4">
-            <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">
-                    Households
-                </CardTitle>
-                <BookUser className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                <div className="text-2xl font-bold">{stats.residents} Households</div>
-                <p className="text-xs text-muted-foreground">
-                    Currently in the directory
-                </p>
-                </CardContent>
-            </Card>
-            <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">
-                    Upcoming Events
-                </CardTitle>
-                <CalendarDays className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                <div className="text-2xl font-bold">{stats.events} Events</div>
-                <p className="text-xs text-muted-foreground">
-                    Scheduled for this summer
-                </p>
-                </CardContent>
-            </Card>
-            <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Newsletters</CardTitle>
-                <Newspaper className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                <div className="text-2xl font-bold">{stats.newsletters} Published</div>
-                <p className="text-xs text-muted-foreground">
-                    Catch up on the latest news
-                </p>
-                </CardContent>
-            </Card>
-            <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Active Alerts</CardTitle>
-                <Activity className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                <div className="text-2xl font-bold">{stats.alerts} Alerts</div>
-                <p className="text-xs text-muted-foreground">
-                    Currently active in the neighborhood
-                </p>
-                </CardContent>
-            </Card>
+            <Link href="/directory" className="block">
+              <Card className="transition-all duration-300 hover:shadow-lg hover:-translate-y-1">
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">
+                      Households
+                  </CardTitle>
+                  <BookUser className="h-4 w-4 text-muted-foreground" />
+                  </CardHeader>
+                  <CardContent>
+                  <div className="text-2xl font-bold">{stats.residents} Households</div>
+                  <p className="text-xs text-muted-foreground">
+                      Currently in the directory
+                  </p>
+                  </CardContent>
+              </Card>
+            </Link>
+            <Link href="/events" className="block">
+              <Card className="transition-all duration-300 hover:shadow-lg hover:-translate-y-1">
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">
+                      Upcoming Events
+                  </CardTitle>
+                  <CalendarDays className="h-4 w-4 text-muted-foreground" />
+                  </CardHeader>
+                  <CardContent>
+                  <div className="text-2xl font-bold">{stats.events} Events</div>
+                  <p className="text-xs text-muted-foreground">
+                      Scheduled for this summer
+                  </p>
+                  </CardContent>
+              </Card>
+            </Link>
+            <Link href="/newsletters" className="block">
+              <Card className="transition-all duration-300 hover:shadow-lg hover:-translate-y-1">
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Newsletters</CardTitle>
+                  <Newspaper className="h-4 w-4 text-muted-foreground" />
+                  </CardHeader>
+                  <CardContent>
+                  <div className="text-2xl font-bold">{stats.newsletters} Published</div>
+                  <p className="text-xs text-muted-foreground">
+                      Catch up on the latest news
+                  </p>
+                  </CardContent>
+              </Card>
+            </Link>
+            <Link href="/alerts" className="block">
+              <Card className="transition-all duration-300 hover:shadow-lg hover:-translate-y-1">
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Active Alerts</CardTitle>
+                  <Activity className="h-4 w-4 text-muted-foreground" />
+                  </CardHeader>
+                  <CardContent>
+                  <div className="text-2xl font-bold">{stats.alerts} Alerts</div>
+                  <p className="text-xs text-muted-foreground">
+                      Currently active in the neighborhood
+                  </p>
+                  </CardContent>
+              </Card>
+            </Link>
             </div>
             <div className="grid gap-4 md:gap-8 lg:grid-cols-2 xl:grid-cols-3">
             <Card className="xl:col-span-2">
