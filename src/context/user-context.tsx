@@ -1,10 +1,17 @@
-
 "use client";
 
 import React, { createContext, useContext, useMemo, useState, useEffect } from "react";
 import { doc, setDoc, onSnapshot, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { useUser as useFirebaseAuth, useFirebase } from '@/firebase';
 import type { User as AuthUser } from 'firebase/auth';
+
+const getHighResGooglePhoto = (url: string | null): string | null => {
+  if (url && url.includes('lh3.googleusercontent.com') && url.includes('=')) {
+    // Replace the size parameter (e.g., '=s96-c') with one for a higher resolution image
+    return url.split('=')[0] + '=s512-c';
+  }
+  return url;
+};
 
 export type User = {
   id: string;
@@ -61,11 +68,13 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     const userDocRef = doc(firestore, 'users', authUser.uid);
 
     const unsubscribe = onSnapshot(userDocRef, (userDocSnap) => {
+      const initialAvatar = getHighResGooglePhoto(authUser.photoURL);
+      
       const baseUser: User = {
         id: authUser.uid,
         email: authUser.email || "",
         name: authUser.displayName || "New User",
-        avatar: authUser.photoURL || `https://picsum.photos/seed/${authUser.uid}/100/100`,
+        avatar: initialAvatar || `https://picsum.photos/seed/${authUser.uid}/100/100`,
         providerId: authUser.providerData?.[0]?.providerId || 'password',
         role: 'user',
         approved: false,
@@ -78,7 +87,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         
         baseUser.name = userDoc.name ?? baseUser.name;
         baseUser.email = userDoc.email ?? baseUser.email;
-        baseUser.avatar = userDoc.avatar ?? baseUser.avatar;
+        baseUser.avatar = getHighResGooglePhoto(userDoc.avatar) ?? initialAvatar ?? `https://picsum.photos/seed/${authUser.uid}/100/100`;
         baseUser.role = userDoc.role ?? 'user';
         baseUser.phone = userDoc.phone ?? null;
         baseUser.address = userDoc.address;
@@ -94,12 +103,13 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
 
     }, (error) => {
         console.error("Error listening to user document:", error);
+        const initialAvatarOnError = getHighResGooglePhoto(authUser.photoURL);
         // Fallback to auth-only info if firestore fails
         const baseUserOnError: User = {
             id: authUser.uid,
             email: authUser.email || "",
             name: authUser.displayName || "New User",
-            avatar: authUser.photoURL || `https://picsum.photos/seed/${authUser.uid}/100/100`,
+            avatar: initialAvatarOnError || `https://picsum.photos/seed/${authUser.uid}/100/100`,
             providerId: authUser.providerData?.[0]?.providerId || 'password',
             role: 'user', 
             approved: false,
