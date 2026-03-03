@@ -73,16 +73,22 @@ export function PendingApprovalForm() {
     const { user, isLoading } = useUser();
     const { toast } = useToast();
     
+    const [name, setName] = useState('');
     const [phone, setPhone] = useState('');
     const [selectedAddress, setSelectedAddress] = useState("");
     const [openAddressSelect, setOpenAddressSelect] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     useEffect(() => {
-        if (user?.phone) {
-            setPhone(user.phone);
+        if (user) {
+            if (user.name && user.name !== 'New User') {
+                setName(user.name);
+            }
+            if (user.phone) {
+                setPhone(user.phone);
+            }
         }
-    }, [user?.phone]);
+    }, [user]);
 
     const addressesQuery = useMemoFirebase(() => firestore ? collection(firestore, 'addresses') : null, [firestore]);
     const { data: addressDocs, isLoading: addressesLoading } = useCollection(addressesQuery);
@@ -93,8 +99,8 @@ export function PendingApprovalForm() {
     const availableAddresses = addressDocs?.map(doc => doc.id).sort() || [];
     
     const handleSubmitAddress = async () => {
-        if (!selectedAddress || !phone) {
-            toast({ title: "Missing Information", description: "Please provide your phone number and select your address.", variant: "destructive" });
+        if (!name || !selectedAddress || !phone) {
+            toast({ title: "Missing Information", description: "Please provide your name, phone number, and select your address.", variant: "destructive" });
             return;
         }
         if (!user || !firestore) return;
@@ -105,7 +111,7 @@ export function PendingApprovalForm() {
 
         const newUserData = {
             id: user.id,
-            name: user.name,
+            name: name,
             email: user.email,
             phone: phone,
             avatar: user.avatar || `https://picsum.photos/seed/${user.id}/100/100`,
@@ -192,10 +198,14 @@ export function PendingApprovalForm() {
                       One Last Step!
                   </CardTitle>
                   <CardDescription>
-                      {`Welcome, ${user?.name || 'New User'}! To complete your registration, please provide your phone number and select your address to request access.`}
+                      {"Welcome! To complete your registration, please confirm your name, provide your phone number, and select your address to request access."}
                   </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
+                    <div className="space-y-2">
+                        <Label htmlFor="name">Full Name</Label>
+                        <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Enter your full name" />
+                    </div>
                     <div className="space-y-2">
                         <Label htmlFor="phone">Phone Number</Label>
                         <Input id="phone" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Enter your phone number" />
@@ -229,7 +239,7 @@ export function PendingApprovalForm() {
                         </PopoverContent>
                     </Popover>
                   </div>
-                  <Button onClick={handleSubmitAddress} disabled={!selectedAddress || !phone || isSubmitting} className="w-full">
+                  <Button onClick={handleSubmitAddress} disabled={!name || !selectedAddress || !phone || isSubmitting} className="w-full">
                       {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Request to Join"}
                   </Button>
               </CardContent>
@@ -240,5 +250,3 @@ export function PendingApprovalForm() {
     // Default state while processing or if user is approved and waiting for redirect
     return <PendingApprovalSkeleton />;
 }
-
-    
