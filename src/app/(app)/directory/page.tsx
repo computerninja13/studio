@@ -2,6 +2,7 @@
 "use client";
 
 import React, { useState, useMemo, useEffect } from 'react';
+import Image from 'next/image';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -117,6 +118,7 @@ function DirectoryPageContents() {
     const [userToManage, setUserToManage] = useState<User | null>(null);
     const [userToDelete, setUserToDelete] = useState<(User | ManualMember) | null>(null);
     const [isAddMemberDialogOpen, setIsAddMemberDialogOpen] = useState(false);
+    const [selectedImage, setSelectedImage] = useState<string | null>(null);
     
     const { firestore } = useFirebase();
     const { user, isLoading: isUserLoading } = useUser();
@@ -292,7 +294,10 @@ function DirectoryPageContents() {
                                         {index > 0 && <Separator />}
                                         <div className="flex flex-col gap-2">
                                             <div className="flex items-center gap-3">
-                                                <Avatar className="h-12 w-12 border-2 border-card">
+                                                <Avatar
+                                                    className="h-12 w-12 border-2 border-card cursor-pointer hover:opacity-80 transition-opacity"
+                                                    onClick={() => 'avatar' in resident && resident.avatar && setSelectedImage(resident.avatar as string)}
+                                                >
                                                     <AvatarImage src={'avatar' in resident ? resident.avatar || undefined : undefined} data-ai-hint="person portrait" />
                                                     <AvatarFallback>{resident.name.charAt(0)}</AvatarFallback>
                                                 </Avatar>
@@ -369,6 +374,20 @@ function DirectoryPageContents() {
                     </AlertDialogContent>
                 </AlertDialog>
             )}
+             <Dialog open={!!selectedImage} onOpenChange={() => setSelectedImage(null)}>
+                <DialogContent className="p-0 bg-transparent border-0 w-auto h-auto max-w-[90vw] max-h-[90vh]">
+                    {selectedImage && (
+                        <Image
+                            key={selectedImage}
+                            src={selectedImage}
+                            alt="Resident avatar"
+                            width={1024}
+                            height={1024}
+                            className="rounded-lg object-contain max-w-full max-h-full"
+                        />
+                    )}
+                </DialogContent>
+            </Dialog>
         </>
     );
 }
