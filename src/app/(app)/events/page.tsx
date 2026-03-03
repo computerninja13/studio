@@ -60,13 +60,14 @@ export default function EventsPage() {
             <Link href={`/events/${event.id}`} key={event.id} className="block group">
               <Card className="flex flex-col h-full overflow-hidden transform transition-all duration-300 group-hover:shadow-2xl group-hover:-translate-y-1">
                 {event.image && (
-                  <div className="relative w-full overflow-hidden rounded-t-lg aspect-[4/3]">
+                  <div className="relative w-full overflow-hidden rounded-t-lg">
                     <Image
                         alt={event.title}
-                        className="object-cover transition-transform duration-300 group-hover:scale-105"
+                        className="w-full h-auto object-cover transition-transform duration-300 group-hover:scale-105"
                         data-ai-hint={event.imageHint}
                         src={event.image}
-                        fill
+                        width={800}
+                        height={600}
                         sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                     />
                   </div>

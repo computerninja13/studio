@@ -319,13 +319,14 @@ function AlertsPageContents() {
             className="overflow-hidden transform transition-all duration-300 hover:shadow-xl hover:scale-105 flex flex-col"
           >
             {alert.image && (
-              <div className="relative w-full overflow-hidden rounded-t-lg aspect-[4/3]">
+              <div className="relative w-full overflow-hidden rounded-t-lg">
                 <Image
                   alt={alert.title}
                   src={alert.image}
                   data-ai-hint={alert.imageHint}
-                  fill
-                  className="object-cover"
+                  width={800}
+                  height={600}
+                  className="w-full h-auto object-cover"
                   sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                 />
               </div>
