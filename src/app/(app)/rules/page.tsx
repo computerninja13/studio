@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -36,7 +37,7 @@ function RuleCardSkeleton() {
 
 export default function RulesAndTipsPage() {
   const { firestore } = useFirebase();
-  const rulesQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'rules'), orderBy('title')) : null, [firestore]);
+  const rulesQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'rules'), orderBy('order')) : null, [firestore]);
   const { data: rulesAndTips, isLoading } = useCollection<RuleAndTip>(rulesQuery);
   
   const createPreview = (htmlString: string | null | undefined) => {

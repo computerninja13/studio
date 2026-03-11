@@ -37,6 +37,7 @@ export type RuleAndTip = {
     description: string;
     image?: string | null;
     imageHint?: string;
+    order: number;
 };
 
 export type Newsletter = {

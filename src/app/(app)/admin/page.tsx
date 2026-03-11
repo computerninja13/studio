@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown, Copy, Newspaper, CalendarDays, Loader2, ExternalLink, Download } from "lucide-react";
+import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown, Copy, Newspaper, CalendarDays, Loader2, ExternalLink, Download, ArrowUp, ArrowDown } from "lucide-react";
 import type { Newsletter, Event } from "@/context/residents-context";
 import { Separator } from "@/components/ui/separator";
 import { useState, useRef, useMemo } from "react";
@@ -65,6 +65,7 @@ export default function AdminPage() {
     description: "",
     image: null as string | null,
     imageHint: "rule tip",
+    order: 0,
   };
   const [newRule, setNewRule] = useState(initialNewRuleState);
   
@@ -126,7 +127,7 @@ export default function AdminPage() {
   const liveBoardMembersQuery = useMemoFirebase(() => firestore ? collection(firestore, 'boardMembers') : null, [firestore]);
   const { data: liveBoardMembers, isLoading: boardMembersLoading } = useCollection<BoardMember>(liveBoardMembersQuery);
 
-  const rulesQuery = useMemoFirebase(() => firestore ? collection(firestore, "rules") : null, [firestore]);
+  const rulesQuery = useMemoFirebase(() => firestore ? query(collection(firestore, "rules"), orderBy("order")) : null, [firestore]);
   const { data: rulesAndTips, isLoading: rulesLoading } = useCollection<RuleAndTip>(rulesQuery);
   
   const liveNewslettersQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'newsletters'), orderBy("publishedDate", "desc")) : null, [firestore]);
@@ -278,6 +279,7 @@ export default function AdminPage() {
         description: ruleToSave.description,
         image: ruleToSave.image,
         imageHint: ruleToSave.imageHint,
+        order: isEditing ? (editingRule as RuleAndTip).order : (rulesAndTips?.length ?? 0)
     };
 
     setDoc(ruleRef, payload, { merge: true });
@@ -288,6 +290,38 @@ export default function AdminPage() {
     });
     
     closeRuleDialog();
+  };
+  
+  const handleReorderRule = async (index: number, direction: 'up' | 'down') => {
+    if (!firestore || !rulesAndTips) return;
+
+    const ruleToMove = rulesAndTips[index];
+    let ruleToSwap;
+
+    if (direction === 'up') {
+      if (index === 0) return;
+      ruleToSwap = rulesAndTips[index - 1];
+    } else {
+      if (index === rulesAndTips.length - 1) return;
+      ruleToSwap = rulesAndTips[index + 1];
+    }
+
+    if (!ruleToMove || !ruleToSwap) return;
+
+    const batch = writeBatch(firestore);
+
+    const ruleToMoveRef = doc(firestore, 'rules', ruleToMove.id);
+    batch.update(ruleToMoveRef, { order: ruleToSwap.order });
+
+    const ruleToSwapRef = doc(firestore, 'rules', ruleToSwap.id);
+    batch.update(ruleToSwapRef, { order: ruleToMove.order });
+
+    await batch.commit();
+
+    toast({
+      title: "Rule Reordered",
+      description: "The rule order has been updated.",
+    });
   };
 
   const handleDeleteRule = (id: string) => {
@@ -1208,6 +1242,7 @@ export default function AdminPage() {
                   <Table>
                       <TableHeader>
                           <TableRow>
+                              <TableHead className="w-[80px]">Order</TableHead>
                               <TableHead>Title</TableHead>
                               <TableHead>Has Image</TableHead>
                               <TableHead className="text-right">Actions</TableHead>
@@ -1215,10 +1250,22 @@ export default function AdminPage() {
                       </TableHeader>
                       <TableBody>
                           {rulesLoading ? (
-                             <TableRow><TableCell colSpan={3} className="h-24 text-center">Loading rules...</TableCell></TableRow>
+                             <TableRow><TableCell colSpan={4} className="h-24 text-center">Loading rules...</TableCell></TableRow>
                           ) : rulesAndTips && rulesAndTips.length > 0 ? (
-                              rulesAndTips.map((rule) => (
+                              rulesAndTips.map((rule, index) => (
                                   <TableRow key={rule.id}>
+                                      <TableCell>
+                                          <div className="flex items-center gap-1">
+                                              <div className="flex flex-col">
+                                                <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleReorderRule(index, 'up')} disabled={index === 0}>
+                                                    <ArrowUp className="h-4 w-4" />
+                                                </Button>
+                                                <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleReorderRule(index, 'down')} disabled={index === rulesAndTips.length - 1}>
+                                                    <ArrowDown className="h-4 w-4" />
+                                                </Button>
+                                              </div>
+                                          </div>
+                                      </TableCell>
                                       <TableCell className="font-medium">{rule.title}</TableCell>
                                       <TableCell>{rule.image ? "Yes" : "No"}</TableCell>
                                       <TableCell className="text-right space-x-2">
@@ -1253,7 +1300,7 @@ export default function AdminPage() {
                               ))
                           ) : (
                               <TableRow>
-                                  <TableCell colSpan={3} className="h-24 text-center">
+                                  <TableCell colSpan={4} className="h-24 text-center">
                                       No rules or tips have been added yet.
                                   </TableCell>
                               </TableRow>
