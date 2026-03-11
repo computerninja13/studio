@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import Link from "next/link";
@@ -15,6 +16,7 @@ import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
 import { collection, orderBy, query } from "firebase/firestore";
 import type { RuleAndTip } from "@/context/residents-context";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useMemo } from "react";
 
 function RuleCardSkeleton() {
     return (
@@ -37,9 +39,18 @@ function RuleCardSkeleton() {
 
 export default function RulesAndTipsPage() {
   const { firestore } = useFirebase();
-  const rulesQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'rules'), orderBy('order')) : null, [firestore]);
-  const { data: rulesAndTips, isLoading } = useCollection<RuleAndTip>(rulesQuery);
+  const rulesQuery = useMemoFirebase(() => firestore ? collection(firestore, 'rules') : null, [firestore]);
+  const { data: rawRulesAndTips, isLoading } = useCollection<RuleAndTip>(rulesQuery);
   
+  const rulesAndTips = useMemo(() => {
+    if (!rawRulesAndTips) return null;
+    return [...rawRulesAndTips].sort((a, b) => {
+      const orderA = a.order ?? Infinity;
+      const orderB = b.order ?? Infinity;
+      return orderA - orderB;
+    });
+  }, [rawRulesAndTips]);
+
   const createPreview = (htmlString: string | null | undefined) => {
     if (!htmlString || typeof htmlString !== 'string') {
       return "No description available.";

@@ -60,12 +60,11 @@ export default function AdminPage() {
   const [isRuleDialogOpen, setIsRuleDialogOpen] = useState(false);
   const [editingRule, setEditingRule] = useState<RuleAndTip | null>(null);
 
-  const initialNewRuleState: Omit<RuleAndTip, 'id'> = {
+  const initialNewRuleState: Omit<RuleAndTip, 'id' | 'order'> = {
     title: "",
     description: "",
     image: null as string | null,
     imageHint: "rule tip",
-    order: 0,
   };
   const [newRule, setNewRule] = useState(initialNewRuleState);
   
@@ -127,9 +126,18 @@ export default function AdminPage() {
   const liveBoardMembersQuery = useMemoFirebase(() => firestore ? collection(firestore, 'boardMembers') : null, [firestore]);
   const { data: liveBoardMembers, isLoading: boardMembersLoading } = useCollection<BoardMember>(liveBoardMembersQuery);
 
-  const rulesQuery = useMemoFirebase(() => firestore ? query(collection(firestore, "rules"), orderBy("order")) : null, [firestore]);
-  const { data: rulesAndTips, isLoading: rulesLoading } = useCollection<RuleAndTip>(rulesQuery);
+  const rulesQuery = useMemoFirebase(() => firestore ? collection(firestore, "rules") : null, [firestore]);
+  const { data: rawRulesAndTips, isLoading: rulesLoading } = useCollection<RuleAndTip>(rulesQuery);
   
+  const rulesAndTips = useMemo(() => {
+    if (!rawRulesAndTips) return null;
+    return [...rawRulesAndTips].sort((a, b) => {
+        const orderA = a.order ?? Infinity;
+        const orderB = b.order ?? Infinity;
+        return orderA - orderB;
+    });
+  }, [rawRulesAndTips]);
+
   const liveNewslettersQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'newsletters'), orderBy("publishedDate", "desc")) : null, [firestore]);
   const { data: liveNewsletters, isLoading: newslettersLoading } = useCollection<Newsletter>(liveNewslettersQuery);
 
@@ -279,7 +287,7 @@ export default function AdminPage() {
         description: ruleToSave.description,
         image: ruleToSave.image,
         imageHint: ruleToSave.imageHint,
-        order: isEditing ? (editingRule as RuleAndTip).order : (rulesAndTips?.length ?? 0)
+        order: isEditing ? (editingRule as RuleAndTip).order : (rawRulesAndTips?.length ?? 0)
     };
 
     setDoc(ruleRef, payload, { merge: true });
@@ -297,24 +305,30 @@ export default function AdminPage() {
 
     const ruleToMove = rulesAndTips[index];
     let ruleToSwap;
+    let swapIndex;
 
     if (direction === 'up') {
       if (index === 0) return;
-      ruleToSwap = rulesAndTips[index - 1];
+      swapIndex = index - 1;
+      ruleToSwap = rulesAndTips[swapIndex];
     } else {
       if (index === rulesAndTips.length - 1) return;
-      ruleToSwap = rulesAndTips[index + 1];
+      swapIndex = index + 1;
+      ruleToSwap = rulesAndTips[swapIndex];
     }
 
     if (!ruleToMove || !ruleToSwap) return;
+    
+    const ruleToMoveOrder = ruleToMove.order ?? index;
+    const ruleToSwapOrder = ruleToSwap.order ?? swapIndex;
 
     const batch = writeBatch(firestore);
 
     const ruleToMoveRef = doc(firestore, 'rules', ruleToMove.id);
-    batch.update(ruleToMoveRef, { order: ruleToSwap.order });
+    batch.update(ruleToMoveRef, { order: ruleToSwapOrder });
 
     const ruleToSwapRef = doc(firestore, 'rules', ruleToSwap.id);
-    batch.update(ruleToSwapRef, { order: ruleToMove.order });
+    batch.update(ruleToSwapRef, { order: ruleToMoveOrder });
 
     await batch.commit();
 
@@ -1522,3 +1536,4 @@ export default function AdminPage() {
     
 
     
+
