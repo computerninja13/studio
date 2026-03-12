@@ -29,8 +29,48 @@ function formatBytes(bytes: number, decimals = 2) {
     return `${parseFloat((bytes / Math.pow(k, i)).toFixed(dm))} ${sizes[i]}`;
 }
 
+function LegacyPageSkeleton() {
+    return (
+        <div className="space-y-6">
+            <div className="flex items-center justify-between">
+                <h1 className="text-lg font-semibold md:text-2xl font-headline">Legacy Documents</h1>
+                <div className="flex gap-2">
+                    <Skeleton className="h-10 w-36" />
+                    <Skeleton className="h-10 w-36" />
+                </div>
+            </div>
+
+            <Card>
+                <CardHeader>
+                    <Skeleton className="h-6 w-1/4" />
+                </CardHeader>
+                <CardContent>
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead><Skeleton className="h-5 w-24" /></TableHead>
+                                <TableHead><Skeleton className="h-5 w-16" /></TableHead>
+                                <TableHead><Skeleton className="h-5 w-16" /></TableHead>
+                                <TableHead><Skeleton className="h-5 w-24" /></TableHead>
+                                <TableHead className="w-[100px] text-right" />
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {Array.from({ length: 3 }).map((_, i) => (
+                                <TableRow key={i}>
+                                    <TableCell colSpan={5}><Skeleton className="h-8 w-full" /></TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </CardContent>
+            </Card>
+        </div>
+    );
+}
+
 export default function LegacyPage() {
-    const { user } = useUser();
+    const { user, isLoading: isUserLoading } = useUser();
     const { firestore, firebaseApp } = useFirebase();
     const storage = useMemo(() => firebaseApp ? getStorage(firebaseApp) : null, [firebaseApp]);
     const { toast } = useToast();
@@ -49,7 +89,7 @@ export default function LegacyPage() {
         return query(collection(firestore, 'legacyDocuments'), where('path', '==', currentPath));
     }, [firestore, currentPath]);
 
-    const { data: rawItems, isLoading } = useCollection<LegacyDocument>(legacyDocsQuery);
+    const { data: rawItems, isLoading: isDocsLoading } = useCollection<LegacyDocument>(legacyDocsQuery);
 
     const items = useMemo(() => {
         if (!rawItems) return [];
@@ -151,6 +191,10 @@ export default function LegacyPage() {
         }
     }
 
+    if (isUserLoading) {
+        return <LegacyPageSkeleton />;
+    }
+
     return (
         <div className="space-y-6">
             <div className="flex items-center justify-between">
@@ -188,7 +232,7 @@ export default function LegacyPage() {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {isLoading ? (
+                            {isDocsLoading ? (
                                 Array.from({ length: 3 }).map((_, i) => (
                                     <TableRow key={i}>
                                         <TableCell colSpan={5}><Skeleton className="h-8 w-full" /></TableCell>
@@ -263,3 +307,4 @@ export default function LegacyPage() {
         </div>
     );
 }
+
