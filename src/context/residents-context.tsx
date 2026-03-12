@@ -68,6 +68,7 @@ export type BoardMember = {
 export type LegacyDocument = {
     id: string;
     name: string;
+    title?: string;
     type: 'file' | 'folder';
     path: string; // The parent path, e.g. "/" or "/subfolder/"
     fileType?: string;

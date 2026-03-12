@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useMemo, useRef } from 'react';
@@ -79,6 +80,7 @@ function LegacyPageContents() {
     const [newFolderName, setNewFolderName] = useState('');
     const [isUploadFileOpen, setIsUploadFileOpen] = useState(false);
     const [fileToUpload, setFileToUpload] = useState<File | null>(null);
+    const [fileTitle, setFileTitle] = useState('');
     const [itemToDelete, setItemToDelete] = useState<LegacyDocument | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -144,7 +146,7 @@ function LegacyPageContents() {
             const uploadResult = await uploadBytes(fileStorageRef, fileToUpload);
             const downloadUrl = await getDownloadURL(uploadResult.ref);
 
-            await addDoc(collection(firestore, 'legacyDocuments'), {
+            const docPayload: Partial<LegacyDocument> & { createdAt: any, name: string, type: 'file', path: string, downloadUrl: string, storagePath: string, fileType?: string, size?: number } = {
                 name: fileToUpload.name,
                 type: 'file',
                 path: currentPath,
@@ -153,7 +155,13 @@ function LegacyPageContents() {
                 fileType: fileToUpload.type,
                 size: fileToUpload.size,
                 createdAt: serverTimestamp(),
-            });
+            };
+    
+            if (fileTitle.trim()) {
+                docPayload.title = fileTitle.trim();
+            }
+
+            await addDoc(collection(firestore, 'legacyDocuments'), docPayload);
 
             toast({ title: "File Uploaded", description: `File "${fileToUpload.name}" has been uploaded.` });
             closeUploadFileDialog();
@@ -168,6 +176,7 @@ function LegacyPageContents() {
     const closeUploadFileDialog = () => {
         setIsUploadFileOpen(false);
         setFileToUpload(null);
+        setFileTitle('');
     }
     
     const handleDeleteItem = async () => {
@@ -232,9 +241,16 @@ function LegacyPageContents() {
                             {items.length > 0 ? (
                                 items.map(item => (
                                     <TableRow key={item.id} onDoubleClick={() => item.type === 'folder' && setCurrentPath(`${item.path}${item.name}/`)} className={item.type === 'folder' ? 'cursor-pointer' : ''}>
-                                        <TableCell className="font-medium flex items-center gap-2">
-                                            {item.type === 'folder' ? <Folder className="h-5 w-5 text-primary" /> : <FileIcon className="h-5 w-5 text-muted-foreground" />}
-                                            {item.name}
+                                        <TableCell className="font-medium">
+                                            <div className="flex items-center gap-2">
+                                                {item.type === 'folder' ? <Folder className="h-5 w-5 text-primary" /> : <FileIcon className="h-5 w-5 text-muted-foreground" />}
+                                                <div className="grid">
+                                                    <span className="font-semibold">{item.title || item.name}</span>
+                                                    {item.type === 'file' && item.title && (
+                                                        <span className="text-xs text-muted-foreground">{item.name}</span>
+                                                    )}
+                                                </div>
+                                            </div>
                                         </TableCell>
                                         <TableCell>{item.fileType || item.type}</TableCell>
                                         <TableCell>{item.size ? formatBytes(item.size) : '--'}</TableCell>
@@ -278,11 +294,18 @@ function LegacyPageContents() {
             <Dialog open={isUploadFileOpen} onOpenChange={setIsUploadFileOpen}>
                 <DialogContent>
                     <DialogHeader><DialogTitle>Upload File</DialogTitle><DialogDescription>Select a file to upload to the current folder: {currentPath}</DialogDescription></DialogHeader>
-                    <div className="py-4">
-                        <Button variant="outline" onClick={() => fileInputRef.current?.click()} className="w-full">
-                            <Upload className="mr-2 h-4 w-4"/> {fileToUpload ? `Selected: ${fileToUpload.name}` : 'Choose File'}
-                        </Button>
-                        <Input type="file" ref={fileInputRef} onChange={(e) => setFileToUpload(e.target.files?.[0] || null)} className="hidden" />
+                    <div className="py-4 space-y-4">
+                        <div>
+                            <Label htmlFor="file-title">Display Name (Optional)</Label>
+                            <Input id="file-title" value={fileTitle} onChange={(e) => setFileTitle(e.target.value)} placeholder="e.g., January 2005 Meeting Minutes" />
+                        </div>
+                        <div>
+                            <Label>File</Label>
+                            <Button variant="outline" onClick={() => fileInputRef.current?.click()} className="w-full">
+                                <Upload className="mr-2 h-4 w-4"/> {fileToUpload ? `Selected: ${fileToUpload.name}` : 'Choose File'}
+                            </Button>
+                            <Input type="file" ref={fileInputRef} onChange={(e) => setFileToUpload(e.target.files?.[0] || null)} className="hidden" />
+                        </div>
                     </div>
                     <DialogFooter><Button variant="outline" onClick={closeUploadFileDialog}>Cancel</Button><Button onClick={handleFileUpload} disabled={!fileToUpload || isSubmitting}>{isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Upload</Button></DialogFooter>
                 </DialogContent>
@@ -299,12 +322,13 @@ function LegacyPageContents() {
     );
 }
 
+
 export default function LegacyPage() {
     const { isLoading: isUserLoading } = useUser();
 
     if (isUserLoading) {
         return <LegacyPageSkeleton />;
     }
-
+    
     return <LegacyPageContents />;
 }
