@@ -257,9 +257,9 @@ export default function AdminPage() {
       const reader = new FileReader();
       reader.onloadend = () => {
         if (editingRule) {
-            setEditingRule({...editingRule, image: reader.result as string});
+            setEditingRule(prev => ({...prev!, image: reader.result as string}));
         } else {
-            setNewRule({...newRule, image: reader.result as string});
+            setNewRule(prev => ({...prev, image: reader.result as string}));
         }
       };
       reader.readAsDataURL(file);
@@ -1210,7 +1210,7 @@ export default function AdminPage() {
                           <div className="grid gap-4 py-4 overflow-y-auto px-6 max-h-[60vh]">
                               <div className="space-y-2">
                                   <Label htmlFor="rule-title">Title</Label>
-                                  <Input id="rule-title" value={currentRuleData.title} onChange={(e) => setCurrentRuleData({ ...currentRuleData, title: e.target.value })} />
+                                  <Input id="rule-title" value={currentRuleData.title} onChange={(e) => setCurrentRuleData(current => ({ ...current, title: e.target.value }))} />
                               </div>
                               <div className="space-y-2">
                                 <Label>Description</Label>
@@ -1228,7 +1228,7 @@ export default function AdminPage() {
                                         minHeight: '150px',
                                     }}
                                     setContents={currentRuleData.description || ''}
-                                    onChange={(value) => setCurrentRuleData({ ...currentRuleData, description: value === '<p><br></p>' ? '' : value })}
+                                    onChange={(value) => setCurrentRuleData(current => ({ ...current, description: value === '<p><br></p>' ? '' : value }))}
                                 />
                               </div>
                               <div className="space-y-2">
@@ -1236,7 +1236,7 @@ export default function AdminPage() {
                                   {currentRuleData.image ? (
                                       <div className="relative aspect-video w-full">
                                           <Image src={currentRuleData.image} alt="Rule preview" fill className="rounded-md object-cover"/>
-                                          <Button variant="destructive" size="sm" className="absolute top-2 right-2" onClick={() => setCurrentRuleData({...currentRuleData, image: null})}>Remove</Button>
+                                          <Button variant="destructive" size="sm" className="absolute top-2 right-2" onClick={() => setCurrentRuleData(current => ({...current, image: null}))}>Remove</Button>
                                       </div>
                                   ) : (
                                       <Button variant="outline" className="w-full" onClick={() => ruleImageInputRef.current?.click()}>
@@ -1536,4 +1536,3 @@ export default function AdminPage() {
     
 
     
-
