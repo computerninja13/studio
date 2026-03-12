@@ -45,6 +45,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { User } from "@/context/user-context";
 import dynamic from 'next/dynamic';
 import { useUser } from "@/context/user-context";
+import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "@/components/ui/collapsible";
 
 const SunEditor = dynamic(() => import("suneditor-react"), {
   ssr: false,
@@ -799,270 +800,298 @@ export default function AdminPage() {
       </div>
       <div className="flex-1 space-y-6">
           <Card>
-          <CardHeader>
-              <div className="flex items-center gap-3">
-              <Shield className="w-6 h-6 text-primary" />
-              <div>
-                  <CardTitle className="text-xl font-bold font-headline">Approve New Residents</CardTitle>
-                  <CardDescription>
-                  Review and approve new resident requests.
-                  </CardDescription>
-              </div>
-              </div>
-          </CardHeader>
-          <CardContent>
-              <Table>
-              <TableHeader>
-                  <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Address</TableHead>
-                  <TableHead>Requested</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-              </TableHeader>
-              <TableBody>
-                  {pendingApprovalsLoading && (
-                      <TableRow>
-                          <TableCell colSpan={5} className="h-24 text-center">
-                              <p className="text-muted-foreground">Loading new requests...</p>
-                          </TableCell>
-                      </TableRow>
-                  )}
-                  {!pendingApprovalsLoading && pendingApprovals && pendingApprovals.length > 0 ? (
-                  pendingApprovals.map((approval) => (
-                      <TableRow key={approval.id}>
-                      <TableCell className="font-medium">{approval.name}</TableCell>
-                      <TableCell>{approval.email}</TableCell>
-                      <TableCell>
-                          <Badge variant="secondary">{approval.address}</Badge>
-                      </TableCell>
-                      <TableCell>{approval.requestDate ? approval.requestDate.toDate().toLocaleDateString() : 'N/A'}</TableCell>
-                      <TableCell className="text-right space-x-2">
-                          <Button variant="outline" size="sm" onClick={() => handleDeny(approval)}>
-                          Deny
-                          </Button>
-                          <Button size="sm" onClick={() => handleApprove(approval)}>
-                          Approve
-                          </Button>
-                      </TableCell>
-                      </TableRow>
-                  ))
-                  ) : (
-                    !pendingApprovalsLoading && (
-                      <TableRow>
-                          <TableCell colSpan={5} className="h-24 text-center">
-                          No pending requests.
-                          </TableCell>
-                      </TableRow>
-                    )
-                  )}
-              </TableBody>
-              </Table>
-          </CardContent>
+            <Collapsible defaultOpen>
+              <CardHeader className="flex flex-row items-center justify-between">
+                  <div className="flex items-center gap-3">
+                      <Shield className="w-6 h-6 text-primary" />
+                      <div>
+                          <CardTitle className="text-xl font-bold font-headline">Approve New Residents</CardTitle>
+                          <CardDescription>Review and approve new resident requests.</CardDescription>
+                      </div>
+                  </div>
+                  <CollapsibleTrigger asChild>
+                      <Button variant="ghost" size="icon">
+                          <ChevronsUpDown className="h-5 w-5" />
+                          <span className="sr-only">Toggle</span>
+                      </Button>
+                  </CollapsibleTrigger>
+              </CardHeader>
+              <CollapsibleContent>
+                <CardContent>
+                    <Table>
+                    <TableHeader>
+                        <TableRow>
+                        <TableHead>Name</TableHead>
+                        <TableHead>Email</TableHead>
+                        <TableHead>Address</TableHead>
+                        <TableHead>Requested</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {pendingApprovalsLoading && (
+                            <TableRow>
+                                <TableCell colSpan={5} className="h-24 text-center">
+                                    <p className="text-muted-foreground">Loading new requests...</p>
+                                </TableCell>
+                            </TableRow>
+                        )}
+                        {!pendingApprovalsLoading && pendingApprovals && pendingApprovals.length > 0 ? (
+                        pendingApprovals.map((approval) => (
+                            <TableRow key={approval.id}>
+                            <TableCell className="font-medium">{approval.name}</TableCell>
+                            <TableCell>{approval.email}</TableCell>
+                            <TableCell>
+                                <Badge variant="secondary">{approval.address}</Badge>
+                            </TableCell>
+                            <TableCell>{approval.requestDate ? approval.requestDate.toDate().toLocaleDateString() : 'N/A'}</TableCell>
+                            <TableCell className="text-right space-x-2">
+                                <Button variant="outline" size="sm" onClick={() => handleDeny(approval)}>
+                                Deny
+                                </Button>
+                                <Button size="sm" onClick={() => handleApprove(approval)}>
+                                Approve
+                                </Button>
+                            </TableCell>
+                            </TableRow>
+                        ))
+                        ) : (
+                          !pendingApprovalsLoading && (
+                            <TableRow>
+                                <TableCell colSpan={5} className="h-24 text-center">
+                                No pending requests.
+                                </TableCell>
+                            </TableRow>
+                          )
+                        )}
+                    </TableBody>
+                    </Table>
+                </CardContent>
+              </CollapsibleContent>
+            </Collapsible>
           </Card>
 
           <Card>
-            <CardHeader>
-                <div className="flex items-center gap-3">
-                <Megaphone className="w-6 h-6 text-primary" />
-                <div>
-                    <CardTitle className="text-xl font-bold font-headline">Approve Neighborhood Alerts</CardTitle>
-                    <CardDescription>
-                    Review and publish alerts submitted by residents.
-                    </CardDescription>
-                </div>
-                </div>
-            </CardHeader>
-            <CardContent>
-                <Table>
-                <TableHeader>
-                    <TableRow>
-                    <TableHead>Title</TableHead>
-                    <TableHead>Category</TableHead>
-                    <TableHead>Author</TableHead>
-                    <TableHead>Description</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    {pendingAlertsLoading && (
+            <Collapsible defaultOpen>
+              <CardHeader className="flex flex-row items-center justify-between">
+                  <div className="flex items-center gap-3">
+                  <Megaphone className="w-6 h-6 text-primary" />
+                  <div>
+                      <CardTitle className="text-xl font-bold font-headline">Approve Neighborhood Alerts</CardTitle>
+                      <CardDescription>
+                      Review and publish alerts submitted by residents.
+                      </CardDescription>
+                  </div>
+                  </div>
+                   <CollapsibleTrigger asChild>
+                      <Button variant="ghost" size="icon">
+                          <ChevronsUpDown className="h-5 w-5" />
+                          <span className="sr-only">Toggle</span>
+                      </Button>
+                  </CollapsibleTrigger>
+              </CardHeader>
+              <CollapsibleContent>
+                <CardContent>
+                    <Table>
+                    <TableHeader>
                         <TableRow>
-                            <TableCell colSpan={5} className="h-24 text-center">
-                                <p className="text-muted-foreground">Loading pending alerts...</p>
+                        <TableHead>Title</TableHead>
+                        <TableHead>Category</TableHead>
+                        <TableHead>Author</TableHead>
+                        <TableHead>Description</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {pendingAlertsLoading && (
+                            <TableRow>
+                                <TableCell colSpan={5} className="h-24 text-center">
+                                    <p className="text-muted-foreground">Loading pending alerts...</p>
+                                </TableCell>
+                            </TableRow>
+                        )}
+                        {!pendingAlertsLoading && pendingAlerts && pendingAlerts.length > 0 ? (
+                        pendingAlerts.map((alert) => (
+                            <TableRow key={alert.id}>
+                            <TableCell className="font-medium">{alert.title}</TableCell>
+                            <TableCell>
+                                <Badge variant="secondary">{alert.category}</Badge>
                             </TableCell>
-                        </TableRow>
-                    )}
-                    {!pendingAlertsLoading && pendingAlerts && pendingAlerts.length > 0 ? (
-                    pendingAlerts.map((alert) => (
-                        <TableRow key={alert.id}>
-                        <TableCell className="font-medium">{alert.title}</TableCell>
-                        <TableCell>
-                            <Badge variant="secondary">{alert.category}</Badge>
-                        </TableCell>
-                        <TableCell>{alert.author}</TableCell>
-                        <TableCell className="text-sm text-muted-foreground max-w-xs truncate">{alert.description}</TableCell>
-                        <TableCell className="text-right space-x-2">
-                            <Button variant="outline" size="sm" onClick={() => handleDenyAlert(alert.id)}>
-                            Deny
-                            </Button>
-                            <Button size="sm" onClick={() => handleApproveAlert(alert.id)}>
-                            Approve
-                            </Button>
-                        </TableCell>
-                        </TableRow>
-                    ))
-                    ) : (
-                    !pendingAlertsLoading && (
-                        <TableRow>
-                            <TableCell colSpan={5} className="h-24 text-center">
-                            No pending alerts.
+                            <TableCell>{alert.author}</TableCell>
+                            <TableCell className="text-sm text-muted-foreground max-w-xs truncate">{alert.description}</TableCell>
+                            <TableCell className="text-right space-x-2">
+                                <Button variant="outline" size="sm" onClick={() => handleDenyAlert(alert.id)}>
+                                Deny
+                                </Button>
+                                <Button size="sm" onClick={() => handleApproveAlert(alert.id)}>
+                                Approve
+                                </Button>
                             </TableCell>
-                        </TableRow>
-                    )
-                    )}
-                </TableBody>
-                </Table>
-            </CardContent>
+                            </TableRow>
+                        ))
+                        ) : (
+                        !pendingAlertsLoading && (
+                            <TableRow>
+                                <TableCell colSpan={5} className="h-24 text-center">
+                                No pending alerts.
+                                </TableCell>
+                            </TableRow>
+                        )
+                        )}
+                    </TableBody>
+                    </Table>
+                </CardContent>
+              </CollapsibleContent>
+            </Collapsible>
           </Card>
           
           <Card>
-              <CardHeader>
-                  <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                          <Newspaper className="w-6 h-6 text-primary" />
-                          <div>
-                              <CardTitle className="text-xl font-bold font-headline">Manage Newsletters</CardTitle>
-                              <CardDescription>
-                              Create, edit, and publish neighborhood newsletters.
-                              </CardDescription>
-                          </div>
-                      </div>
-                      <Button onClick={() => openNewsletterDialog()}>
-                          <PlusCircle className="mr-2 h-4 w-4" />
-                          Add Newsletter
-                      </Button>
-                  </div>
+            <Collapsible defaultOpen>
+              <CardHeader className="flex flex-row items-center justify-between">
+                    <div className="flex items-center gap-3">
+                        <Newspaper className="w-6 h-6 text-primary" />
+                        <div>
+                            <CardTitle className="text-xl font-bold font-headline">Manage Newsletters</CardTitle>
+                            <CardDescription>
+                            Create, edit, and publish neighborhood newsletters.
+                            </CardDescription>
+                        </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <Button onClick={() => openNewsletterDialog()}>
+                            <PlusCircle className="mr-2 h-4 w-4" />
+                            Add Newsletter
+                        </Button>
+                        <CollapsibleTrigger asChild>
+                            <Button variant="ghost" size="icon">
+                                <ChevronsUpDown className="h-5 w-5" />
+                                <span className="sr-only">Toggle</span>
+                            </Button>
+                        </CollapsibleTrigger>
+                    </div>
               </CardHeader>
-              <CardContent>
-                   <Dialog open={isNewsletterDialogOpen} onOpenChange={closeNewsletterDialog}>
-                      <DialogContent className="sm:max-w-xl">
-                          <DialogHeader>
-                          <DialogTitle>{editingNewsletter ? 'Edit' : 'Add New'} Newsletter</DialogTitle>
-                          <DialogDescription>
-                              Provide a name (e.g., "August 2024") and upload the PDF file.
-                          </DialogDescription>
-                          </DialogHeader>
-                          <div className="grid gap-4 py-4">
-                              <div className="space-y-2">
-                                  <Label htmlFor="newsletter-name">Name (Month/Year)</Label>
-                                  <Input id="newsletter-name" value={currentNewsletterData.name} onChange={(e) => setCurrentNewsletterData({ ...currentNewsletterData, name: e.target.value })} placeholder="e.g., August 2024" />
-                              </div>
-                               <div className="space-y-2">
-                                  <Label>PDF File</Label>
-                                  {currentNewsletterData.pdfUrl && !newNewsletterPdf && editingNewsletter ? (
-                                      <div className="flex items-center justify-between rounded-md border p-3">
-                                          <div className="flex items-center gap-2">
-                                            <Button variant="link" className="p-0 h-auto" onClick={() => handleViewPdf(editingNewsletter.pdfUrl)}>
-                                                <ExternalLink className="mr-2 h-4 w-4" />
-                                                View Current PDF
-                                            </Button>
-                                            <Button variant="link" className="p-0 h-auto" onClick={() => handleDownloadPdf(editingNewsletter.pdfUrl, editingNewsletter.name)}>
-                                                <Download className="mr-2 h-4 w-4" />
-                                                Download
-                                            </Button>
-                                          </div>
-                                          <Button variant="outline" size="sm" onClick={() => newsletterPdfInputRef.current?.click()}>Replace</Button>
-                                      </div>
-                                  ) : (
-                                    <>
-                                      <Button variant="outline" className="w-full" onClick={() => newsletterPdfInputRef.current?.click()}>
-                                          <Upload className="mr-2 h-4 w-4"/>
-                                          {newNewsletterPdf ? `Selected: ${newNewsletterPdf.name}` : 'Upload PDF'}
-                                      </Button>
-                                       {newNewsletterPdf && <p className="text-xs text-muted-foreground">New file will be uploaded on save.</p>}
-                                    </>
-                                  )}
-                                  <Input type="file" ref={newsletterPdfInputRef} onChange={handleNewsletterPdfChange} className="hidden" accept="application/pdf" />
-                              </div>
-                          </div>
-                          <DialogFooter>
-                          <Button type="button" variant="outline" onClick={closeNewsletterDialog}>Cancel</Button>
-                          <Button type="submit" onClick={handleSaveNewsletter} disabled={isSubmittingNewsletter}>
-                            {isSubmittingNewsletter ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}
-                            {isSubmittingNewsletter ? 'Saving...' : editingNewsletter ? 'Save Changes' : 'Add Newsletter'}
-                          </Button>
-                          </DialogFooter>
-                      </DialogContent>
-                  </Dialog>
-
-                  <Table>
-                      <TableHeader>
-                          <TableRow>
-                              <TableHead>Name</TableHead>
-                              <TableHead>Published Date</TableHead>
-                              <TableHead>File</TableHead>
-                              <TableHead className="text-right">Actions</TableHead>
-                          </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                          {newslettersLoading ? (
-                            <TableRow><TableCell colSpan={4} className="h-24 text-center">Loading newsletters...</TableCell></TableRow>
-                          ) : liveNewsletters && liveNewsletters.length > 0 ? (
-                              liveNewsletters.map((newsletter) => (
-                                  <TableRow key={newsletter.id}>
-                                      <TableCell className="font-medium">{newsletter.name}</TableCell>
-                                      <TableCell>{format(new Date(`${newsletter.publishedDate}T00:00:00`), "PP")}</TableCell>
-                                      <TableCell>
-                                        <Button variant="link" className="p-0 h-auto" onClick={() => router.push(`/newsletters/${newsletter.id}`)}>
-                                            View Details
+              <CollapsibleContent>
+                <CardContent>
+                    <Dialog open={isNewsletterDialogOpen} onOpenChange={closeNewsletterDialog}>
+                        <DialogContent className="sm:max-w-xl">
+                            <DialogHeader>
+                            <DialogTitle>{editingNewsletter ? 'Edit' : 'Add New'} Newsletter</DialogTitle>
+                            <DialogDescription>
+                                Provide a name (e.g., "August 2024") and upload the PDF file.
+                            </DialogDescription>
+                            </DialogHeader>
+                            <div className="grid gap-4 py-4">
+                                <div className="space-y-2">
+                                    <Label htmlFor="newsletter-name">Name (Month/Year)</Label>
+                                    <Input id="newsletter-name" value={currentNewsletterData.name} onChange={(e) => setCurrentNewsletterData({ ...currentNewsletterData, name: e.target.value })} placeholder="e.g., August 2024" />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label>PDF File</Label>
+                                    {currentNewsletterData.pdfUrl && !newNewsletterPdf && editingNewsletter ? (
+                                        <div className="flex items-center justify-between rounded-md border p-3">
+                                            <div className="flex items-center gap-2">
+                                                <Button variant="link" className="p-0 h-auto" onClick={() => handleViewPdf(editingNewsletter.pdfUrl)}>
+                                                    <ExternalLink className="mr-2 h-4 w-4" />
+                                                    View Current PDF
+                                                </Button>
+                                                <Button variant="link" className="p-0 h-auto" onClick={() => handleDownloadPdf(editingNewsletter.pdfUrl, editingNewsletter.name)}>
+                                                    <Download className="mr-2 h-4 w-4" />
+                                                    Download
+                                                </Button>
+                                            </div>
+                                            <Button variant="outline" size="sm" onClick={() => newsletterPdfInputRef.current?.click()}>Replace</Button>
+                                        </div>
+                                    ) : (
+                                        <>
+                                        <Button variant="outline" className="w-full" onClick={() => newsletterPdfInputRef.current?.click()}>
+                                            <Upload className="mr-2 h-4 w-4"/>
+                                            {newNewsletterPdf ? `Selected: ${newNewsletterPdf.name}` : 'Upload PDF'}
                                         </Button>
-                                      </TableCell>
-                                      <TableCell className="text-right space-x-2">
-                                          <Button variant="outline" size="icon" onClick={() => openNewsletterDialog(newsletter)}>
-                                              <Pencil className="h-4 w-4" />
-                                              <span className="sr-only">Edit</span>
-                                          </Button>
-                                          <AlertDialog>
-                                              <AlertDialogTrigger asChild>
-                                                  <Button variant="destructive" size="icon">
-                                                      <Trash2 className="h-4 w-4" />
-                                                       <span className="sr-only">Delete</span>
-                                                  </Button>
-                                              </AlertDialogTrigger>
-                                              <AlertDialogContent>
-                                                  <AlertDialogHeader>
-                                                  <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                                                  <AlertDialogDescription>
-                                                      This action cannot be undone. This will permanently delete this newsletter.
-                                                  </AlertDialogDescription>
-                                                  </AlertDialogHeader>
-                                                  <AlertDialogFooter>
-                                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                                  <AlertDialogAction onClick={() => handleDeleteNewsletter(newsletter)}>
-                                                      Continue
-                                                  </AlertDialogAction>
-                                                  </AlertDialogFooter>
-                                              </AlertDialogContent>
-                                          </AlertDialog>
-                                      </TableCell>
-                                  </TableRow>
-                              ))
-                          ) : (
-                              <TableRow>
-                                  <TableCell colSpan={4} className="h-24 text-center">
-                                      No newsletters have been added yet.
-                                  </TableCell>
-                              </TableRow>
-                          )}
-                      </TableBody>
-                  </Table>
-              </CardContent>
+                                        {newNewsletterPdf && <p className="text-xs text-muted-foreground">New file will be uploaded on save.</p>}
+                                        </>
+                                    )}
+                                    <Input type="file" ref={newsletterPdfInputRef} onChange={handleNewsletterPdfChange} className="hidden" accept="application/pdf" />
+                                </div>
+                            </div>
+                            <DialogFooter>
+                            <Button type="button" variant="outline" onClick={closeNewsletterDialog}>Cancel</Button>
+                            <Button type="submit" onClick={handleSaveNewsletter} disabled={isSubmittingNewsletter}>
+                                {isSubmittingNewsletter ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}
+                                {isSubmittingNewsletter ? 'Saving...' : editingNewsletter ? 'Save Changes' : 'Add Newsletter'}
+                            </Button>
+                            </DialogFooter>
+                        </DialogContent>
+                    </Dialog>
+
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Name</TableHead>
+                                <TableHead>Published Date</TableHead>
+                                <TableHead>File</TableHead>
+                                <TableHead className="text-right">Actions</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {newslettersLoading ? (
+                                <TableRow><TableCell colSpan={4} className="h-24 text-center">Loading newsletters...</TableCell></TableRow>
+                            ) : liveNewsletters && liveNewsletters.length > 0 ? (
+                                liveNewsletters.map((newsletter) => (
+                                    <TableRow key={newsletter.id}>
+                                        <TableCell className="font-medium">{newsletter.name}</TableCell>
+                                        <TableCell>{format(new Date(`${newsletter.publishedDate}T00:00:00`), "PP")}</TableCell>
+                                        <TableCell>
+                                            <Button variant="link" className="p-0 h-auto" onClick={() => router.push(`/newsletters/${newsletter.id}`)}>
+                                                View Details
+                                            </Button>
+                                        </TableCell>
+                                        <TableCell className="text-right space-x-2">
+                                            <Button variant="outline" size="icon" onClick={() => openNewsletterDialog(newsletter)}>
+                                                <Pencil className="h-4 w-4" />
+                                                <span className="sr-only">Edit</span>
+                                            </Button>
+                                            <AlertDialog>
+                                                <AlertDialogTrigger asChild>
+                                                    <Button variant="destructive" size="icon">
+                                                        <Trash2 className="h-4 w-4" />
+                                                        <span className="sr-only">Delete</span>
+                                                    </Button>
+                                                </AlertDialogTrigger>
+                                                <AlertDialogContent>
+                                                    <AlertDialogHeader>
+                                                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                    <AlertDialogDescription>
+                                                        This action cannot be undone. This will permanently delete this newsletter.
+                                                    </AlertDialogDescription>
+                                                    </AlertDialogHeader>
+                                                    <AlertDialogFooter>
+                                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                    <AlertDialogAction onClick={() => handleDeleteNewsletter(newsletter)}>
+                                                        Continue
+                                                    </AlertDialogAction>
+                                                    </AlertDialogFooter>
+                                                </AlertDialogContent>
+                                            </AlertDialog>
+                                        </TableCell>
+                                    </TableRow>
+                                ))
+                            ) : (
+                                <TableRow>
+                                    <TableCell colSpan={4} className="h-24 text-center">
+                                        No newsletters have been added yet.
+                                    </TableCell>
+                                </TableRow>
+                            )}
+                        </TableBody>
+                    </Table>
+                </CardContent>
+              </CollapsibleContent>
+            </Collapsible>
           </Card>
 
           <Card>
-            <CardHeader>
-                <div className="flex items-center justify-between">
+            <Collapsible defaultOpen>
+                <CardHeader className="flex flex-row items-center justify-between">
                     <div className="flex items-center gap-3">
                         <CalendarDays className="w-6 h-6 text-primary" />
                         <div>
@@ -1072,480 +1101,514 @@ export default function AdminPage() {
                             </CardDescription>
                         </div>
                     </div>
-                    <Button onClick={() => openEventDialog()}>
-                        <PlusCircle className="mr-2 h-4 w-4" />
-                        Add Event
-                    </Button>
-                </div>
-            </CardHeader>
-            <CardContent>
-                <Dialog open={isEventDialogOpen} onOpenChange={closeEventDialog}>
-                    <DialogContent className="sm:max-w-2xl">
-                        <DialogHeader>
-                            <DialogTitle>{editingEvent ? 'Edit' : 'Add New'} Event</DialogTitle>
-                            <DialogDescription>
-                                Fill out the details for the neighborhood event.
-                            </DialogDescription>
-                        </DialogHeader>
-                        <div className="grid gap-4 py-4 max-h-[60vh] overflow-y-auto px-6">
-                            <div className="space-y-2">
-                                <Label htmlFor="event-title">Title</Label>
-                                <Input id="event-title" value={currentEventData.title} onChange={(e) => setCurrentEventData({ ...currentEventData, title: e.target.value })} />
-                            </div>
-                             <div className="space-y-2">
-                                <Label htmlFor="event-description">Description</Label>
-                                <Textarea id="event-description" value={currentEventData.description} onChange={(e) => setCurrentEventData({ ...currentEventData, description: e.target.value })} rows={3} />
-                            </div>
-                            <div className="grid grid-cols-2 gap-4">
-                                <div className="space-y-2">
-                                    <Label htmlFor="event-date">Date</Label>
-                                    <Input id="event-date" type="date" value={currentEventData.date} onChange={(e) => setCurrentEventData({ ...currentEventData, date: e.target.value })} />
-                                </div>
-                                <div className="space-y-2">
-                                    <Label htmlFor="event-time">Time</Label>
-                                    <Input id="event-time" value={currentEventData.time} onChange={(e) => setCurrentEventData({ ...currentEventData, time: e.target.value })} placeholder="e.g., 2:00 PM - 7:00 PM" />
-                                </div>
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="event-location">Location</Label>
-                                <Input id="event-location" value={currentEventData.location} onChange={(e) => setCurrentEventData({ ...currentEventData, location: e.target.value })} placeholder="e.g., Community Green" />
-                            </div>
-                            <div className="space-y-2">
-                                <Label>Image (Optional)</Label>
-                                {currentEventData.image ? (
-                                    <div className="relative w-full h-64 rounded-md bg-muted">
-                                        <Image
-                                            src={currentEventData.image}
-                                            alt="Event preview"
-                                            fill
-                                            sizes="40rem"
-                                            className="rounded-md object-contain"
-                                        />
-                                        <Button variant="destructive" size="sm" className="absolute top-2 right-2 z-10" onClick={handleRemoveEventImage}>Remove</Button>
+                    <div className="flex items-center gap-2">
+                        <Button onClick={() => openEventDialog()}>
+                            <PlusCircle className="mr-2 h-4 w-4" />
+                            Add Event
+                        </Button>
+                         <CollapsibleTrigger asChild>
+                            <Button variant="ghost" size="icon">
+                                <ChevronsUpDown className="h-5 w-5" />
+                                <span className="sr-only">Toggle</span>
+                            </Button>
+                        </CollapsibleTrigger>
+                    </div>
+                </CardHeader>
+                <CollapsibleContent>
+                    <CardContent>
+                        <Dialog open={isEventDialogOpen} onOpenChange={closeEventDialog}>
+                            <DialogContent className="sm:max-w-2xl">
+                                <DialogHeader>
+                                    <DialogTitle>{editingEvent ? 'Edit' : 'Add New'} Event</DialogTitle>
+                                    <DialogDescription>
+                                        Fill out the details for the neighborhood event.
+                                    </DialogDescription>
+                                </DialogHeader>
+                                <div className="grid gap-4 py-4 max-h-[60vh] overflow-y-auto px-6">
+                                    <div className="space-y-2">
+                                        <Label htmlFor="event-title">Title</Label>
+                                        <Input id="event-title" value={currentEventData.title} onChange={(e) => setCurrentEventData({ ...currentEventData, title: e.target.value })} />
                                     </div>
+                                    <div className="space-y-2">
+                                        <Label htmlFor="event-description">Description</Label>
+                                        <Textarea id="event-description" value={currentEventData.description} onChange={(e) => setCurrentEventData({ ...currentEventData, description: e.target.value })} rows={3} />
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <div className="space-y-2">
+                                            <Label htmlFor="event-date">Date</Label>
+                                            <Input id="event-date" type="date" value={currentEventData.date} onChange={(e) => setCurrentEventData({ ...currentEventData, date: e.target.value })} />
+                                        </div>
+                                        <div className="space-y-2">
+                                            <Label htmlFor="event-time">Time</Label>
+                                            <Input id="event-time" value={currentEventData.time} onChange={(e) => setCurrentEventData({ ...currentEventData, time: e.target.value })} placeholder="e.g., 2:00 PM - 7:00 PM" />
+                                        </div>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label htmlFor="event-location">Location</Label>
+                                        <Input id="event-location" value={currentEventData.location} onChange={(e) => setCurrentEventData({ ...currentEventData, location: e.target.value })} placeholder="e.g., Community Green" />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label>Image (Optional)</Label>
+                                        {currentEventData.image ? (
+                                            <div className="relative w-full h-64 rounded-md bg-muted">
+                                                <Image
+                                                    src={currentEventData.image}
+                                                    alt="Event preview"
+                                                    fill
+                                                    sizes="40rem"
+                                                    className="rounded-md object-contain"
+                                                />
+                                                <Button variant="destructive" size="sm" className="absolute top-2 right-2 z-10" onClick={handleRemoveEventImage}>Remove</Button>
+                                            </div>
+                                        ) : (
+                                            <Button variant="outline" className="w-full" onClick={() => eventImageInputRef.current?.click()}>
+                                                <ImageIcon className="mr-2 h-4 w-4"/>
+                                                Upload Image
+                                            </Button>
+                                        )}
+                                        <Input type="file" ref={eventImageInputRef} onChange={handleEventImageChange} className="hidden" accept="image/*" />
+                                    </div>
+                                </div>
+                                <DialogFooter>
+                                    <Button type="button" variant="outline" onClick={closeEventDialog}>Cancel</Button>
+                                    <Button type="submit" onClick={handleSaveEvent}>{editingEvent ? 'Save Changes' : 'Add Event'}</Button>
+                                </DialogFooter>
+                            </DialogContent>
+                        </Dialog>
+
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Title</TableHead>
+                                    <TableHead>Date</TableHead>
+                                    <TableHead>Location</TableHead>
+                                    <TableHead className="text-right">Actions</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {eventsLoading ? (
+                                    <TableRow><TableCell colSpan={4} className="h-24 text-center">Loading events...</TableCell></TableRow>
+                                ) : liveEvents && liveEvents.length > 0 ? (
+                                    liveEvents.map((event) => (
+                                        <TableRow key={event.id}>
+                                            <TableCell className="font-medium">{event.title}</TableCell>
+                                            <TableCell>{format(new Date(event.date.replace(/-/g, '/')), "PP")}</TableCell>
+                                            <TableCell>{event.location}</TableCell>
+                                            <TableCell className="text-right space-x-2">
+                                                <Button variant="outline" size="icon" onClick={() => openEventDialog(event)}>
+                                                    <Pencil className="h-4 w-4" />
+                                                </Button>
+                                                <AlertDialog>
+                                                    <AlertDialogTrigger asChild>
+                                                        <Button variant="destructive" size="icon">
+                                                            <Trash2 className="h-4 w-4" />
+                                                        </Button>
+                                                    </AlertDialogTrigger>
+                                                    <AlertDialogContent>
+                                                        <AlertDialogHeader>
+                                                            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                            <AlertDialogDescription>
+                                                                This action cannot be undone. This will permanently delete this event.
+                                                            </AlertDialogDescription>
+                                                        </AlertDialogHeader>
+                                                        <AlertDialogFooter>
+                                                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                            <AlertDialogAction onClick={() => handleDeleteEvent(event.id)}>Continue</AlertDialogAction>
+                                                        </AlertDialogFooter>
+                                                    </AlertDialogContent>
+                                                </AlertDialog>
+                                            </TableCell>
+                                        </TableRow>
+                                    ))
                                 ) : (
-                                    <Button variant="outline" className="w-full" onClick={() => eventImageInputRef.current?.click()}>
-                                        <ImageIcon className="mr-2 h-4 w-4"/>
-                                        Upload Image
-                                    </Button>
+                                    <TableRow>
+                                        <TableCell colSpan={4} className="h-24 text-center">No events have been added yet.</TableCell>
+                                    </TableRow>
                                 )}
-                                <Input type="file" ref={eventImageInputRef} onChange={handleEventImageChange} className="hidden" accept="image/*" />
-                            </div>
+                            </TableBody>
+                        </Table>
+                    </CardContent>
+                </CollapsibleContent>
+            </Collapsible>
+          </Card>
+
+          <Card>
+            <Collapsible defaultOpen>
+                <CardHeader className="flex flex-row items-center justify-between">
+                    <div className="flex items-center gap-3">
+                        <FileText className="w-6 h-6 text-primary" />
+                        <div>
+                            <CardTitle className="text-xl font-bold font-headline">Manage Rules & Tips</CardTitle>
+                            <CardDescription>
+                            Add, edit, or remove rules and tips for the community.
+                            </CardDescription>
                         </div>
-                        <DialogFooter>
-                            <Button type="button" variant="outline" onClick={closeEventDialog}>Cancel</Button>
-                            <Button type="submit" onClick={handleSaveEvent}>{editingEvent ? 'Save Changes' : 'Add Event'}</Button>
-                        </DialogFooter>
-                    </DialogContent>
-                </Dialog>
-
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>Title</TableHead>
-                            <TableHead>Date</TableHead>
-                            <TableHead>Location</TableHead>
-                            <TableHead className="text-right">Actions</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {eventsLoading ? (
-                            <TableRow><TableCell colSpan={4} className="h-24 text-center">Loading events...</TableCell></TableRow>
-                        ) : liveEvents && liveEvents.length > 0 ? (
-                            liveEvents.map((event) => (
-                                <TableRow key={event.id}>
-                                    <TableCell className="font-medium">{event.title}</TableCell>
-                                    <TableCell>{format(new Date(event.date.replace(/-/g, '/')), "PP")}</TableCell>
-                                    <TableCell>{event.location}</TableCell>
-                                    <TableCell className="text-right space-x-2">
-                                        <Button variant="outline" size="icon" onClick={() => openEventDialog(event)}>
-                                            <Pencil className="h-4 w-4" />
-                                        </Button>
-                                        <AlertDialog>
-                                            <AlertDialogTrigger asChild>
-                                                <Button variant="destructive" size="icon">
-                                                    <Trash2 className="h-4 w-4" />
-                                                </Button>
-                                            </AlertDialogTrigger>
-                                            <AlertDialogContent>
-                                                <AlertDialogHeader>
-                                                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                                                    <AlertDialogDescription>
-                                                        This action cannot be undone. This will permanently delete this event.
-                                                    </AlertDialogDescription>
-                                                </AlertDialogHeader>
-                                                <AlertDialogFooter>
-                                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                                    <AlertDialogAction onClick={() => handleDeleteEvent(event.id)}>Continue</AlertDialogAction>
-                                                </AlertDialogFooter>
-                                            </AlertDialogContent>
-                                        </AlertDialog>
-                                    </TableCell>
-                                </TableRow>
-                            ))
-                        ) : (
-                            <TableRow>
-                                <TableCell colSpan={4} className="h-24 text-center">No events have been added yet.</TableCell>
-                            </TableRow>
-                        )}
-                    </TableBody>
-                </Table>
-            </CardContent>
-          </Card>
-
-          <Card>
-              <CardHeader>
-                  <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                          <FileText className="w-6 h-6 text-primary" />
-                          <div>
-                              <CardTitle className="text-xl font-bold font-headline">Manage Rules & Tips</CardTitle>
-                              <CardDescription>
-                              Add, edit, or remove rules and tips for the community.
-                              </CardDescription>
-                          </div>
-                      </div>
-                      <Button onClick={openNewDialog}>
-                          <PlusCircle className="mr-2 h-4 w-4" />
-                          Add Rule/Tip
-                      </Button>
-                  </div>
-              </CardHeader>
-              <CardContent>
-                   <Dialog open={isRuleDialogOpen} onOpenChange={setIsRuleDialogOpen}>
-                      <DialogContent className="sm:max-w-2xl grid-rows-[auto_1fr_auto]">
-                          <DialogHeader>
-                          <DialogTitle>{editingRule ? 'Edit' : 'Add New'} Rule or Tip</DialogTitle>
-                          <DialogDescription>
-                              Fill out the details below to {editingRule ? 'update this entry' : 'add a new entry'}.
-                          </DialogDescription>
-                          </DialogHeader>
-                          <div className="grid gap-4 py-4 overflow-y-auto px-6 max-h-[60vh]">
-                              <div className="space-y-2">
-                                  <Label htmlFor="rule-title">Title</Label>
-                                  <Input id="rule-title" value={currentRuleData.title} onChange={(e) => setCurrentRuleData(current => ({ ...current, title: e.target.value }))} />
-                              </div>
-                              <div className="space-y-2">
-                                <Label>Description</Label>
-                                <SunEditor
-                                    setOptions={{
-                                        buttonList: [
-                                            ['undo', 'redo'],
-                                            ['bold', 'italic', 'underline', 'strike'],
-                                            ['list', 'horizontalRule'],
-                                            ['link'],
-                                            ['removeFormat']
-                                        ],
-                                        defaultTag: "div",
-                                        height: 'auto',
-                                        minHeight: '150px',
-                                    }}
-                                    setContents={currentRuleData.description || ''}
-                                    onChange={(value) => setCurrentRuleData(current => ({ ...current, description: value === '<p><br></p>' ? '' : value }))}
-                                />
-                              </div>
-                              <div className="space-y-2">
-                                  <Label>Image (Optional)</Label>
-                                  {currentRuleData.image ? (
-                                      <div className="relative aspect-video w-full">
-                                          <Image src={currentRuleData.image} alt="Rule preview" fill className="rounded-md object-cover"/>
-                                          <Button variant="destructive" size="sm" className="absolute top-2 right-2" onClick={() => setCurrentRuleData(current => ({...current, image: null}))}>Remove</Button>
-                                      </div>
-                                  ) : (
-                                      <Button variant="outline" className="w-full" onClick={() => ruleImageInputRef.current?.click()}>
-                                          <ImageIcon className="mr-2 h-4 w-4"/>
-                                          Upload Image
-                                      </Button>
-                                  )}
-                                  <Input type="file" ref={ruleImageInputRef} onChange={handleRuleImageChange} className="hidden" accept="image/*" />
-                              </div>
-                          </div>
-                          <DialogFooter>
-                          <Button type="button" variant="outline" onClick={closeRuleDialog}>Cancel</Button>
-                          <Button type="submit" onClick={handleSaveRule}>{editingRule ? 'Save Changes' : 'Add Rule'}</Button>
-                          </DialogFooter>
-                      </DialogContent>
-                  </Dialog>
-                  <Table>
-                      <TableHeader>
-                          <TableRow>
-                              <TableHead className="w-[80px]">Order</TableHead>
-                              <TableHead>Title</TableHead>
-                              <TableHead>Has Image</TableHead>
-                              <TableHead className="text-right">Actions</TableHead>
-                          </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                          {rulesLoading ? (
-                             <TableRow><TableCell colSpan={4} className="h-24 text-center">Loading rules...</TableCell></TableRow>
-                          ) : rulesAndTips && rulesAndTips.length > 0 ? (
-                              rulesAndTips.map((rule, index) => (
-                                  <TableRow key={rule.id}>
-                                      <TableCell>
-                                          <div className="flex items-center gap-1">
-                                              <div className="flex flex-col">
-                                                <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleReorderRule(index, 'up')} disabled={index === 0}>
-                                                    <ArrowUp className="h-4 w-4" />
-                                                </Button>
-                                                <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleReorderRule(index, 'down')} disabled={index === rulesAndTips.length - 1}>
-                                                    <ArrowDown className="h-4 w-4" />
-                                                </Button>
-                                              </div>
-                                          </div>
-                                      </TableCell>
-                                      <TableCell className="font-medium">{rule.title}</TableCell>
-                                      <TableCell>{rule.image ? "Yes" : "No"}</TableCell>
-                                      <TableCell className="text-right space-x-2">
-                                          <Button variant="outline" size="icon" onClick={() => openEditDialog(rule)}>
-                                              <Pencil className="h-4 w-4" />
-                                              <span className="sr-only">Edit</span>
-                                          </Button>
-                                          <AlertDialog>
-                                              <AlertDialogTrigger asChild>
-                                                  <Button variant="destructive" size="icon">
-                                                      <Trash2 className="h-4 w-4" />
-                                                       <span className="sr-only">Delete</span>
-                                                  </Button>
-                                              </AlertDialogTrigger>
-                                              <AlertDialogContent>
-                                                  <AlertDialogHeader>
-                                                  <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                                                  <AlertDialogDescription>
-                                                      This action cannot be undone. This will permanently delete this rule.
-                                                  </AlertDialogDescription>
-                                                  </AlertDialogHeader>
-                                                  <AlertDialogFooter>
-                                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                                  <AlertDialogAction onClick={() => handleDeleteRule(rule.id)}>
-                                                      Continue
-                                                  </AlertDialogAction>
-                                                  </AlertDialogFooter>
-                                              </AlertDialogContent>
-                                          </AlertDialog>
-                                      </TableCell>
-                                  </TableRow>
-                              ))
-                          ) : (
-                              <TableRow>
-                                  <TableCell colSpan={4} className="h-24 text-center">
-                                      No rules or tips have been added yet.
-                                  </TableCell>
-                              </TableRow>
-                          )}
-                      </TableBody>
-                  </Table>
-              </CardContent>
-          </Card>
-
-          <Card>
-              <CardHeader>
-                  <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                          <Users className="w-6 h-6 text-primary" />
-                          <div>
-                              <CardTitle className="text-xl font-bold font-headline">Manage Board of Directors</CardTitle>
-                              <CardDescription>Add, edit, or remove board members.</CardDescription>
-                          </div>
-                      </div>
-                      <Button onClick={() => openBoardMemberDialog()}>
-                          <PlusCircle className="mr-2 h-4 w-4" />
-                          Add Member
-                      </Button>
-                  </div>
-              </CardHeader>
-              <CardContent>
-                  <Dialog open={isBoardMemberDialogOpen} onOpenChange={setIsBoardMemberDialogOpen}>
-                      <DialogContent>
-                          <DialogHeader>
-                              <DialogTitle>{isEditingBoardMember ? 'Edit' : 'Add'} Board Member</DialogTitle>
-                              <DialogDescription>
-                                  Select a resident and assign their role on the board.
-                              </DialogDescription>
-                          </DialogHeader>
-                          <div className="grid gap-4 py-4">
-                              <div className="space-y-2">
-                                  <Label>Resident</Label>
-                                  <Popover open={openResidentSelect} onOpenChange={setOpenResidentSelect}>
-                                      <PopoverTrigger asChild>
-                                          <Button variant="outline" role="combobox" className="w-full justify-between" disabled={isEditingBoardMember}>
-                                              {boardMemberData.userId ? getUserAddress(boardMemberData.userId) : "Select a resident..."}
-                                              <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                          </Button>
-                                      </PopoverTrigger>
-                                      <PopoverContent className="w-[--radix-popover-trigger-width)] p-0">
-                                          <Command>
-                                              <CommandInput placeholder="Search residents..." />
-                                              <CommandList>
-                                              <CommandEmpty>No residents found.</CommandEmpty>
-                                              <CommandGroup>
-                                                  {approvedUsersForDropdown.map((user) => (
-                                                      <CommandItem
-                                                          key={user.id}
-                                                          value={user.id}
-                                                          onSelect={(currentValue) => {
-                                                              setBoardMemberData({ ...boardMemberData, userId: currentValue });
-                                                              setOpenResidentSelect(false);
-                                                          }}
-                                                      >
-                                                          <Check className={cn("mr-2 h-4 w-4", boardMemberData.userId === user.id ? "opacity-100" : "opacity-0")} />
-                                                          {user.address} ({user.name})
-                                                      </CommandItem>
-                                                  ))}
-                                              </CommandGroup>
-                                              </CommandList>
-                                          </Command>
-                                      </PopoverContent>
-                                  </Popover>
-                              </div>
-                              <div className="space-y-2">
-                                  <Label htmlFor="district">District</Label>
-                                  <Input id="district" value={boardMemberData.district} onChange={(e) => setBoardMemberData({ ...boardMemberData, district: e.target.value })} />
-                              </div>
-                              <div className="space-y-2">
-                                  <Label htmlFor="responsibilities">Responsibilities (comma-separated)</Label>
-                                  <Input id="responsibilities" value={responsibilitiesInput} onChange={(e) => setResponsibilitiesInput(e.target.value)} />
-                              </div>
-                          </div>
-                          <DialogFooter>
-                              <Button variant="outline" onClick={closeBoardMemberDialog}>Cancel</Button>
-                              <Button onClick={handleSaveBoardMember}>{isEditingBoardMember ? 'Save Changes' : 'Add Member'}</Button>
-                          </DialogFooter>
-                      </DialogContent>
-                  </Dialog>
-
-                  <Table>
-                      <TableHeader>
-                          <TableRow>
-                              <TableHead>Name</TableHead>
-                              <TableHead>District</TableHead>
-                              <TableHead>Responsibilities</TableHead>
-                              <TableHead className="text-right">Actions</TableHead>
-                          </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                          {(boardMembersLoading || usersLoading) && (
-                            <TableRow><TableCell colSpan={4} className="h-24 text-center">Loading board members...</TableCell></TableRow>
-                          )}
-                          {!(boardMembersLoading || usersLoading) && boardMembersForDisplay.length > 0 ? (
-                              boardMembersForDisplay.map((member) => (
-                                  <TableRow key={member.userId}>
-                                      <TableCell className="font-medium">{member.primaryMember} ({member.address})</TableCell>
-                                      <TableCell>{member.district}</TableCell>
-                                      <TableCell>
-                                          <div className="flex flex-wrap gap-1">
-                                              {member.responsibilities.map(r => <Badge key={r} variant="secondary">{r}</Badge>)}
-                                          </div>
-                                      </TableCell>
-                                      <TableCell className="text-right space-x-2">
-                                          <Button variant="outline" size="icon" onClick={() => openBoardMemberDialog(member)}>
-                                              <Pencil className="h-4 w-4" />
-                                          </Button>
-                                          <AlertDialog>
-                                              <AlertDialogTrigger asChild>
-                                                  <Button variant="destructive" size="icon">
-                                                      <Trash2 className="h-4 w-4" />
-                                                  </Button>
-                                              </AlertDialogTrigger>
-                                              <AlertDialogContent>
-                                                  <AlertDialogHeader>
-                                                      <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                                                      <AlertDialogDescription>This will remove this member from the board of directors. It will not remove the resident from the directory.</AlertDialogDescription>
-                                                  </AlertDialogHeader>
-                                                  <AlertDialogFooter>
-                                                      <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                                      <AlertDialogAction onClick={() => handleDeleteBoardMember(member.userId)}>Continue</AlertDialogAction>
-                                                  </AlertDialogFooter>
-                                              </AlertDialogContent>
-                                          </AlertDialog>
-                                      </TableCell>
-                                  </TableRow>
-                              ))
-                          ) : (
-                             !(boardMembersLoading || usersLoading) && (
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <Button onClick={openNewDialog}>
+                            <PlusCircle className="mr-2 h-4 w-4" />
+                            Add Rule/Tip
+                        </Button>
+                         <CollapsibleTrigger asChild>
+                            <Button variant="ghost" size="icon">
+                                <ChevronsUpDown className="h-5 w-5" />
+                                <span className="sr-only">Toggle</span>
+                            </Button>
+                        </CollapsibleTrigger>
+                    </div>
+                </CardHeader>
+                <CollapsibleContent>
+                    <CardContent>
+                        <Dialog open={isRuleDialogOpen} onOpenChange={setIsRuleDialogOpen}>
+                            <DialogContent className="sm:max-w-2xl grid-rows-[auto_1fr_auto]">
+                                <DialogHeader>
+                                <DialogTitle>{editingRule ? 'Edit' : 'Add New'} Rule or Tip</DialogTitle>
+                                <DialogDescription>
+                                    Fill out the details below to {editingRule ? 'update this entry' : 'add a new entry'}.
+                                </DialogDescription>
+                                </DialogHeader>
+                                <div className="grid gap-4 py-4 overflow-y-auto px-6 max-h-[60vh]">
+                                    <div className="space-y-2">
+                                        <Label htmlFor="rule-title">Title</Label>
+                                        <Input id="rule-title" value={currentRuleData.title} onChange={(e) => setCurrentRuleData(current => ({ ...current, title: e.target.value }))} />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label>Description</Label>
+                                        <SunEditor
+                                            setOptions={{
+                                                buttonList: [
+                                                    ['undo', 'redo'],
+                                                    ['bold', 'italic', 'underline', 'strike'],
+                                                    ['list', 'horizontalRule'],
+                                                    ['link'],
+                                                    ['removeFormat']
+                                                ],
+                                                defaultTag: "div",
+                                                height: 'auto',
+                                                minHeight: '150px',
+                                            }}
+                                            setContents={currentRuleData.description || ''}
+                                            onChange={(value) => setCurrentRuleData(current => ({ ...current, description: value === '<p><br></p>' ? '' : value }))}
+                                        />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label>Image (Optional)</Label>
+                                        {currentRuleData.image ? (
+                                            <div className="relative aspect-video w-full">
+                                                <Image src={currentRuleData.image} alt="Rule preview" fill className="rounded-md object-cover"/>
+                                                <Button variant="destructive" size="sm" className="absolute top-2 right-2" onClick={() => setCurrentRuleData(current => ({...current, image: null}))}>Remove</Button>
+                                            </div>
+                                        ) : (
+                                            <Button variant="outline" className="w-full" onClick={() => ruleImageInputRef.current?.click()}>
+                                                <ImageIcon className="mr-2 h-4 w-4"/>
+                                                Upload Image
+                                            </Button>
+                                        )}
+                                        <Input type="file" ref={ruleImageInputRef} onChange={handleRuleImageChange} className="hidden" accept="image/*" />
+                                    </div>
+                                </div>
+                                <DialogFooter>
+                                <Button type="button" variant="outline" onClick={closeRuleDialog}>Cancel</Button>
+                                <Button type="submit" onClick={handleSaveRule}>{editingRule ? 'Save Changes' : 'Add Rule'}</Button>
+                                </DialogFooter>
+                            </DialogContent>
+                        </Dialog>
+                        <Table>
+                            <TableHeader>
                                 <TableRow>
-                                    <TableCell colSpan={4} className="h-24 text-center">No board members assigned.</TableCell>
+                                    <TableHead className="w-[80px]">Order</TableHead>
+                                    <TableHead>Title</TableHead>
+                                    <TableHead>Has Image</TableHead>
+                                    <TableHead className="text-right">Actions</TableHead>
                                 </TableRow>
-                              )
-                          )}
-                      </TableBody>
-                  </Table>
-              </CardContent>
+                            </TableHeader>
+                            <TableBody>
+                                {rulesLoading ? (
+                                    <TableRow><TableCell colSpan={4} className="h-24 text-center">Loading rules...</TableCell></TableRow>
+                                ) : rulesAndTips && rulesAndTips.length > 0 ? (
+                                    rulesAndTips.map((rule, index) => (
+                                        <TableRow key={rule.id}>
+                                            <TableCell>
+                                                <div className="flex items-center gap-1">
+                                                    <div className="flex flex-col">
+                                                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleReorderRule(index, 'up')} disabled={index === 0}>
+                                                            <ArrowUp className="h-4 w-4" />
+                                                        </Button>
+                                                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleReorderRule(index, 'down')} disabled={index === rulesAndTips.length - 1}>
+                                                            <ArrowDown className="h-4 w-4" />
+                                                        </Button>
+                                                    </div>
+                                                </div>
+                                            </TableCell>
+                                            <TableCell className="font-medium">{rule.title}</TableCell>
+                                            <TableCell>{rule.image ? "Yes" : "No"}</TableCell>
+                                            <TableCell className="text-right space-x-2">
+                                                <Button variant="outline" size="icon" onClick={() => openEditDialog(rule)}>
+                                                    <Pencil className="h-4 w-4" />
+                                                    <span className="sr-only">Edit</span>
+                                                </Button>
+                                                <AlertDialog>
+                                                    <AlertDialogTrigger asChild>
+                                                        <Button variant="destructive" size="icon">
+                                                            <Trash2 className="h-4 w-4" />
+                                                            <span className="sr-only">Delete</span>
+                                                        </Button>
+                                                    </AlertDialogTrigger>
+                                                    <AlertDialogContent>
+                                                        <AlertDialogHeader>
+                                                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                        <AlertDialogDescription>
+                                                            This action cannot be undone. This will permanently delete this rule.
+                                                        </AlertDialogDescription>
+                                                        </AlertDialogHeader>
+                                                        <AlertDialogFooter>
+                                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                        <AlertDialogAction onClick={() => handleDeleteRule(rule.id)}>
+                                                            Continue
+                                                        </AlertDialogAction>
+                                                        </AlertDialogFooter>
+                                                    </AlertDialogContent>
+                                                </AlertDialog>
+                                            </TableCell>
+                                        </TableRow>
+                                    ))
+                                ) : (
+                                    <TableRow>
+                                        <TableCell colSpan={4} className="h-24 text-center">
+                                            No rules or tips have been added yet.
+                                        </TableCell>
+                                    </TableRow>
+                                )}
+                            </TableBody>
+                        </Table>
+                    </CardContent>
+                </CollapsibleContent>
+            </Collapsible>
           </Card>
 
           <Card>
-              <CardHeader>
-                  <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                          <Home className="w-6 h-6 text-primary" />
-                          <div>
-                              <CardTitle className="text-xl font-bold font-headline">Manage Valid Addresses</CardTitle>
-                              <CardDescription>
-                              Add or remove addresses available for user registration.
-                              </CardDescription>
-                          </div>
+            <Collapsible defaultOpen>
+                <CardHeader className="flex flex-row items-center justify-between">
+                    <div className="flex items-center gap-3">
+                        <Users className="w-6 h-6 text-primary" />
+                        <div>
+                            <CardTitle className="text-xl font-bold font-headline">Manage Board of Directors</CardTitle>
+                            <CardDescription>Add, edit, or remove board members.</CardDescription>
+                        </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <Button onClick={() => openBoardMemberDialog()}>
+                            <PlusCircle className="mr-2 h-4 w-4" />
+                            Add Member
+                        </Button>
+                        <CollapsibleTrigger asChild>
+                            <Button variant="ghost" size="icon">
+                                <ChevronsUpDown className="h-5 w-5" />
+                                <span className="sr-only">Toggle</span>
+                            </Button>
+                        </CollapsibleTrigger>
+                    </div>
+                </CardHeader>
+                <CollapsibleContent>
+                    <CardContent>
+                        <Dialog open={isBoardMemberDialogOpen} onOpenChange={setIsBoardMemberDialogOpen}>
+                            <DialogContent>
+                                <DialogHeader>
+                                    <DialogTitle>{isEditingBoardMember ? 'Edit' : 'Add'} Board Member</DialogTitle>
+                                    <DialogDescription>
+                                        Select a resident and assign their role on the board.
+                                    </DialogDescription>
+                                </DialogHeader>
+                                <div className="grid gap-4 py-4">
+                                    <div className="space-y-2">
+                                        <Label>Resident</Label>
+                                        <Popover open={openResidentSelect} onOpenChange={setOpenResidentSelect}>
+                                            <PopoverTrigger asChild>
+                                                <Button variant="outline" role="combobox" className="w-full justify-between" disabled={isEditingBoardMember}>
+                                                    {boardMemberData.userId ? getUserAddress(boardMemberData.userId) : "Select a resident..."}
+                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                </Button>
+                                            </PopoverTrigger>
+                                            <PopoverContent className="w-[--radix-popover-trigger-width)] p-0">
+                                                <Command>
+                                                    <CommandInput placeholder="Search residents..." />
+                                                    <CommandList>
+                                                    <CommandEmpty>No residents found.</CommandEmpty>
+                                                    <CommandGroup>
+                                                        {approvedUsersForDropdown.map((user) => (
+                                                            <CommandItem
+                                                                key={user.id}
+                                                                value={user.id}
+                                                                onSelect={(currentValue) => {
+                                                                    setBoardMemberData({ ...boardMemberData, userId: currentValue });
+                                                                    setOpenResidentSelect(false);
+                                                                }}
+                                                            >
+                                                                <Check className={cn("mr-2 h-4 w-4", boardMemberData.userId === user.id ? "opacity-100" : "opacity-0")} />
+                                                                {user.address} ({user.name})
+                                                            </CommandItem>
+                                                        ))}
+                                                    </CommandGroup>
+                                                    </CommandList>
+                                                </Command>
+                                            </PopoverContent>
+                                        </Popover>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label htmlFor="district">District</Label>
+                                        <Input id="district" value={boardMemberData.district} onChange={(e) => setBoardMemberData({ ...boardMemberData, district: e.target.value })} />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label htmlFor="responsibilities">Responsibilities (comma-separated)</Label>
+                                        <Input id="responsibilities" value={responsibilitiesInput} onChange={(e) => setResponsibilitiesInput(e.target.value)} />
+                                    </div>
+                                </div>
+                                <DialogFooter>
+                                    <Button variant="outline" onClick={closeBoardMemberDialog}>Cancel</Button>
+                                    <Button onClick={handleSaveBoardMember}>{isEditingBoardMember ? 'Save Changes' : 'Add Member'}</Button>
+                                </DialogFooter>
+                            </DialogContent>
+                        </Dialog>
+
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Name</TableHead>
+                                    <TableHead>District</TableHead>
+                                    <TableHead>Responsibilities</TableHead>
+                                    <TableHead className="text-right">Actions</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {(boardMembersLoading || usersLoading) && (
+                                    <TableRow><TableCell colSpan={4} className="h-24 text-center">Loading board members...</TableCell></TableRow>
+                                )}
+                                {!(boardMembersLoading || usersLoading) && boardMembersForDisplay.length > 0 ? (
+                                    boardMembersForDisplay.map((member) => (
+                                        <TableRow key={member.userId}>
+                                            <TableCell className="font-medium">{member.primaryMember} ({member.address})</TableCell>
+                                            <TableCell>{member.district}</TableCell>
+                                            <TableCell>
+                                                <div className="flex flex-wrap gap-1">
+                                                    {member.responsibilities.map(r => <Badge key={r} variant="secondary">{r}</Badge>)}
+                                                </div>
+                                            </TableCell>
+                                            <TableCell className="text-right space-x-2">
+                                                <Button variant="outline" size="icon" onClick={() => openBoardMemberDialog(member)}>
+                                                    <Pencil className="h-4 w-4" />
+                                                </Button>
+                                                <AlertDialog>
+                                                    <AlertDialogTrigger asChild>
+                                                        <Button variant="destructive" size="icon">
+                                                            <Trash2 className="h-4 w-4" />
+                                                        </Button>
+                                                    </AlertDialogTrigger>
+                                                    <AlertDialogContent>
+                                                        <AlertDialogHeader>
+                                                            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                            <AlertDialogDescription>This will remove this member from the board of directors. It will not remove the resident from the directory.</AlertDialogDescription>
+                                                        </AlertDialogHeader>
+                                                        <AlertDialogFooter>
+                                                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                            <AlertDialogAction onClick={() => handleDeleteBoardMember(member.userId)}>Continue</AlertDialogAction>
+                                                        </AlertDialogFooter>
+                                                    </AlertDialogContent>
+                                                </AlertDialog>
+                                            </TableCell>
+                                        </TableRow>
+                                    ))
+                                ) : (
+                                    !(boardMembersLoading || usersLoading) && (
+                                        <TableRow>
+                                            <TableCell colSpan={4} className="h-24 text-center">No board members assigned.</TableCell>
+                                        </TableRow>
+                                    )
+                                )}
+                            </TableBody>
+                        </Table>
+                    </CardContent>
+                </CollapsibleContent>
+            </Collapsible>
+          </Card>
+
+          <Card>
+            <Collapsible defaultOpen>
+              <CardHeader className="flex flex-row items-center justify-between">
+                  <div className="flex items-center gap-3">
+                      <Home className="w-6 h-6 text-primary" />
+                      <div>
+                          <CardTitle className="text-xl font-bold font-headline">Manage Valid Addresses</CardTitle>
+                          <CardDescription>
+                          Add or remove addresses available for user registration.
+                          </CardDescription>
                       </div>
                   </div>
+                  <CollapsibleTrigger asChild>
+                      <Button variant="ghost" size="icon">
+                          <ChevronsUpDown className="h-5 w-5" />
+                          <span className="sr-only">Toggle</span>
+                      </Button>
+                  </CollapsibleTrigger>
               </CardHeader>
-              <CardContent>
-                  <div className="flex gap-2 mb-4">
-                      <Input 
-                          placeholder="Enter new address" 
-                          value={newAddress} 
-                          onChange={(e) => setNewAddress(e.target.value)}
-                          onKeyDown={(e) => e.key === 'Enter' && handleAddAddress()}
-                      />
-                      <Button onClick={handleAddAddress}>
-                          <PlusCircle className="mr-2 h-4 w-4" /> Add
-                      </Button>
-                      <Button variant="outline" onClick={() => addressCsvInputRef.current?.click()}>
-                         <Upload className="mr-2 h-4 w-4" /> Upload CSV
-                      </Button>
-                      <Input 
-                        type="file" 
-                        ref={addressCsvInputRef}
-                        onChange={handleCsvUpload}
-                        className="hidden"
-                        accept=".csv"
-                      />
-                  </div>
-                  <ScrollArea className="h-64 rounded-md border">
-                      <Table>
-                          <TableBody>
-                              {addressesLoading ? (
-                                <TableRow>
-                                    <TableCell className="h-24 text-center">
-                                        Loading addresses...
-                                    </TableCell>
-                                </TableRow>
-                              ) : addresses.length > 0 ? (
-                                  addresses.map((address) => (
-                                      <TableRow key={address}>
-                                          <TableCell className="font-medium">{address}</TableCell>
-                                          <TableCell className="text-right">
-                                              <Button variant="ghost" size="icon" onClick={() => handleDeleteAddress(address)}>
-                                                  <Trash2 className="h-4 w-4 text-destructive"/>
-                                                  <span className="sr-only">Delete address</span>
-                                              </Button>
-                                          </TableCell>
-                                      </TableRow>
-                                  ))
-                              ) : (
-                                  <TableRow>
-                                      <TableCell className="h-24 text-center">
-                                          No addresses configured.
-                                      </TableCell>
-                                  </TableRow>
-                              )}
-                          </TableBody>
-                      </Table>
-                  </ScrollArea>
-              </CardContent>
+              <CollapsibleContent>
+                <CardContent>
+                    <div className="flex gap-2 mb-4">
+                        <Input 
+                            placeholder="Enter new address" 
+                            value={newAddress} 
+                            onChange={(e) => setNewAddress(e.target.value)}
+                            onKeyDown={(e) => e.key === 'Enter' && handleAddAddress()}
+                        />
+                        <Button onClick={handleAddAddress}>
+                            <PlusCircle className="mr-2 h-4 w-4" /> Add
+                        </Button>
+                        <Button variant="outline" onClick={() => addressCsvInputRef.current?.click()}>
+                            <Upload className="mr-2 h-4 w-4" /> Upload CSV
+                        </Button>
+                        <Input 
+                            type="file" 
+                            ref={addressCsvInputRef}
+                            onChange={handleCsvUpload}
+                            className="hidden"
+                            accept=".csv"
+                        />
+                    </div>
+                    <ScrollArea className="h-64 rounded-md border">
+                        <Table>
+                            <TableBody>
+                                {addressesLoading ? (
+                                    <TableRow>
+                                        <TableCell className="h-24 text-center">
+                                            Loading addresses...
+                                        </TableCell>
+                                    </TableRow>
+                                ) : addresses.length > 0 ? (
+                                    addresses.map((address) => (
+                                        <TableRow key={address}>
+                                            <TableCell className="font-medium">{address}</TableCell>
+                                            <TableCell className="text-right">
+                                                <Button variant="ghost" size="icon" onClick={() => handleDeleteAddress(address)}>
+                                                    <Trash2 className="h-4 w-4 text-destructive"/>
+                                                    <span className="sr-only">Delete address</span>
+                                                </Button>
+                                            </TableCell>
+                                        </TableRow>
+                                    ))
+                                ) : (
+                                    <TableRow>
+                                        <TableCell className="h-24 text-center">
+                                            No addresses configured.
+                                        </TableCell>
+                                    </TableRow>
+                                )}
+                            </TableBody>
+                        </Table>
+                    </ScrollArea>
+                </CardContent>
+              </CollapsibleContent>
+            </Collapsible>
           </Card>
       </div>
     </div>
   );
 }
-
-    
-
-    
