@@ -4,7 +4,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import Image from 'next/image';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Search, Shield, Settings as SettingsIcon, Trash2, Download, Mail, Phone, PlusCircle, Users } from 'lucide-react';
 import { Button } from "@/components/ui/button";
@@ -87,34 +87,45 @@ function ManageUserDialog({ userToManage, open, onOpenChange }: { userToManage: 
     )
 }
 
-function ResidentCardSkeleton() {
+function DirectoryPageSkeleton() {
     return (
-        <Card>
-            <CardHeader>
-                <Skeleton className="h-6 w-3/4" />
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-                <div className="flex items-center gap-3">
-                    <Skeleton className="h-12 w-12 rounded-full" />
-                    <div className="space-y-2">
-                        <Skeleton className="h-4 w-24" />
-                        <Skeleton className="h-3 w-32" />
-                    </div>
+        <div className="space-y-6">
+            <div className="flex items-center justify-between gap-4">
+                <h1 className="text-lg font-semibold md:text-2xl font-headline">Resident Directory</h1>
+                <div className="flex items-center gap-2">
+                    <Skeleton className="h-10 w-[320px] hidden md:block" />
+                    <Skeleton className="h-10 w-32" />
+                    <Skeleton className="h-10 w-24" />
                 </div>
-                 <div className="flex items-center gap-3">
-                    <Skeleton className="h-12 w-12 rounded-full" />
-                    <div className="space-y-2">
-                        <Skeleton className="h-4 w-24" />
-                        <Skeleton className="h-3 w-32" />
-                    </div>
-                </div>
-            </CardContent>
-        </Card>
-    )
+            </div>
+            <Skeleton className="h-10 w-full" />
+            <div className="border rounded-lg">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead><Skeleton className="h-5 w-24" /></TableHead>
+                            <TableHead><Skeleton className="h-5 w-32" /></TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {Array.from({ length: 10 }).map((_, i) => (
+                            <TableRow key={i}>
+                                <TableCell><Skeleton className="h-5 w-40" /></TableCell>
+                                <TableCell><Skeleton className="h-5 w-48" /></TableCell>
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+            </div>
+        </div>
+    );
 }
+
 
 function DirectoryPageContents() {
     const [searchTerm, setSearchTerm] = useState("");
+    const [alphabetFilter, setAlphabetFilter] = useState('All');
+    const [selectedHousehold, setSelectedHousehold] = useState<(User | ManualMember)[] | null>(null);
     const [userToManage, setUserToManage] = useState<User | null>(null);
     const [userToDelete, setUserToDelete] = useState<(User | ManualMember) | null>(null);
     const [isAddMemberDialogOpen, setIsAddMemberDialogOpen] = useState(false);
@@ -144,58 +155,67 @@ function DirectoryPageContents() {
     const { data: boardMembers, isLoading: boardMembersLoading } = useCollection<BoardMemberType>(boardMembersQuery);
 
     const boardMemberIds = useMemo(() => new Set((boardMembers || []).map(m => m.userId)), [boardMembers]);
-
-    const households = useMemo(() => {
+    
+    const allResidents = useMemo(() => {
         const onlineMembers: User[] = approvedUsers || [];
         const offlineMembers: ManualMember[] = manualMembers || [];
-        const allMembers = [...onlineMembers, ...offlineMembers];
+        return [...onlineMembers, ...offlineMembers];
+    }, [approvedUsers, manualMembers]);
 
-        if (!allMembers.length) return {};
+    const sortedResidents = useMemo(() => {
+        if (!allResidents.length) return [];
+        return allResidents
+            .map(r => ({
+                ...r,
+                lastName: r.name.split(' ').pop() || ''
+            }))
+            .sort((a, b) => {
+                const lastNameA = a.lastName.toLowerCase();
+                const lastNameB = b.lastName.toLowerCase();
+                if (lastNameA < lastNameB) return -1;
+                if (lastNameA > lastNameB) return 1;
+                if (a.name.toLowerCase() < b.name.toLowerCase()) return -1;
+                if (a.name.toLowerCase() > b.name.toLowerCase()) return 1;
+                return 0;
+            });
+    }, [allResidents]);
 
-        const groupedByAddress = allMembers.reduce((acc, member) => {
-            const address = member.address || 'Unknown Address';
-            if (!acc[address]) {
-                acc[address] = [];
-            }
-            acc[address].push(member);
-            return acc;
-        }, {} as Record<string, (User | ManualMember)[]>);
+    const alphabet = useMemo(() => {
+        if (!sortedResidents) return [];
+        const firstLetters = new Set(sortedResidents.map(r => r.lastName.charAt(0).toUpperCase()).filter(Boolean));
+        return ['All', ...Array.from(firstLetters).sort()];
+    }, [sortedResidents]);
 
-        const sortedAddresses = Object.keys(groupedByAddress).sort();
-        
-        const sortedHouseholds: Record<string, (User | ManualMember)[]> = {};
-        for(const address of sortedAddresses) {
-            sortedHouseholds[address] = groupedByAddress[address];
-        }
+    const filteredResidents = useMemo(() => {
+        if (!sortedResidents) return [];
 
-        if (!searchTerm) return sortedHouseholds;
+        let residents = sortedResidents;
 
-        const lowercasedTerm = searchTerm.toLowerCase();
-        const filteredHouseholds: Record<string, (User | ManualMember)[]> = {};
-
-        for (const address in sortedHouseholds) {
-            const membersInHousehold = sortedHouseholds[address];
-            const householdMatches = 
-                address.toLowerCase().includes(lowercasedTerm) ||
-                membersInHousehold.some(m => 
-                    m.name.toLowerCase().includes(lowercasedTerm) ||
-                    ('email' in m && m.email && m.email.toLowerCase().includes(lowercasedTerm)) ||
-                    ('phone' in m && m.phone && m.phone.toLowerCase().includes(lowercasedTerm))
-                );
-
-            if (householdMatches) {
-                filteredHouseholds[address] = membersInHousehold;
-            }
+        if (alphabetFilter !== 'All') {
+            residents = residents.filter(r => r.lastName.charAt(0).toUpperCase() === alphabetFilter);
         }
         
-        return filteredHouseholds;
+        if (searchTerm) {
+            const lowercasedTerm = searchTerm.toLowerCase();
+            residents = residents.filter(r => 
+                r.name.toLowerCase().includes(lowercasedTerm) ||
+                (r.address && r.address.toLowerCase().includes(lowercasedTerm)) ||
+                ('email' in r && r.email && r.email.toLowerCase().includes(lowercasedTerm)) ||
+                ('phone' in r && r.phone && r.phone.toLowerCase().includes(lowercasedTerm))
+            );
+        }
 
-    }, [searchTerm, approvedUsers, manualMembers]);
+        return residents;
+    }, [sortedResidents, alphabetFilter, searchTerm]);
     
+    const handleResidentClick = (resident: User | ManualMember) => {
+        const householdMembers = allResidents.filter(r => r.address === resident.address);
+        setSelectedHousehold(householdMembers);
+    };
+
     const handleDownloadCsv = () => {
         const headers = ["Name", "Email", "Phone", "Address", "Role"];
-        const householdValues = Object.values(households);
-        const allVisibleMembers = householdValues.flat();
+        const allVisibleMembers = filteredResidents || [];
         
         const rows = allVisibleMembers.map(res => [
                 `"${res.name}"`,
@@ -237,6 +257,9 @@ function DirectoryPageContents() {
                 description: `${userToDelete.name} has been removed from the directory.`,
                 variant: "destructive"
             });
+            if (selectedHousehold) {
+                setSelectedHousehold(prev => prev ? prev.filter(r => r.id !== userToDelete.id) : null);
+            }
         } catch (error: any) {
             console.error("Error deleting resident:", error);
             toast({
@@ -251,8 +274,12 @@ function DirectoryPageContents() {
     
     const isLoading = usersLoading || isUserLoading || manualMembersLoading || addressesLoading || boardMembersLoading;
 
+    if (isLoading) {
+        return <DirectoryPageSkeleton />;
+    }
+
     return (
-        <>
+        <div className="space-y-6">
             <div className="flex items-center justify-between gap-4">
                 <h1 className="text-lg font-semibold md:text-2xl font-headline">Resident Directory</h1>
                 <div className="flex items-center gap-2 ml-auto">
@@ -270,7 +297,7 @@ function DirectoryPageContents() {
                         <>
                           <Button variant="outline" onClick={() => setIsAddMemberDialogOpen(true)}>
                               <PlusCircle className="mr-2 h-4 w-4"/>
-                              Add Member
+                              Add
                           </Button>
                           <Button variant="outline" onClick={handleDownloadCsv}>
                               <Download className="mr-2 h-4 w-4"/>
@@ -280,76 +307,91 @@ function DirectoryPageContents() {
                     )}
                 </div>
             </div>
-          
-            <div
-                className="flex-1 rounded-lg mt-6"
-            >
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {isLoading && Array.from({ length: 8 }).map((_, i) => (
-                        <ResidentCardSkeleton key={i} />
-                    ))}
-                    {!isLoading && Object.entries(households).map(([address, residents]) => (
-                        <Card key={address} className="flex flex-col">
-                            <CardHeader>
-                                <CardTitle>{address}</CardTitle>
-                            </CardHeader>
-                            <CardContent className="flex-1 flex flex-col gap-4">
-                                {residents.map((resident, index) => (
-                                    <React.Fragment key={resident.id}>
-                                        {index > 0 && <Separator />}
-                                        <div className="flex flex-col gap-2">
-                                            <div className="flex items-center gap-3">
-                                                <Avatar
-                                                    className="h-12 w-12 border-2 border-card cursor-pointer hover:opacity-80 transition-opacity"
-                                                    onClick={() => 'avatar' in resident && resident.avatar && setSelectedImage(resident.avatar as string)}
-                                                >
-                                                    <AvatarImage src={'avatar' in resident ? resident.avatar || undefined : undefined} data-ai-hint="person portrait" />
-                                                    <AvatarFallback>{resident.name.charAt(0)}</AvatarFallback>
-                                                </Avatar>
-                                                
-                                                <div className="space-y-0.5">
-                                                    <div className="font-medium flex items-center gap-1.5">
-                                                      {resident.name}
-                                                      {resident.role === 'admin' && <Badge variant="secondary" className="gap-1"><Shield className="h-3 w-3"/>Admin</Badge>}
-                                                      {boardMemberIds.has(resident.id) && <Badge variant="secondary" className="gap-1"><Users className="h-3 w-3"/>Board</Badge>}
-                                                    </div>
-                                                    {'email' in resident && resident.email && <a href={`mailto:${resident.email}`} className="flex items-center gap-1.5 text-sm text-primary hover:underline">
-                                                        <Mail className="w-3 h-3"/> {resident.email}
-                                                    </a>}
-                                                    {'phone' in resident && resident.phone && <a href={`tel:${resident.phone}`} className="flex items-center gap-1.5 text-sm text-primary hover:underline">
-                                                        <Phone className="w-3 h-3"/> {resident.phone}
-                                                    </a>}
-                                                </div>
-                                            </div>
-                                             {user && user.role === 'admin' && 'providerId' in resident && resident.providerId !== 'manual' && (
-                                                <div className="flex items-center justify-end gap-2">
-                                                    <Button size="sm" variant="ghost" onClick={() => setUserToManage(resident as User)}>
-                                                        <SettingsIcon className="mr-2 h-4 w-4"/>
-                                                        Manage Role
-                                                    </Button>
-                                                </div>
-                                            )}
-                                             {user && user.role === 'admin' && (
-                                                 <div className="flex items-center justify-end">
-                                                    <Button size="sm" variant="destructive" onClick={() => handleDeleteClick(resident)}>
-                                                        <Trash2 className="mr-2 h-4 w-4" />
-                                                        Delete
-                                                    </Button>
-                                                </div>
-                                             )}
-                                        </div>
-                                    </React.Fragment>
-                                ))}
-                            </CardContent>
-                        </Card>
-                    ))}
-                    {!isLoading && Object.keys(households).length === 0 && (
-                        <div className="w-full text-center py-16 col-span-full">
-                            <p className="text-muted-foreground">{searchTerm ? "No residents found matching your search." : "There are no approved residents in the directory yet."}</p>
-                        </div>
-                    )}
-                </div>
+            
+            <div className="flex flex-wrap gap-x-3 gap-y-2 items-center justify-center bg-muted/50 p-2 rounded-lg">
+                {alphabet.map(letter => (
+                    <Button key={letter} variant={alphabetFilter === letter ? 'default' : 'ghost'} size="sm" className="h-8 px-3" onClick={() => setAlphabetFilter(letter)}>
+                        {letter}
+                    </Button>
+                ))}
             </div>
+          
+            <div className="border rounded-lg">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead className="font-semibold">Name</TableHead>
+                            <TableHead className="font-semibold">Address</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {filteredResidents && filteredResidents.length > 0 ? (
+                            filteredResidents.map(resident => (
+                                <TableRow key={resident.id} onClick={() => handleResidentClick(resident)} className="cursor-pointer">
+                                    <TableCell className="font-medium">{resident.name}</TableCell>
+                                    <TableCell>{resident.address}</TableCell>
+                                </TableRow>
+                            ))
+                        ) : (
+                            <TableRow>
+                                <TableCell colSpan={2} className="h-24 text-center text-muted-foreground">
+                                    {searchTerm ? "No residents found matching your search." : "No residents in directory."}
+                                </TableCell>
+                            </TableRow>
+                        )}
+                    </TableBody>
+                </Table>
+            </div>
+
+            <Dialog open={!!selectedHousehold} onOpenChange={() => setSelectedHousehold(null)}>
+                <DialogContent className="sm:max-w-md">
+                     <DialogHeader>
+                        <DialogT>{selectedHousehold?.[0]?.address}</DialogT>
+                        <DialogDesc>
+                            Residents of this household.
+                        </DialogDesc>
+                    </DialogHeader>
+                    <div className="flex flex-col gap-4 py-4">
+                        {selectedHousehold?.map((resident, index) => (
+                            <React.Fragment key={resident.id}>
+                                {index > 0 && <Separator />}
+                                <div className="flex flex-col gap-3">
+                                    <div className="flex items-center gap-3">
+                                        <Avatar className="h-12 w-12 border-2 border-card cursor-pointer hover:opacity-80 transition-opacity" onClick={() => 'avatar' in resident && resident.avatar && setSelectedImage(resident.avatar as string)}>
+                                            <AvatarImage src={'avatar' in resident ? resident.avatar || undefined : undefined} data-ai-hint="person portrait" />
+                                            <AvatarFallback>{resident.name.charAt(0)}</AvatarFallback>
+                                        </Avatar>
+                                        <div className="space-y-0.5">
+                                            <div className="font-medium flex items-center gap-1.5">
+                                                {resident.name}
+                                                {resident.role === 'admin' && <Badge variant="secondary" className="gap-1"><Shield className="h-3 w-3"/>Admin</Badge>}
+                                                {boardMemberIds.has(resident.id) && <Badge variant="secondary" className="gap-1"><Users className="h-3 w-3"/>Board</Badge>}
+                                            </div>
+                                            {'email' in resident && resident.email && <a href={`mailto:${resident.email}`} className="flex items-center gap-1.5 text-sm text-primary hover:underline"><Mail className="w-3 h-3"/> {resident.email}</a>}
+                                            {'phone' in resident && resident.phone && <a href={`tel:${resident.phone}`} className="flex items-center gap-1.5 text-sm text-primary hover:underline"><Phone className="w-3 h-3"/> {resident.phone}</a>}
+                                        </div>
+                                    </div>
+                                    {user && user.role === 'admin' && (
+                                        <div className="flex items-center justify-end gap-2">
+                                            {'providerId' in resident && resident.providerId !== 'manual' && (
+                                                <Button size="sm" variant="ghost" onClick={() => { setUserToManage(resident as User); setSelectedHousehold(null); }}>
+                                                    <SettingsIcon className="mr-2 h-4 w-4"/>
+                                                    Manage Role
+                                                </Button>
+                                            )}
+                                            <Button size="sm" variant="destructive" onClick={() => handleDeleteClick(resident)}>
+                                                <Trash2 className="mr-2 h-4 w-4" />
+                                                Remove
+                                            </Button>
+                                        </div>
+                                    )}
+                                </div>
+                            </React.Fragment>
+                        ))}
+                    </div>
+                </DialogContent>
+            </Dialog>
+
             {userToManage && (
               <ManageUserDialog 
                 userToManage={userToManage}
@@ -382,7 +424,7 @@ function DirectoryPageContents() {
             )}
              <Dialog open={!!selectedImage} onOpenChange={() => setSelectedImage(null)}>
                 <DialogContent className="p-0 bg-transparent border-0 w-auto h-auto max-w-[90vw] max-h-[90vh]">
-                    <DialogHeader className="sr-only">
+                    <DialogHeader>
                         <DialogT>Enlarged Resident Avatar</DialogT>
                         <DialogDesc>An enlarged view of a resident's avatar image.</DialogDesc>
                     </DialogHeader>
@@ -398,7 +440,7 @@ function DirectoryPageContents() {
                     )}
                 </DialogContent>
             </Dialog>
-        </>
+        </div>
     );
 }
 
@@ -406,19 +448,10 @@ export default function DirectoryPage() {
     const { isLoading: isUserLoading } = useUser();
 
     if (isUserLoading) {
-        return (
-            <>
-                <div className="flex items-center justify-between gap-4">
-                    <h1 className="text-lg font-semibold md:text-2xl font-headline">Resident Directory</h1>
-                </div>
-                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
-                     {Array.from({ length: 8 }).map((_, i) => (
-                        <ResidentCardSkeleton key={i} />
-                     ))}
-                 </div>
-            </>
-        )
+        return <DirectoryPageSkeleton />;
     }
 
     return <DirectoryPageContents />;
 }
+
+    
