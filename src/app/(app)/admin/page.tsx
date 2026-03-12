@@ -800,7 +800,7 @@ export default function AdminPage() {
       </div>
       <div className="flex-1 space-y-6">
           <Card>
-            <Collapsible defaultOpen>
+            <Collapsible>
               <CardHeader className="flex flex-row items-center justify-between">
                   <div className="flex items-center gap-3">
                       <Shield className="w-6 h-6 text-primary" />
@@ -872,7 +872,7 @@ export default function AdminPage() {
           </Card>
 
           <Card>
-            <Collapsible defaultOpen>
+            <Collapsible>
               <CardHeader className="flex flex-row items-center justify-between">
                   <div className="flex items-center gap-3">
                   <Megaphone className="w-6 h-6 text-primary" />
@@ -946,7 +946,7 @@ export default function AdminPage() {
           </Card>
           
           <Card>
-            <Collapsible defaultOpen>
+            <Collapsible>
               <CardHeader className="flex flex-row items-center justify-between">
                     <div className="flex items-center gap-3">
                         <Newspaper className="w-6 h-6 text-primary" />
@@ -1090,7 +1090,7 @@ export default function AdminPage() {
           </Card>
 
           <Card>
-            <Collapsible defaultOpen>
+            <Collapsible>
                 <CardHeader className="flex flex-row items-center justify-between">
                     <div className="flex items-center gap-3">
                         <CalendarDays className="w-6 h-6 text-primary" />
@@ -1233,7 +1233,7 @@ export default function AdminPage() {
           </Card>
 
           <Card>
-            <Collapsible defaultOpen>
+            <Collapsible>
                 <CardHeader className="flex flex-row items-center justify-between">
                     <div className="flex items-center gap-3">
                         <FileText className="w-6 h-6 text-primary" />
@@ -1387,7 +1387,7 @@ export default function AdminPage() {
           </Card>
 
           <Card>
-            <Collapsible defaultOpen>
+            <Collapsible>
                 <CardHeader className="flex flex-row items-center justify-between">
                     <div className="flex items-center gap-3">
                         <Users className="w-6 h-6 text-primary" />
@@ -1532,7 +1532,7 @@ export default function AdminPage() {
           </Card>
 
           <Card>
-            <Collapsible defaultOpen>
+            <Collapsible>
               <CardHeader className="flex flex-row items-center justify-between">
                   <div className="flex items-center gap-3">
                       <Home className="w-6 h-6 text-primary" />
