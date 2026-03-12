@@ -69,7 +69,7 @@ function LegacyPageSkeleton() {
 }
 
 export default function LegacyPage() {
-    const { user } = useUser();
+    const { user, isLoading: isUserLoading } = useUser();
     const { firestore, firebaseApp } = useFirebase();
     const storage = useMemo(() => firebaseApp ? getStorage(firebaseApp) : null, [firebaseApp]);
     const { toast } = useToast();
@@ -190,8 +190,7 @@ export default function LegacyPage() {
         }
     }
     
-    // The (app) layout handles the main user loading. We only show a skeleton while fetching documents.
-    if (isDocsLoading) {
+    if (isUserLoading || isDocsLoading) {
       return <LegacyPageSkeleton />
     }
 
