@@ -21,16 +21,16 @@ import { useUser } from "@/context/user-context";
 const navItems = [
   { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
   { href: "/directory", icon: BookUser, label: "Directory" },
-  { href: "/board", icon: Users, label: "Board" },
-  { href: "/newsletters", icon: Newspaper, label: "Newsletters" },
-  { href: "/events", icon: CalendarDays, label: "Events" },
-  { href: "/rules", icon: Gavel, label: "Rules & Tips"},
-  { href: "/payments", icon: CreditCard, label: "Payments" },
   {
     href: "/alerts",
     icon: Bell,
     label: "Alerts",
   },
+  { href: "/board", icon: Users, label: "Board" },
+  { href: "/newsletters", icon: Newspaper, label: "Newsletters" },
+  { href: "/events", icon: CalendarDays, label: "Events" },
+  { href: "/rules", icon: Gavel, label: "Rules & Tips"},
+  { href: "/payments", icon: CreditCard, label: "Payments" },
 ];
 
 export function MainNav({ className, ...props }: React.HTMLAttributes<HTMLElement>) {
