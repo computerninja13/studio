@@ -287,7 +287,20 @@ export default function AdminPage() {
         description: ruleToSave.description,
         image: ruleToSave.image,
         imageHint: ruleToSave.imageHint,
-        order: isEditing ? (editingRule as RuleAndTip).order : (rawRulesAndTips?.length ?? 0)
+        order: isEditing ? (editingRule as RuleAndTip).order : (() => {
+            if (!rulesAndTips || rulesAndTips.length === 0) {
+                return 0;
+            }
+            const validOrders = rulesAndTips
+                .map(r => r.order)
+                .filter((o): o is number => o != null && Number.isFinite(o));
+
+            if (validOrders.length === 0) {
+                return rawRulesAndTips?.length ?? 0;
+            }
+
+            return Math.max(...validOrders) + 1;
+        })()
     };
 
     setDoc(ruleRef, payload, { merge: true });
