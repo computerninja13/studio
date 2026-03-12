@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Search, Shield, Settings as SettingsIcon, Trash2, Download, Mail, Phone, PlusCircle } from 'lucide-react';
+import { Search, Shield, Settings as SettingsIcon, Trash2, Download, Mail, Phone, PlusCircle, Users } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription as DialogDesc, DialogHeader, DialogTitle as DialogT } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -19,7 +19,7 @@ import { collection, doc, deleteDoc, setDoc, query, where } from 'firebase/fires
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
 import { AddMemberDialog } from './AddMemberDialog';
-import type { ManualMember } from '@/context/residents-context';
+import type { ManualMember, BoardMember as BoardMemberType } from '@/context/residents-context';
 
 function ManageUserDialog({ userToManage, open, onOpenChange }: { userToManage: User; open: boolean; onOpenChange: (open: boolean) => void; }) {
     const { firestore } = useFirebase();
@@ -140,6 +140,11 @@ function DirectoryPageContents() {
     const { data: addressDocs, isLoading: addressesLoading } = useCollection(addressesQuery);
     const addresses = useMemo(() => addressDocs?.map(doc => doc.id).sort() || [], [addressDocs]);
 
+    const boardMembersQuery = useMemoFirebase(() => firestore ? collection(firestore, 'boardMembers') : null, [firestore]);
+    const { data: boardMembers, isLoading: boardMembersLoading } = useCollection<BoardMemberType>(boardMembersQuery);
+
+    const boardMemberIds = useMemo(() => new Set((boardMembers || []).map(m => m.userId)), [boardMembers]);
+
     const households = useMemo(() => {
         const onlineMembers: User[] = approvedUsers || [];
         const offlineMembers: ManualMember[] = manualMembers || [];
@@ -244,7 +249,7 @@ function DirectoryPageContents() {
         }
     };
     
-    const isLoading = usersLoading || isUserLoading || manualMembersLoading || addressesLoading;
+    const isLoading = usersLoading || isUserLoading || manualMembersLoading || addressesLoading || boardMembersLoading;
 
     return (
         <>
@@ -306,6 +311,7 @@ function DirectoryPageContents() {
                                                     <div className="font-medium flex items-center gap-1.5">
                                                       {resident.name}
                                                       {resident.role === 'admin' && <Badge variant="secondary" className="gap-1"><Shield className="h-3 w-3"/>Admin</Badge>}
+                                                      {boardMemberIds.has(resident.id) && <Badge variant="secondary" className="gap-1"><Users className="h-3 w-3"/>Board</Badge>}
                                                     </div>
                                                     {'email' in resident && resident.email && <a href={`mailto:${resident.email}`} className="flex items-center gap-1.5 text-sm text-primary hover:underline">
                                                         <Mail className="w-3 h-3"/> {resident.email}
