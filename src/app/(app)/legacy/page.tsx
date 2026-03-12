@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useMemo, useRef } from 'react';
@@ -68,8 +67,8 @@ function LegacyPageSkeleton() {
     );
 }
 
-export default function LegacyPage() {
-    const { user, isLoading: isUserLoading } = useUser();
+function LegacyPageContents() {
+    const { user } = useUser();
     const { firestore, firebaseApp } = useFirebase();
     const storage = useMemo(() => firebaseApp ? getStorage(firebaseApp) : null, [firebaseApp]);
     const { toast } = useToast();
@@ -178,8 +177,6 @@ export default function LegacyPage() {
                 const fileRef = storageRef(storage, itemToDelete.storagePath);
                 await deleteObject(fileRef);
             }
-            // Note: Deleting a folder won't delete its contents. This would require a recursive function.
-            // For simplicity, we are only deleting the folder record itself.
             await deleteDoc(doc(firestore, 'legacyDocuments', itemToDelete.id));
 
             toast({ title: "Item Deleted", variant: "destructive" });
@@ -190,7 +187,7 @@ export default function LegacyPage() {
         }
     }
     
-    if (isUserLoading || isDocsLoading) {
+    if (isDocsLoading) {
       return <LegacyPageSkeleton />
     }
 
@@ -242,7 +239,7 @@ export default function LegacyPage() {
                                         <TableCell>{item.size ? formatBytes(item.size) : '--'}</TableCell>
                                         <TableCell>{item.createdAt ? format(item.createdAt.toDate(), 'PP') : 'N/A'}</TableCell>
                                         <TableCell className="text-right">
-                                            {item.type === 'file' && (
+                                            {item.type === 'file' && item.downloadUrl && (
                                                 <Button asChild variant="ghost" size="icon">
                                                     <a href={item.downloadUrl} target="_blank" rel="noopener noreferrer" download={item.name}>
                                                         <Download className="h-4 w-4" />
@@ -299,4 +296,14 @@ export default function LegacyPage() {
             </AlertDialog>
         </div>
     );
+}
+
+export default function LegacyPage() {
+    const { isLoading: isUserLoading } = useUser();
+
+    if (isUserLoading) {
+        return <LegacyPageSkeleton />;
+    }
+
+    return <LegacyPageContents />;
 }
