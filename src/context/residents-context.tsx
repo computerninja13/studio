@@ -64,3 +64,15 @@ export type BoardMember = {
     district: string;
     responsibilities: string[];
 };
+
+export type LegacyDocument = {
+    id: string;
+    name: string;
+    type: 'file' | 'folder';
+    path: string; // The parent path, e.g. "/" or "/subfolder/"
+    fileType?: string;
+    size?: number;
+    downloadUrl?: string;
+    storagePath?: string;
+    createdAt: any;
+};
