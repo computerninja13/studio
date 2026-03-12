@@ -5,7 +5,7 @@ import { useMemo } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from '@/components/ui/badge';
-import { Briefcase, Map as MapIcon, Mail } from 'lucide-react';
+import { Briefcase, Map as MapIcon, Mail, Phone } from 'lucide-react';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
 import { collection, query, where } from 'firebase/firestore';
 import type { BoardMember as BoardMemberType } from '@/context/residents-context';
@@ -121,10 +121,19 @@ export default function BoardPage() {
                  <div className="flex items-start gap-3 text-sm">
                     <Mail className="h-4 w-4 mt-0.5 text-muted-foreground" />
                     <div>
-                        <p className="font-medium">Contact</p>
+                        <p className="font-medium">Email</p>
                         <a href={`mailto:${member.user.email}`} className="text-primary hover:underline">{member.user.email}</a>
                     </div>
                 </div>
+                {member.user.phone && (
+                  <div className="flex items-start gap-3 text-sm">
+                      <Phone className="h-4 w-4 mt-0.5 text-muted-foreground" />
+                      <div>
+                          <p className="font-medium">Phone</p>
+                          <a href={`tel:${member.user.phone}`} className="text-primary hover:underline">{member.user.phone}</a>
+                      </div>
+                  </div>
+                )}
             </CardContent>
           </Card>
         ))}
