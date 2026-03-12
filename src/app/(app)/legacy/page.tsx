@@ -68,7 +68,7 @@ function LegacyPageSkeleton() {
     );
 }
 
-function LegacyPageContents() {
+export default function LegacyPage() {
     const { user } = useUser();
     const { firestore, firebaseApp } = useFirebase();
     const storage = useMemo(() => firebaseApp ? getStorage(firebaseApp) : null, [firebaseApp]);
@@ -189,6 +189,11 @@ function LegacyPageContents() {
             toast({ title: "Deletion Failed", description: "Could not delete the item.", variant: "destructive" });
         }
     }
+    
+    // The (app) layout handles the main user loading. We only show a skeleton while fetching documents.
+    if (isDocsLoading) {
+      return <LegacyPageSkeleton />
+    }
 
     return (
         <div className="space-y-6">
@@ -227,13 +232,7 @@ function LegacyPageContents() {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {isDocsLoading ? (
-                                Array.from({ length: 3 }).map((_, i) => (
-                                    <TableRow key={i}>
-                                        <TableCell colSpan={5}><Skeleton className="h-8 w-full" /></TableCell>
-                                    </TableRow>
-                                ))
-                            ) : items.length > 0 ? (
+                            {items.length > 0 ? (
                                 items.map(item => (
                                     <TableRow key={item.id} onDoubleClick={() => item.type === 'folder' && setCurrentPath(`${item.path}${item.name}/`)} className={item.type === 'folder' ? 'cursor-pointer' : ''}>
                                         <TableCell className="font-medium flex items-center gap-2">
@@ -301,14 +300,4 @@ function LegacyPageContents() {
             </AlertDialog>
         </div>
     );
-}
-
-export default function LegacyPage() {
-    const { isLoading: isUserLoading } = useUser();
-
-    if (isUserLoading) {
-        return <LegacyPageSkeleton />;
-    }
-
-    return <LegacyPageContents />;
 }
