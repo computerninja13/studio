@@ -4,16 +4,15 @@
 import React, { useState, useMemo, useRef } from 'react';
 import { useFirebase, useUser, useMemoFirebase } from '@/firebase';
 import { useCollection } from '@/firebase/firestore/use-collection';
-import { collection, query, where, addDoc, doc, deleteDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { collection, query, where, addDoc, doc, deleteDoc, serverTimestamp } from 'firebase/firestore';
 import { getStorage, ref as storageRef, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
-import { Folder, File as FileIcon, Upload, Plus, MoreVertical, Trash2, Home, ChevronRight, Download, Loader2 } from 'lucide-react';
+import { Folder, File as FileIcon, Upload, Plus, Home, ChevronRight, Download, Loader2, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -69,8 +68,8 @@ function LegacyPageSkeleton() {
     );
 }
 
-export default function LegacyPage() {
-    const { user, isLoading: isUserLoading } = useUser();
+function LegacyPageContents() {
+    const { user } = useUser();
     const { firestore, firebaseApp } = useFirebase();
     const storage = useMemo(() => firebaseApp ? getStorage(firebaseApp) : null, [firebaseApp]);
     const { toast } = useToast();
@@ -191,10 +190,6 @@ export default function LegacyPage() {
         }
     }
 
-    if (isUserLoading) {
-        return <LegacyPageSkeleton />;
-    }
-
     return (
         <div className="space-y-6">
             <div className="flex items-center justify-between">
@@ -308,3 +303,12 @@ export default function LegacyPage() {
     );
 }
 
+export default function LegacyPage() {
+    const { isLoading: isUserLoading } = useUser();
+
+    if (isUserLoading) {
+        return <LegacyPageSkeleton />;
+    }
+
+    return <LegacyPageContents />;
+}
