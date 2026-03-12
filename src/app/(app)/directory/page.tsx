@@ -424,7 +424,7 @@ function DirectoryPageContents() {
             )}
              <Dialog open={!!selectedImage} onOpenChange={() => setSelectedImage(null)}>
                 <DialogContent className="p-0 bg-transparent border-0 w-auto h-auto max-w-[90vw] max-h-[90vh]">
-                    <DialogHeader>
+                    <DialogHeader className="sr-only">
                         <DialogT>Enlarged Resident Avatar</DialogT>
                         <DialogDesc>An enlarged view of a resident's avatar image.</DialogDesc>
                     </DialogHeader>

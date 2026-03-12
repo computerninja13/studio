@@ -7,7 +7,7 @@ import { AppLogo } from "@/components/icons";
 import { MainNav } from "@/components/layout/main-nav";
 import { UserNav } from "@/components/layout/user-nav";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Menu } from "lucide-react";
 import { useUser } from "@/context/user-context";
 import { useRouter, usePathname } from "next/navigation";
@@ -112,6 +112,7 @@ function AppLayoutClient({ children }: { children: React.ReactNode }) {
               </Button>
             </SheetTrigger>
             <SheetContent side="left" className="flex flex-col bg-sidebar text-sidebar-foreground p-0">
+              <SheetTitle className="sr-only">Navigation Menu</SheetTitle>
               <div className="flex h-14 items-center border-b px-4 lg:h-[60px] lg:px-6">
                 <Link href="/" className="flex items-center gap-2 font-semibold">
                   <AppLogo className="h-6 w-6" />
