@@ -1,53 +1,33 @@
-// public/firebase-messaging-sw.js
+// DO NOT MODIFY - This file is auto-generated and serves as the service worker
+// for Firebase Cloud Messaging. It is designed to work with Firebase Hosting.
 
-// [START service_worker]
+// Scripts are automatically imported by Firebase Hosting.
+// This provides the `firebase` global object.
+importScripts('/__firebase/init.js');
 
-// NOTE: importScripts must be at the top level of the service worker script.
-// They cannot be inside any blocks (like try...catch) or functions.
-importScripts('https://www.gstatic.com/firebasejs/compat/11.9.0/firebase-app-compat.js');
-importScripts('https://www.gstatic.com/firebasejs/compat/11.9.0/firebase-messaging-compat.js');
+// This script provides the messaging functionality.
+// It must be imported after init.js.
+importScripts('/__firebase/firebase-messaging-sw.js');
 
-// Initialize the Firebase app in the service worker by passing in the messagingSenderId.
-const firebaseConfig = {
-    apiKey: "AIzaSyAvRp7a0gkRgvQGmHmBQCd67cH47ZAoXB8",
-    authDomain: "studio-2619566836-c0e28.firebaseapp.com",
-    projectId: "studio-2619566836-c0e28",
-    storageBucket: "studio-2619566836-c0e28.firebasestorage.app",
-    messagingSenderId: "811014006876",
-    appId: "1:811014006876:web:418af0123206d8e4fa1e99"
-};
+// Get an instance of Firebase Messaging.
+const messaging = firebase.messaging();
 
-// Check if firebase is defined and that no apps are already initialized.
-if (typeof firebase !== 'undefined' && !firebase.apps.length) {
-    const app = firebase.initializeApp(firebaseConfig);
-    const messaging = firebase.messaging(app);
+// Set up the background message handler.
+// This is triggered when the app is in the background or closed.
+messaging.onBackgroundMessage((payload) => {
+  console.log(
+    '[firebase-messaging-sw.js] Received background message ',
+    payload
+  );
 
-    // Optional: Set a background message handler.
-    messaging.onBackgroundMessage((payload) => {
-        console.log('[SW] Received background message: ', payload);
+  // Customize the notification that is shown to the user.
+  const notificationTitle = payload.notification?.title || 'New Notification';
+  const notificationOptions = {
+    body: payload.notification?.body || 'You have a new message.',
+    icon: payload.notification?.icon || '/logo.svg',
+  };
 
-        const notificationTitle = payload.notification.title;
-        const notificationOptions = {
-            body: payload.notification.body,
-            icon: '/logo.svg'
-        };
-
-        self.registration.showNotification(notificationTitle, notificationOptions);
-    });
-
-    console.log('[SW] Firebase Messaging initialized successfully.');
-} else {
-    if (typeof firebase === 'undefined') {
-        console.error('[SW] Firebase global object is not defined. The importScripts calls may have failed.');
-    } else {
-        console.log('[SW] Firebase app already initialized.');
-    }
-}
-
-// A basic fetch handler to ensure the service worker is considered "installable"
-// by some browsers. This is often necessary for push notifications to work reliably.
-self.addEventListener('fetch', (event) => {
-  // This is a no-op fetch handler. It doesn't do anything with the fetch event,
-  // but its presence is sometimes required.
+  // The service worker's registration object is used to show the notification.
+  // Using self.registration ensures it works correctly in the service worker context.
+  return self.registration.showNotification(notificationTitle, notificationOptions);
 });
-// [END service_worker]

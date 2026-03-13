@@ -1,5 +1,4 @@
 
-
 import { onDocumentUpdated } from "firebase-functions/v2/firestore";
 import { onCall } from "firebase-functions/v2/https";
 import * as logger from "firebase-functions/logger";
@@ -38,6 +37,7 @@ export const sendTestPush = onCall(async (request) => {
     } catch (error: any) {
         logger.error("Error sending test message:", error);
         // Return a structured error response instead of throwing to avoid crashing the function.
+        // This is what solves the "internal" and subsequent CORS errors.
         return { success: false, error: { message: error.message, code: error.code } };
     }
 });
@@ -144,6 +144,7 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
         }
     }
   });
+
 
 
 
