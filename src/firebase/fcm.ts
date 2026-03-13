@@ -1,3 +1,4 @@
+
 'use client';
 
 import { getMessaging, getToken, isSupported, deleteToken } from 'firebase/messaging';
@@ -48,13 +49,19 @@ export async function enablePushNotifications(
       });
       return true;
     } else {
-      // This can happen if the user denies the permission prompt.
-      console.log('No registration token available. Permission was likely denied.');
+      // This can happen if the user dismisses the permission prompt.
+      console.log('No registration token available. Permission was not granted.');
       return false;
     }
-  } catch (err) {
-    // This will catch errors, including the DOMException when permission is 'denied' by default.
-    console.error('An error occurred while retrieving token. ', err);
+  } catch (err: any) {
+    // This is an expected error when the user has explicitly blocked notifications.
+    // We catch it to prevent the Next.js error overlay from appearing.
+    if (err.code === 'messaging/permission-blocked') {
+        console.log('Push notification permission was not granted. Current state: denied');
+    } else {
+        // Log other, unexpected errors.
+        console.error('An unexpected error occurred while retrieving token. ', err);
+    }
     return false;
   }
 }
