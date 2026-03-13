@@ -13,6 +13,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { useFirebase } from '@/firebase';
 import { getMessaging, getToken, isSupported } from 'firebase/messaging';
+import { getFunctions, httpsCallable } from 'firebase/functions';
 import { Loader2, Send } from 'lucide-react';
 
 export default function AdminPushTestPage() {
@@ -54,31 +55,16 @@ export default function AdminPushTestPage() {
         return;
       }
       
-      const functionUrl = `https://us-central1-${firebaseApp.options.projectId}.cloudfunctions.net/sendTestPush`;
+      const functions = getFunctions(firebaseApp, 'us-central1');
+      const sendTestPushCallable = httpsCallable(functions, 'sendTestPush');
 
-      const response = await fetch(functionUrl, {
-          method: 'POST',
-          headers: {
-              'Content-Type': 'application/json',
-          },
-          // The onRequest function expects the data payload directly in the body,
-          // but the httpsCallable client wraps it in a 'data' object. We replicate that.
-          body: JSON.stringify({ data: { token: currentToken } }),
-      });
-      
-      const result = await response.json();
-      
-      if (!response.ok) {
-        // If the response is not OK, the body contains the error object.
-        const errorMessage = result.error?.message || 'An unknown error occurred in the function.';
-        throw new Error(errorMessage);
-      }
+      const result: any = await sendTestPushCallable({ token: currentToken });
       
       if (result.data.success) {
         toast({ title: 'Test Message Sent Successfully', description: `The backend function successfully sent the message via FCM.`});
         setTestResult(`Success! The backend function reported a successful send to your token.`);
       } else {
-        const errorMessage = result.error?.message || 'An unknown error occurred in the function.';
+        const errorMessage = result.data.error?.message || 'An unknown backend error occurred.';
         toast({ title: 'Backend Function Error', description: errorMessage, variant: 'destructive' });
         setTestResult(`Backend Error: ${errorMessage}`);
       }

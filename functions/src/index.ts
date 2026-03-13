@@ -1,6 +1,7 @@
 
+
 import { onDocumentUpdated } from "firebase-functions/v2/firestore";
-import { onRequest } from "firebase-functions/v2/https";
+import { onCall, HttpsError } from "firebase-functions/v2/https";
 import * as logger from "firebase-functions/logger";
 import * as admin from "firebase-admin";
 
@@ -9,35 +10,12 @@ admin.initializeApp();
 const db = admin.firestore();
 const messaging = admin.messaging();
 
-export const sendTestPush = onRequest(async (request, response) => {
-    // Manually set CORS headers to allow requests from any origin.
-    response.set('Access-Control-Allow-Origin', '*');
-
-    if (request.method === 'OPTIONS') {
-        // This is a preflight request. Respond with the required headers.
-        response.set('Access-Control-Allow-Methods', 'POST');
-        response.set('Access-Control-Allow-Headers', 'Content-Type');
-        response.status(204).send('');
-        return;
-    }
-
-    if (request.method !== 'POST') {
-        response.status(405).json({ error: { message: 'Method Not Allowed' }});
-        return;
-    }
-    
-    // The client SDK wraps data in a 'data' object.
-    const token = request.body.data?.token;
-
+export const sendTestPush = onCall(async (request) => {
+    const token = request.data.token;
     if (!token) {
-        logger.error("No token provided in the request body.");
-        response.status(400).json({
-            error: {
-                status: "INVALID_ARGUMENT",
-                message: "The function must be called with a 'token' argument in the request body.",
-            }
-        });
-        return;
+        logger.error("No token provided in the request.");
+        // Use HttpsError to send a structured error back to the client. This is the correct way.
+        throw new HttpsError('invalid-argument', "The function must be called with a 'token' argument.");
     }
 
     logger.log(`Received request to send test push to token: ${token}`);
@@ -54,20 +32,14 @@ export const sendTestPush = onRequest(async (request, response) => {
     };
 
     try {
-        const fcmResponse = await messaging.send(message);
-        logger.log("Successfully sent test message:", fcmResponse);
-        response.status(200).json({ data: { success: true, response: fcmResponse } });
+        const response = await messaging.send(message);
+        logger.log("Successfully sent test message:", response);
+        return { success: true, response: response };
     } catch (error: any) {
         logger.error("Error sending test message:", error);
-        // The error from the FCM admin SDK is descriptive.
-        // We return it to the client for a more specific toast message.
-        response.status(500).json({
-            error: {
-                status: "INTERNAL",
-                message: error.message,
-                details: { code: error.code }
-            }
-        });
+        // Throw a structured HttpsError. The client SDK will catch this and expose it in the catch block.
+        // This prevents the function from crashing and causing a CORS error.
+        throw new HttpsError('unknown', error.message, { code: error.code });
     }
 });
 
