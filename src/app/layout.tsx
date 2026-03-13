@@ -6,6 +6,7 @@ import { FirebaseClientProvider } from '@/firebase';
 import { UserProvider } from '@/context/user-context';
 import { AppGatekeeper } from './app-gatekeeper';
 import { Suspense } from 'react';
+import { ServiceWorkerRegistrar } from '@/firebase/service-worker-registrar';
 
 
 export const metadata: Metadata = {
@@ -44,6 +45,7 @@ export default function RootLayout({
         <link href="https://fonts.googleapis.com/css2?family=Lora:wght@400;700&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet" />
       </head>
       <body className="font-body antialiased">
+        <ServiceWorkerRegistrar />
         <FirebaseClientProvider>
           <UserProvider>
             <Suspense fallback={null}>
