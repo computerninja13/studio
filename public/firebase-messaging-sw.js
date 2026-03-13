@@ -1,50 +1,43 @@
-// Use ES module imports instead of importScripts.
-import { initializeApp } from 'firebase/app';
-import { getMessaging, onBackgroundMessage } from 'firebase/messaging/sw';
-import { firebaseConfig } from '../src/firebase/config';
+// This service worker is now an ES Module.
 
-// Initialize the Firebase app in the service worker with the shared config
+// DO NOT use importScripts(). It is not compatible with this module-based approach.
+import { initializeApp } from "firebase/app";
+import { getMessaging, onBackgroundMessage } from "firebase/messaging/sw";
+
+// This config is intentionally embedded and should match your src/firebase/config.ts
+const firebaseConfig = {
+  "projectId": "studio-2619566836-c0e28",
+  "appId": "1:811014006876:web:418af0123206d8e4fa1e99",
+  "storageBucket": "studio-2619566836-c0e28.firebasestorage.app",
+  "apiKey": "AIzaSyAvRp7a0gkRgvQGmHmBQCd67cH47ZAoXB8",
+  "authDomain": "studio-2619566836-c0e28.firebaseapp.com",
+  "measurementId": "",
+  "messagingSenderId": "811014006876"
+};
+
+
 try {
-  const firebaseApp = initializeApp(firebaseConfig);
-  console.log('[SW] Firebase app initialized successfully.');
+  const app = initializeApp(firebaseConfig);
+  const messaging = getMessaging(app);
 
-  const messaging = getMessaging(firebaseApp);
-  console.log('[SW] Firebase Messaging initialized.');
-
-  // Handler for background messages.
   onBackgroundMessage(messaging, (payload) => {
-    console.log('[SW] Received background message: ', payload);
+    console.log(
+      "[firebase-messaging-sw.js] Received background message ",
+      payload
+    );
 
-    if (payload.notification) {
-      const notificationTitle = payload.notification.title || 'New Message';
-      const notificationOptions = {
-        body: payload.notification.body || 'You have a new message.',
-        icon: payload.notification.icon || '/logo.svg'
-      };
-
-      self.registration.showNotification(notificationTitle, notificationOptions);
+    if (!payload.notification) {
+      return;
     }
+
+    const notificationTitle = payload.notification.title || "New Notification";
+    const notificationOptions = {
+      body: payload.notification.body || "",
+      icon: payload.notification.icon || "/logo.svg",
+    };
+
+    self.registration.showNotification(notificationTitle, notificationOptions);
   });
-
-} catch (error) {
-  console.error('[SW ERROR] Error during Firebase initialization in Service Worker:', error);
+} catch (e) {
+  console.error('[SW] Error initializing Firebase Messaging', e);
 }
-
-// Basic fetch listener to ensure the service worker is recognized as "fetch-handling"
-// This is important for some browser PWA criteria.
-self.addEventListener('fetch', (event) => {
-  // This is a no-op fetch handler.
-  // It's here to ensure the service worker can be installed and take control.
-});
-
-// Force the waiting service worker to become the active service worker.
-self.addEventListener('install', (event) => {
-  console.log('[SW] Service worker installed.');
-  event.waitUntil(self.skipWaiting());
-});
-
-// Take control of the page as soon as the service worker activates.
-self.addEventListener('activate', (event) => {
-  console.log('[SW] Service worker activated.');
-  event.waitUntil(self.clients.claim());
-});
