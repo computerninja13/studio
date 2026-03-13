@@ -132,14 +132,19 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
   const updateProfile = (payload: Partial<User>) => {
     if (!user) return;
     const userDocRef = doc(firestore, 'users', user.id);
-    setDoc(userDocRef, payload, { merge: true });
+    setDoc(userDocRef, payload, { merge: true }).catch(error => {
+        console.error("Failed to update profile in Firestore:", error);
+    });
     setUser(prevUser => prevUser ? { ...prevUser, ...payload } : null);
   };
   
   const updateSettings = (payload: Partial<User['notifications'] | User['subscriptions']>, key: 'notifications' | 'subscriptions') => {
       if (!user) return;
       const userDocRef = doc(firestore, 'users', user.id);
-      setDoc(userDocRef, { [key]: payload }, { merge: true });
+      setDoc(userDocRef, { [key]: payload }, { merge: true }).catch(error => {
+        console.error(`Failed to update ${key} in Firestore:`, error);
+      });
+
       setUser(prevUser => {
         if (!prevUser) return null;
         return {
