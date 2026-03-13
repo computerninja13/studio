@@ -1,12 +1,11 @@
-// This is the standard, production-ready Firebase service worker.
-// It will not work in the current restricted preview environment due to network policies,
-// but it is the correct code for a live deployment.
+// Use importScripts to load the Firebase compat libraries.
+// This is the correct way for classic service worker scripts.
+importScripts('https://www.gstatic.com/firebasejs/11.9.0/firebase-app-compat.js');
+importScripts('https://www.gstatic.com/firebasejs/11.9.0/firebase-messaging-compat.js');
 
-// Import the Firebase app and messaging modules.
-import { initializeApp } from "firebase/app";
-import { getMessaging, onBackgroundMessage } from "firebase/messaging/sw";
+console.log('[SW] Service Worker script evaluating...');
 
-// Your web app's Firebase configuration
+// This configuration is pulled from your src/firebase/config.ts
 const firebaseConfig = {
   "projectId": "studio-2619566836-c0e28",
   "appId": "1:811014006876:web:418af0123206d8e4fa1e99",
@@ -17,26 +16,37 @@ const firebaseConfig = {
   "messagingSenderId": "811014006876"
 };
 
+try {
+  console.log('[SW] Initializing Firebase...');
+  firebase.initializeApp(firebaseConfig);
+  console.log('[SW] Firebase app initialized successfully.');
 
-// Initialize Firebase
-const app = initializeApp(firebaseConfig);
-const messaging = getMessaging(app);
+  const messaging = firebase.messaging();
+  console.log('[SW] Firebase Messaging instance retrieved.');
 
-// (Optional) Handle background messages.
-// This is used if you want to do custom logic when a notification is received
-// while the app is in the background.
-onBackgroundMessage(messaging, (payload) => {
-  console.log('[firebase-messaging-sw.js] Received background message ', payload);
+  messaging.onBackgroundMessage((payload) => {
+    console.log('[SW] Received background message: ', payload);
 
-  if (!payload.notification) {
-    return;
-  }
-  
-  const notificationTitle = payload.notification.title || 'New Message';
-  const notificationOptions = {
-    body: payload.notification.body || '',
-    icon: payload.notification.icon || '/logo.svg'
-  };
+    const notificationTitle = payload.notification.title;
+    const notificationOptions = {
+      body: payload.notification.body,
+      icon: '/logo.svg'
+    };
 
-  self.registration.showNotification(notificationTitle, notificationOptions);
+    self.registration.showNotification(notificationTitle, notificationOptions);
+  });
+  console.log('[SW] Background message handler set.');
+
+} catch (e) {
+  console.error('[SW ERROR] Error during initialization: ', e);
+}
+
+self.addEventListener('install', (event) => {
+    console.log('[SW] "install" event fired.');
+    self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+    console.log('[SW] "activate" event fired.');
+    event.waitUntil(self.clients.claim());
 });
