@@ -17,7 +17,7 @@ export function FirebaseClientProvider({ children }: FirebaseClientProviderProps
   useEffect(() => {
     if (process.env.NODE_ENV === 'production' && typeof window !== 'undefined' && 'serviceWorker' in navigator) {
       navigator.serviceWorker
-        .register('/firebase-messaging-sw.js')
+        .register('/firebase-messaging-sw.js', { type: 'module' }) // Specify module type
         .then((registration) => {
           console.log('[App] Service Worker registered successfully with scope: ', registration.scope);
           // Force the service worker to update to the latest version.
