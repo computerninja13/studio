@@ -35,7 +35,7 @@ export async function enablePushNotifications(
   }
 
   const VAPID_KEY = process.env.NEXT_PUBLIC_VAPID_KEY;
-  console.log(`[Diag] enablePushNotifications: VAPID key is ${VAPID_KEY ? "found" : "NOT FOUND"}.`);
+  console.log(`[Diag] enablePushNotifications: VAPID key is ${VAPID_KEY ? "found" : "NOT FOUND"}. Value:`, VAPID_KEY);
   if (!VAPID_KEY) {
       console.error("[Diag] enablePushNotifications: VAPID key is not set. You must generate a key in Firebase Console and add it to your .env.local file as NEXT_PUBLIC_VAPID_KEY.");
       return false;
