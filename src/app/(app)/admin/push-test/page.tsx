@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState } from 'react';
@@ -72,8 +73,8 @@ export default function AdminPushTestPage() {
     } catch (error: any) {
       console.error('Error sending test push:', error);
       let description = 'An unknown error occurred.';
-      if (error.code === 'functions/unavailable') {
-        description = 'Could not connect to the backend function. Please check network and CORS settings.';
+      if (error.code === 'functions/unavailable' || error.code === 'unavailable') {
+        description = 'Could not connect to the backend function. This is often a CORS issue caused by the function crashing. Check the backend logs for the root cause.';
       } else if (error.message) {
         description = error.message;
       }

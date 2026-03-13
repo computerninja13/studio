@@ -1,11 +1,14 @@
-// This file is intentionally left blank. 
-// It previously contained conflicting server-side code and has been deprecated.
-// This file is required for Firebase Cloud Messaging to work in a deployed application.
 
-// Scripts for Firebase v11.9.0
+// DO NOT MODIFY THIS FILE
+
+// This file must be in the public directory.
+// It is used to handle background push notifications.
+
+// Scripts for Firebase v9.15.0
 importScripts('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js');
 
+// Your web app's Firebase configuration
 const firebaseConfig = {
   "projectId": "studio-2619566836-c0e28",
   "appId": "1:811014006876:web:418af0123206d8e4fa1e99",
@@ -16,35 +19,22 @@ const firebaseConfig = {
   "messagingSenderId": "811014006876"
 };
 
-try {
-  if (!firebase.apps.length) {
+// Initialize Firebase
+if (!firebase.apps.length) {
     firebase.initializeApp(firebaseConfig);
-    console.log('[SW] Firebase app initialized successfully.');
-  } else {
-    firebase.app(); // if already initialized, use that one
-    console.log('[SW] Firebase app already initialized.');
-  }
-} catch (e) {
-  console.error('[SW ERROR] Firebase app initialization failed:', e);
 }
 
+const messaging = firebase.messaging();
 
-try {
-  const messaging = firebase.messaging();
-  console.log('[SW] Firebase Messaging initialized.');
-  
-  // Optional: Handle background messages here.
-  messaging.onBackgroundMessage((payload) => {
-    console.log('[SW] Received background message: ', payload);
-    // Customize notification here
-    const notificationTitle = payload.notification.title;
-    const notificationOptions = {
-      body: payload.notification.body,
-      icon: '/logo.svg'
-    };
+// Optional: Custom background message handler
+messaging.onBackgroundMessage((payload) => {
+  console.log('[firebase-messaging-sw.js] Received background message ', payload);
+  // Customize notification here
+  const notificationTitle = payload.notification.title;
+  const notificationOptions = {
+    body: payload.notification.body,
+    icon: '/logo.svg'
+  };
 
-    self.registration.showNotification(notificationTitle, notificationOptions);
-  });
-} catch (e) {
-  console.error('[SW ERROR] Could not initialize Firebase Messaging:', e);
-}
+  self.registration.showNotification(notificationTitle, notificationOptions);
+});
