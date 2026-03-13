@@ -32,7 +32,12 @@
             "alerts": { "type": "boolean" }
           }
         },
-        "providerId": { "type": "string", "description": "The authentication provider used by the user, or 'manual'." }
+        "providerId": { "type": "string", "description": "The authentication provider used by the user, or 'manual'." },
+        "fcmTokens": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Array of Firebase Cloud Messaging tokens for push notifications."
+        }
       },
       "required": ["name", "email", "role", "createdAt", "approved", "providerId"]
     },
@@ -117,9 +122,10 @@
         "title": { "type": "string" },
         "description": { "type": "string" },
         "image": { "type": "string", "format": "uri" },
-        "imageHint": { "type": "string" }
+        "imageHint": { "type": "string" },
+        "order": { "type": "number", "description": "The display order of the rule or tip." }
       },
-      "required": ["title", "description"]
+      "required": ["title", "description", "order"]
     },
     "BoardMember": {
        "$schema": "http://json-schema.org/draft-07/schema#",
@@ -133,6 +139,24 @@
          "responsibilities": { "type": "array", "items": { "type": "string" } }
        },
        "required": ["userId", "primaryMember", "district"]
+    },
+    "LegacyDocument": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Legacy Document",
+      "type": "object",
+      "description": "Represents a file or folder in the legacy archive.",
+      "properties": {
+        "name": { "type": "string", "description": "The name of the file or folder." },
+        "title": { "type": "string", "description": "A user-friendly display name for the file." },
+        "type": { "type": "string", "enum": ["file", "folder"] },
+        "path": { "type": "string", "description": "The parent folder path, e.g., '/meeting-minutes/'." },
+        "fileType": { "type": "string", "description": "The MIME type of the file." },
+        "size": { "type": "number", "description": "The size of the file in bytes." },
+        "storagePath": { "type": "string", "description": "The full path to the file in Firebase Storage." },
+        "downloadUrl": { "type": "string", "format": "uri", "description": "The public URL to download the file." },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "type", "path", "createdAt"]
     }
   },
   "auth": {
@@ -215,6 +239,14 @@
             "entityName": "BoardMember",
             "schema": { "$ref": "#/backend/entities/BoardMember" },
             "description": "Stores information about board members."
+        }
+      },
+      {
+        "path": "/legacyDocuments/{documentId}",
+        "definition": {
+          "entityName": "LegacyDocument",
+          "schema": { "$ref": "#/backend/entities/LegacyDocument" },
+          "description": "Stores the file and folder structure for the legacy archive."
         }
       }
     ]
