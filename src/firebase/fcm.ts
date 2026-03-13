@@ -102,5 +102,3 @@ export async function disablePushNotifications(
         return false;
     }
 }
-
-    
