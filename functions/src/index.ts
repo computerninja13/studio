@@ -3,63 +3,72 @@ import { onDocumentUpdated } from "firebase-functions/v2/firestore";
 import { onRequest } from "firebase-functions/v2/https";
 import * as logger from "firebase-functions/logger";
 import * as admin from "firebase-admin";
-import * as cors from "cors";
-
-const corsHandler = cors({ origin: true });
 
 admin.initializeApp();
 
 const db = admin.firestore();
 const messaging = admin.messaging();
 
-export const sendTestPush = onRequest((request, response) => {
-    corsHandler(request, response, async () => {
-        if (request.method !== "POST") {
-            response.status(405).send("Method Not Allowed");
-            return;
-        }
-        
-        const token = request.body.data?.token;
+export const sendTestPush = onRequest(async (request, response) => {
+    // Manually set CORS headers to allow requests from any origin.
+    response.set('Access-Control-Allow-Origin', '*');
 
-        if (!token) {
-            logger.error("No token provided in the request body.");
-            response.status(400).json({
-                error: {
-                    status: "INVALID_ARGUMENT",
-                    message: "The function must be called with a 'token' argument in the request body.",
-                }
-            });
-            return;
-        }
+    if (request.method === 'OPTIONS') {
+        // This is a preflight request. Respond with the required headers.
+        response.set('Access-Control-Allow-Methods', 'POST');
+        response.set('Access-Control-Allow-Headers', 'Content-Type');
+        response.status(204).send('');
+        return;
+    }
 
-        logger.log(`Received request to send test push to token: ${token}`);
+    if (request.method !== 'POST') {
+        response.status(405).json({ error: { message: 'Method Not Allowed' }});
+        return;
+    }
+    
+    // The client SDK wraps data in a 'data' object.
+    const token = request.body.data?.token;
 
-        const message = {
-            token: token,
-            notification: {
-                title: "Test Notification",
-                body: "This is a test push notification from your application.",
-            },
-            webpush: {
-                notification: { icon: "/logo.svg" },
-            },
-        };
+    if (!token) {
+        logger.error("No token provided in the request body.");
+        response.status(400).json({
+            error: {
+                status: "INVALID_ARGUMENT",
+                message: "The function must be called with a 'token' argument in the request body.",
+            }
+        });
+        return;
+    }
 
-        try {
-            const fcmResponse = await messaging.send(message);
-            logger.log("Successfully sent test message:", fcmResponse);
-            response.status(200).json({ data: { success: true, response: fcmResponse } });
-        } catch (error: any) {
-            logger.error("Error sending test message:", error);
-            response.status(500).json({
-                error: {
-                    status: "INTERNAL",
-                    message: error.message,
-                    details: { code: error.code }
-                }
-            });
-        }
-    });
+    logger.log(`Received request to send test push to token: ${token}`);
+
+    const message = {
+        token: token,
+        notification: {
+            title: "Test Notification",
+            body: "This is a test push notification from your application.",
+        },
+        webpush: {
+            notification: { icon: "/logo.svg" },
+        },
+    };
+
+    try {
+        const fcmResponse = await messaging.send(message);
+        logger.log("Successfully sent test message:", fcmResponse);
+        response.status(200).json({ data: { success: true, response: fcmResponse } });
+    } catch (error: any) {
+        logger.error("Error sending test message:", error);
+        // The error from the FCM admin SDK is descriptive.
+        // We return it to the client for a more specific toast message.
+        response.status(500).json({
+            error: {
+                status: "INTERNAL",
+                message: error.message,
+                details: { code: error.code }
+            }
+        });
+    }
 });
 
 

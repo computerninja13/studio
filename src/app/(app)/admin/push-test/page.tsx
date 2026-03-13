@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useState } from 'react';
@@ -15,7 +14,6 @@ import { useToast } from '@/hooks/use-toast';
 import { useFirebase } from '@/firebase';
 import { getMessaging, getToken, isSupported } from 'firebase/messaging';
 import { Loader2, Send } from 'lucide-react';
-import { getFunctions, httpsCallable } from 'firebase/functions';
 
 export default function AdminPushTestPage() {
   const { firebaseApp } = useFirebase();
@@ -56,26 +54,38 @@ export default function AdminPushTestPage() {
         return;
       }
       
-      const functions = getFunctions(firebaseApp, 'us-central1');
-      const sendTestPush = httpsCallable(functions, 'sendTestPush');
+      const functionUrl = `https://us-central1-${firebaseApp.options.projectId}.cloudfunctions.net/sendTestPush`;
 
-      const result: any = await sendTestPush({ token: currentToken });
+      const response = await fetch(functionUrl, {
+          method: 'POST',
+          headers: {
+              'Content-Type': 'application/json',
+          },
+          // The onRequest function expects the data payload directly in the body,
+          // but the httpsCallable client wraps it in a 'data' object. We replicate that.
+          body: JSON.stringify({ data: { token: currentToken } }),
+      });
+      
+      const result = await response.json();
+      
+      if (!response.ok) {
+        // If the response is not OK, the body contains the error object.
+        const errorMessage = result.error?.message || 'An unknown error occurred in the function.';
+        throw new Error(errorMessage);
+      }
       
       if (result.data.success) {
         toast({ title: 'Test Message Sent Successfully', description: `The backend function successfully sent the message via FCM.`});
         setTestResult(`Success! The backend function reported a successful send to your token.`);
       } else {
-        const errorMessage = result.data.error?.message || 'An unknown error occurred in the function.';
+        const errorMessage = result.error?.message || 'An unknown error occurred in the function.';
         toast({ title: 'Backend Function Error', description: errorMessage, variant: 'destructive' });
         setTestResult(`Backend Error: ${errorMessage}`);
       }
 
     } catch (error: any) {
       console.error('Error calling sendTestPush function:', error);
-      // The error object from a failed httpsCallable is complex.
-      // We extract the message from the nested 'details' if it exists.
-      const details = error.details as { message?: string, code?: string };
-      const description = details?.message || error.message || 'An unknown error occurred.';
+      const description = error.message || 'An unknown network error occurred.';
       toast({ title: 'Failed to Send Push', description: description, variant: 'destructive' });
       setTestResult(`Function call failed: ${description}`);
     } finally {
