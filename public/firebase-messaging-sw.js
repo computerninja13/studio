@@ -1,39 +1,16 @@
-// This file must be in the public folder.
 
-// Scripts for Firebase v11.9.0
-importScripts('https://www.gstatic.com/firebasejs/11.9.0/firebase-app-compat.js');
-importScripts('https://www.gstatic.com/firebasejs/11.9.0/firebase-messaging-compat.js');
+// This service worker is required to receive push notifications.
+// It must be placed in the public directory.
 
-// Your web app's Firebase configuration
-const firebaseConfig = {
-  "projectId": "studio-2619566836-c0e28",
-  "appId": "1:811014006876:web:418af0123206d8e4fa1e99",
-  "storageBucket": "studio-2619566836-c0e28.firebasestorage.app",
-  "apiKey": "AIzaSyAvRp7a0gkRgvQGmHmBQCd67cH47ZAoXB8",
-  "authDomain": "studio-2619566836-c0e28.firebaseapp.com",
-  "messagingSenderId": "811014006876"
-};
+// Scripts for firebase and firebase messaging
+import { initializeApp } from "firebase/app";
+import { getMessaging } from "firebase/messaging/sw";
+import { firebaseConfig } from "../src/firebase/config";
 
+// Initialize the Firebase app in the service worker
+const app = initializeApp(firebaseConfig);
+const messaging = getMessaging(app);
 
-// Initialize Firebase
-firebase.initializeApp(firebaseConfig);
-
-// Retrieve an instance of Firebase Messaging so that it can handle background
-// messages.
-const messaging = firebase.messaging();
-
-messaging.onBackgroundMessage((payload) => {
-  console.log('[firebase-messaging-sw.js] Received background message ', payload);
-
-  if (!payload.notification) {
-    return;
-  }
-
-  const notificationTitle = payload.notification.title;
-  const notificationOptions = {
-    body: payload.notification.body,
-    icon: payload.notification.icon || '/logo.svg',
-  };
-
-  self.registration.showNotification(notificationTitle, notificationOptions);
-});
+// The service worker doesn't need to do anything with the background message,
+// as the browser will automatically display the notification payload sent from the function.
+// An empty event listener is not required, but you could add custom logic here in the future.
