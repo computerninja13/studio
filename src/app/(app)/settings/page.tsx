@@ -87,6 +87,18 @@ export default function SettingsPage() {
   useEffect(() => {
     setIsClient(true);
     checkPermissionStatus();
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        checkPermissionStatus();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, [checkPermissionStatus]);
 
 
