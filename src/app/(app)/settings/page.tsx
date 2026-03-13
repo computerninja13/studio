@@ -24,11 +24,7 @@ import {
 import { Bell, Trash2, Newspaper, Calendar, Megaphone, Loader2, Info } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useUser, useUserDispatch, type User } from "@/context/user-context";
-import { useFirebase } from "@/firebase";
-import { enablePushNotifications, disablePushNotifications } from "@/firebase/fcm";
 import { Skeleton } from "@/components/ui/skeleton";
-import { isSupported } from "firebase/messaging";
-import { Badge } from "@/components/ui/badge";
 
 
 function SettingsSkeleton() {
@@ -64,83 +60,15 @@ export default function SettingsPage() {
   const { toast } = useToast();
   const { user, isLoading } = useUser();
   const { updateNotificationSettings, updateSubscriptionSettings } = useUserDispatch();
-  const { firebaseApp, firestore } = useFirebase();
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-
-  const [pushSupport, setPushSupport] = useState(true);
-  const [permissionStatus, setPermissionStatus] = useState<NotificationPermission>('default');
   const [isClient, setIsClient] = useState(false);
-  const [isEnableLoading, setIsEnableLoading] = useState(false);
-  const [isDisableLoading, setIsDisableLoading] = useState(false);
   
-  const checkPermissionStatus = useCallback(async () => {
-    const supported = await isSupported();
-    setPushSupport(supported);
-    if (supported) {
-      setPermissionStatus(Notification.permission);
-    }
-  }, []);
-
   useEffect(() => {
     setIsClient(true);
-    // Initial check when component mounts
-    checkPermissionStatus();
-
-    // Re-check when tab becomes visible again
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        checkPermissionStatus();
-      }
-    };
-
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-
-    // Cleanup listener
-    return () => {
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-    };
-  }, [checkPermissionStatus]);
-
-
-  const handleEnable = async () => {
-    if (!user || !firebaseApp || !firestore) {
-      return;
-    }
-    setIsEnableLoading(true);
-    const success = await enablePushNotifications(firebaseApp, firestore, user);
-
-    if (success) {
-      toast({ title: "Push Notifications Enabled", description: "You will now receive alerts on this device." });
-    } else {
-      toast({
-        title: "Could Not Enable Notifications",
-        description: "Permission was denied or there was an error. Please check your browser's site settings.",
-        variant: "destructive",
-      });
-    }
-    await checkPermissionStatus();
-    setIsEnableLoading(false);
-  };
-
-  const handleDisable = async () => {
-    if (!user || !firebaseApp || !firestore) return;
-    setIsDisableLoading(true);
-    const success = await disablePushNotifications(firebaseApp, firestore, user);
-    if (success) {
-      toast({ title: "Push Notifications Disabled" });
-    } else {
-      toast({
-        title: "Could Not Disable Notifications",
-        description: "There was an issue disabling notifications. Please try again.",
-        variant: "destructive",
-      });
-    }
-    await checkPermissionStatus();
-    setIsDisableLoading(false);
-  };
+  }, []);
 
   const handleUpdatePassword = () => {
     toast({
@@ -202,46 +130,6 @@ export default function SettingsPage() {
         </h1>
       </div>
       <div className="max-w-2xl mx-auto space-y-8">
-        <Card>
-          <CardHeader>
-            <CardTitle>Push Notifications</CardTitle>
-            <CardDescription>
-              Receive alerts directly on your device, even when the app is not open.
-            </CardDescription>
-          </CardHeader>
-           <CardContent className="space-y-4">
-              {!pushSupport ? (
-                 <div className="flex items-center justify-center p-4 rounded-lg border text-sm text-destructive">
-                    Push notifications are not supported on this browser or device.
-                </div>
-              ) : (
-                <div className="flex flex-col gap-4 p-4 rounded-lg border">
-                  <div className="flex justify-between items-center">
-                      <Label htmlFor="push-status" className="font-medium">Browser Permission Status</Label>
-                      <Badge id="push-status" variant={permissionStatus === 'granted' ? 'default' : permissionStatus === 'denied' ? 'destructive' : 'secondary'} className="capitalize">{permissionStatus}</Badge>
-                  </div>
-                  <Separator />
-                   <div className="flex items-center justify-between">
-                     <p className="text-sm text-muted-foreground">Manage your notification preference.</p>
-                     <div className="flex gap-2">
-                        <Button onClick={handleEnable} disabled={isEnableLoading || permissionStatus === 'granted'}>
-                          {isEnableLoading && <Loader2 className="mr-2 animate-spin" />}
-                          Enable
-                        </Button>
-                        <Button onClick={handleDisable} disabled={isDisableLoading || permissionStatus !== 'granted'} variant="outline">
-                          {isDisableLoading && <Loader2 className="mr-2 animate-spin" />}
-                          Disable
-                        </Button>
-                     </div>
-                   </div>
-                   {permissionStatus === 'denied' && (
-                      <p className="text-xs text-destructive text-center pt-2">You have blocked notifications. To enable them, you must update your browser's site settings for this page, then click "Enable".</p>
-                   )}
-                </div>
-              )}
-          </CardContent>
-        </Card>
-        
         <Card>
           <CardHeader>
             <CardTitle>Email Notifications</CardTitle>
