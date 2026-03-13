@@ -37,10 +37,13 @@ export const sendTestPush = onCall(async (request) => {
         const response = await messaging.send(message);
         logger.log("Successfully sent test message:", response);
         return { success: true, response };
-    } catch (error) {
+    } catch (error: any) {
         logger.error("Error sending test message:", error);
         // Throwing an HttpsError will send a structured error back to the client.
-        throw new HttpsError("unknown", "Failed to send push notification.", error);
+        // Ensure the details are serializable.
+        throw new HttpsError("unknown", error.message || "Failed to send push notification.", {
+             originalCode: error.code
+        });
     }
 });
 
@@ -146,5 +149,6 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
         }
     }
   });
+
 
 
