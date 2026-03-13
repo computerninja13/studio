@@ -61,13 +61,10 @@ export async function enablePushNotifications(
       return false;
     }
   } catch (err: any) {
-    // This is an expected error when the user has explicitly blocked notifications.
-    console.error('[Diag] enablePushNotifications: An error occurred in getToken() or saving the token.', err);
     if (err.code === 'messaging/permission-blocked') {
-        console.log('[Diag] enablePushNotifications: Push notification permission was explicitly denied by the user.');
+        console.log('[Diag] enablePushNotifications: Permission was denied by the user. This is an expected behavior and not a critical error.');
     } else {
-        // Log other, unexpected errors.
-        console.error('[Diag] enablePushNotifications: An unexpected error occurred while retrieving token. ', err);
+        console.error('[Diag] enablePushNotifications: An unexpected error occurred while retrieving token.', err);
     }
     return false;
   }
