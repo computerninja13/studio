@@ -81,18 +81,6 @@ export default function SettingsPage() {
 
   useEffect(() => {
     checkPermission();
-
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        checkPermission();
-      }
-    };
-
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-
-    return () => {
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-    };
   }, [checkPermission]);
 
   const handlePushToggle = async (checked: boolean) => {
@@ -110,13 +98,17 @@ export default function SettingsPage() {
                     description: "You will now receive alerts on this device.",
                 });
             } else {
+                // If enabling failed, it's likely because permission was denied.
+                // We re-check the live permission status to update the UI correctly.
                 setIsPushEnabled(false);
                 setPermissionStatus(Notification.permission);
-                toast({
-                    title: "Permission Denied",
-                    description: "You can grant permission in your browser settings if you change your mind.",
-                    variant: "destructive"
-                });
+                if (Notification.permission === 'denied') {
+                    toast({
+                        title: "Permission Denied",
+                        description: "You can grant permission in your browser settings if you change your mind.",
+                        variant: "destructive"
+                    });
+                }
             }
         } else {
             await disablePushNotifications(firebaseApp, firestore, user);
@@ -228,10 +220,13 @@ export default function SettingsPage() {
               </div>
               {permissionStatus === 'denied' && !isPushEnabled && (
                 <div className="p-4 pt-2 text-sm text-muted-foreground flex items-center justify-between bg-muted/50 rounded-b-lg border border-t-0">
-                    <p>To enable alerts, first allow notifications in your browser settings.</p>
-                    <Button variant="outline" size="sm" onClick={checkPermission}>
+                    <div>
+                        <p>Allow notifications in browser settings, then reload.</p>
+                        <p className="text-xs italic">(This is a workaround for the prototyper).</p>
+                    </div>
+                    <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
                         <RefreshCw className="mr-2 h-3 w-3" />
-                        Re-check
+                        Reload Page
                     </Button>
                 </div>
               )}
