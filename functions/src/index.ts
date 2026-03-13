@@ -1,2 +1,107 @@
-// This file is intentionally left blank.
-// You can add your Cloud Functions logic here.
+
+import * as functions from "firebase-functions";
+import * as admin from "firebase-admin";
+
+admin.initializeApp();
+
+const db = admin.firestore();
+const messaging = admin.messaging();
+
+export const sendAlertNotification = functions.firestore
+  .document("alerts/{alertId}")
+  .onUpdate(async (change) => {
+    const beforeData = change.before.data();
+    const afterData = change.after.data();
+
+    // Check if the alert was just approved
+    if (beforeData.approved === false && afterData.approved === true) {
+      const alertTitle = afterData.title;
+      const alertDescription = afterData.description;
+
+      // 1. Get all users and their tokens
+      const usersSnapshot = await db.collection("users").get();
+      if (usersSnapshot.empty) {
+        functions.logger.log("No users found to send notifications to.");
+        return;
+      }
+
+      const tokenOwnerMap = new Map<string, string>(); // Map token to userId
+      const allTokens: string[] = [];
+
+      usersSnapshot.forEach((userDoc) => {
+        const user = userDoc.data();
+        if (user.fcmTokens && Array.isArray(user.fcmTokens) && user.fcmTokens.length > 0) {
+          user.fcmTokens.forEach((token: string) => {
+            allTokens.push(token);
+            tokenOwnerMap.set(token, userDoc.id);
+          });
+        }
+      });
+
+      if (allTokens.length === 0) {
+        functions.logger.log("No push notification tokens found among users.");
+        return;
+      }
+      
+      const uniqueTokens = [...new Set(allTokens)];
+
+      // 2. Construct the notification payload
+      // The project ID is available as a default environment variable in Cloud Functions
+      const projectId = process.env.GCP_PROJECT || "studio-2619566836-c0e28";
+      const appUrl = `https://${projectId}.web.app`;
+
+      const payload: admin.messaging.MessagingPayload = {
+        notification: {
+          title: `New Alert: ${alertTitle}`,
+          body: alertDescription,
+        },
+        webpush: {
+          notification: {
+            icon: "/logo.svg",
+          },
+          fcmOptions: {
+            link: `${appUrl}/alerts`,
+          },
+        },
+      };
+
+      functions.logger.log(`Sending notification to ${uniqueTokens.length} tokens.`);
+
+      // 3. Send the notification
+      const response = await messaging.sendToDevice(uniqueTokens, payload);
+      
+      // 4. Clean up invalid tokens
+      const tokensToRemove: Promise<any>[] = [];
+      response.results.forEach((result, index) => {
+        const error = result.error;
+        if (error) {
+          functions.logger.error(
+            "Failure sending notification to",
+            uniqueTokens[index],
+            error
+          );
+          // Check for specific error codes indicating an invalid or unregistered token
+          if (
+            error.code === "messaging/invalid-registration-token" ||
+            error.code === "messaging/registration-token-not-registered"
+          ) {
+            const staleToken = uniqueTokens[index];
+            const userId = tokenOwnerMap.get(staleToken);
+            if (userId) {
+              const userRef = db.collection("users").doc(userId);
+              // Add the update operation to a list of promises to run in parallel
+              tokensToRemove.push(
+                userRef.update({
+                  fcmTokens: admin.firestore.FieldValue.arrayRemove(staleToken),
+                })
+              );
+              functions.logger.log(`Queued stale token for removal: ${staleToken} from user ${userId}`);
+            }
+          }
+        }
+      });
+      
+      // Execute all token removal updates in parallel
+      await Promise.all(tokensToRemove);
+    }
+  });

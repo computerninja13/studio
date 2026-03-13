@@ -1,26 +1,39 @@
-
 // This file must be in the public folder.
-// It gives the browser instructions on how to handle background push notifications.
 
-// NOTE: This is a basic service worker. For a full production implementation,
-// you would import and initialize Firebase here to handle the push events
-// with more control, including custom icons, click actions, and data payloads.
+// Scripts for Firebase v11.9.0
+importScripts('https://www.gstatic.com/firebasejs/11.9.0/firebase-app-compat.js');
+importScripts('https://www.gstatic.com/firebasejs/11.9.0/firebase-messaging-compat.js');
 
-self.addEventListener('push', event => {
-  const data = event.data.json();
-  const title = data.notification.title || 'New Alert';
-  const options = {
-    body: data.notification.body || 'Something important happened!',
-    icon: '/logo.svg',
-    badge: '/logo.svg'
+// Your web app's Firebase configuration
+const firebaseConfig = {
+  "projectId": "studio-2619566836-c0e28",
+  "appId": "1:811014006876:web:418af0123206d8e4fa1e99",
+  "storageBucket": "studio-2619566836-c0e28.firebasestorage.app",
+  "apiKey": "AIzaSyAvRp7a0gkRgvQGmHmBQCd67cH47ZAoXB8",
+  "authDomain": "studio-2619566836-c0e28.firebaseapp.com",
+  "messagingSenderId": "811014006876"
+};
+
+
+// Initialize Firebase
+firebase.initializeApp(firebaseConfig);
+
+// Retrieve an instance of Firebase Messaging so that it can handle background
+// messages.
+const messaging = firebase.messaging();
+
+messaging.onBackgroundMessage((payload) => {
+  console.log('[firebase-messaging-sw.js] Received background message ', payload);
+
+  if (!payload.notification) {
+    return;
+  }
+
+  const notificationTitle = payload.notification.title;
+  const notificationOptions = {
+    body: payload.notification.body,
+    icon: payload.notification.icon || '/logo.svg',
   };
-  event.waitUntil(self.registration.showNotification(title, options));
-});
 
-self.addEventListener('notificationclick', event => {
-  event.notification.close();
-  // This could be customized to open a specific URL based on the notification data
-  event.waitUntil(
-    clients.openWindow('/')
-  );
+  self.registration.showNotification(notificationTitle, notificationOptions);
 });
