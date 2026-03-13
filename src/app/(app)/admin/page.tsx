@@ -1608,29 +1608,6 @@ export default function AdminPage() {
               </CollapsibleContent>
             </Collapsible>
           </Card>
-          <Card>
-            <CardHeader>
-              <div className="flex items-center gap-3">
-                <Send className="w-6 h-6 text-primary" />
-                <div>
-                  <CardTitle className="text-xl font-bold font-headline">Push Notification Test</CardTitle>
-                  <CardDescription>
-                    Send a test notification to your current device.
-                  </CardDescription>
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent>
-                <p className="text-sm text-muted-foreground mb-4">
-                    Use this tool to verify that your device can receive push notifications from the server.
-                </p>
-                <Button asChild>
-                    <Link href="/admin/push-test">
-                        Go to Test Page
-                    </Link>
-                </Button>
-            </CardContent>
-          </Card>
       </div>
     </div>
   );
