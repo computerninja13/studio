@@ -6,7 +6,6 @@ import { FirebaseClientProvider } from '@/firebase';
 import { UserProvider } from '@/context/user-context';
 import { AppGatekeeper } from './app-gatekeeper';
 import { Suspense } from 'react';
-import { FirebaseMessagingInitializer } from '@/firebase/messaging-initializer';
 
 
 export const metadata: Metadata = {
@@ -47,7 +46,6 @@ export default function RootLayout({
       <body className="font-body antialiased">
         <FirebaseClientProvider>
           <UserProvider>
-            <FirebaseMessagingInitializer />
             <Suspense fallback={null}>
               <AppGatekeeper />
             </Suspense>
