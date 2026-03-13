@@ -83,12 +83,22 @@ export default function SettingsPage() {
     setIsPushLoading(true);
     try {
         if (checked) {
-            await enablePushNotifications(firebaseApp, firestore, user);
-            setIsPushEnabled(true);
-            toast({
-                title: "Push Notifications Enabled",
-                description: "You will now receive alerts on this device.",
-            });
+            const enabled = await enablePushNotifications(firebaseApp, firestore, user);
+            if (enabled) {
+                setIsPushEnabled(true);
+                toast({
+                    title: "Push Notifications Enabled",
+                    description: "You will now receive alerts on this device.",
+                });
+            } else {
+                // This case handles when permission is denied by the user.
+                setIsPushEnabled(false);
+                toast({
+                    title: "Permission Denied",
+                    description: "You can grant permission in your browser settings if you change your mind.",
+                    variant: "destructive"
+                });
+            }
         } else {
             await disablePushNotifications(firebaseApp, firestore, user);
             setIsPushEnabled(false);
@@ -104,7 +114,7 @@ export default function SettingsPage() {
             description: error.message || "Could not update push notification settings.",
             variant: "destructive"
         });
-        // Revert UI state on failure
+        // Revert UI state on failure, for both enabling and disabling attempts
         setIsPushEnabled(!checked);
     } finally {
         setIsPushLoading(false);

@@ -10,13 +10,13 @@ import { type FirebaseServicesAndUser } from './provider';
  * @param firebaseApp The initialized Firebase App instance.
  * @param firestore The initialized Firestore instance.
  * @param user The currently authenticated user object.
- * @returns The push notification token.
+ * @returns {Promise<boolean>} A promise that resolves to true if permission was granted and the token was saved, and false otherwise.
  */
 export async function enablePushNotifications(
   firebaseApp: FirebaseServicesAndUser['firebaseApp'],
   firestore: FirebaseServicesAndUser['firestore'],
   user: FirebaseServicesAndUser['user'],
-) {
+): Promise<boolean> {
   if (!user) {
     throw new Error("User not authenticated.");
   }
@@ -30,7 +30,8 @@ export async function enablePushNotifications(
   
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') {
-    throw new Error('Push notification permission denied.');
+    console.log("Push notification permission was not granted.");
+    return false;
   }
 
   const VAPID_KEY = process.env.NEXT_PUBLIC_VAPID_KEY;
@@ -49,7 +50,7 @@ export async function enablePushNotifications(
     await updateDoc(userDocRef, {
       fcmTokens: arrayUnion(token)
     });
-    return token;
+    return true;
   } else {
     // This can happen if there is an issue with the service worker registration.
     throw new Error('Could not get push token. Please make sure the app is served over HTTPS.');
