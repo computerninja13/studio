@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown, Copy, Newspaper, CalendarDays, Loader2, ExternalLink, Download, ArrowUp, ArrowDown } from "lucide-react";
+import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown, Copy, Newspaper, CalendarDays, Loader2, ExternalLink, Download, ArrowUp, ArrowDown, Send } from "lucide-react";
 import type { Newsletter, Event } from "@/context/residents-context";
 import { Separator } from "@/components/ui/separator";
 import { useState, useRef, useMemo } from "react";
@@ -1607,6 +1607,29 @@ export default function AdminPage() {
                 </CardContent>
               </CollapsibleContent>
             </Collapsible>
+          </Card>
+          <Card>
+            <CardHeader>
+              <div className="flex items-center gap-3">
+                <Send className="w-6 h-6 text-primary" />
+                <div>
+                  <CardTitle className="text-xl font-bold font-headline">Push Notification Test</CardTitle>
+                  <CardDescription>
+                    Send a test notification to your current device.
+                  </CardDescription>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent>
+                <p className="text-sm text-muted-foreground mb-4">
+                    Use this tool to verify that your device can receive push notifications from the server.
+                </p>
+                <Button asChild>
+                    <Link href="/admin/push-test">
+                        Go to Test Page
+                    </Link>
+                </Button>
+            </CardContent>
           </Card>
       </div>
     </div>
