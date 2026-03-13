@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { createContext, useContext, useMemo, useState, useEffect } from "react";
@@ -25,6 +26,7 @@ export type User = {
   approved: boolean;
   requestDate?: Timestamp;
   createdAt?: Timestamp | string;
+  fcmTokens?: string[];
   notifications: {
     emailNotifications: boolean;
     notificationFrequency: 'immediately' | 'daily' | 'weekly' | 'never';
@@ -78,6 +80,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         providerId: authUser.providerData?.[0]?.providerId || 'password',
         role: 'user',
         approved: false,
+        fcmTokens: [],
         notifications: { emailNotifications: true, notificationFrequency: 'immediately' },
         subscriptions: { newsletters: true, events: true, alerts: true },
       };
@@ -94,6 +97,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         baseUser.approved = userDoc.approved ?? false;
         baseUser.requestDate = userDoc.requestDate;
         baseUser.createdAt = userDoc.createdAt;
+        baseUser.fcmTokens = userDoc.fcmTokens ?? [];
         if (userDoc.notifications) baseUser.notifications = { ...baseUser.notifications, ...userDoc.notifications };
         if (userDoc.subscriptions) baseUser.subscriptions = { ...baseUser.subscriptions, ...userDoc.subscriptions };
       }
@@ -113,6 +117,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
             providerId: authUser.providerData?.[0]?.providerId || 'password',
             role: 'user', 
             approved: false,
+            fcmTokens: [],
             notifications: { emailNotifications: true, notificationFrequency: 'immediately' },
             subscriptions: { newsletters: true, events: true, alerts: true },
         };

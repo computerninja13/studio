@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Card,
   CardContent,
@@ -21,9 +21,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Bell, Trash2, Newspaper, Calendar, Megaphone, Loader2 } from "lucide-react";
+import { Bell, Trash2, Newspaper, Calendar, Megaphone, Loader2, BellRing } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useUser, useUserDispatch } from "@/context/user-context";
+import { useFirebase } from "@/firebase";
+import { enablePushNotifications, disablePushNotifications } from "@/firebase/fcm";
 
 function SettingsSkeleton() {
   return (
@@ -58,10 +60,56 @@ export default function SettingsPage() {
   const { toast } = useToast();
   const { user, isLoading } = useUser();
   const dispatch = useUserDispatch();
+  const { firebaseApp, firestore } = useFirebase();
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+
+  const [isPushEnabled, setIsPushEnabled] = useState(false);
+  const [isPushLoading, setIsPushLoading] = useState(true);
+
+  useEffect(() => {
+    // Check initial push notification permission status when component mounts
+    if ('Notification' in window) {
+        setIsPushEnabled(Notification.permission === 'granted');
+    }
+    setIsPushLoading(false);
+  }, []);
+
+  const handlePushToggle = async (checked: boolean) => {
+    if (!user || !firebaseApp || !firestore) return;
+
+    setIsPushLoading(true);
+    try {
+        if (checked) {
+            await enablePushNotifications(firebaseApp, firestore, user);
+            setIsPushEnabled(true);
+            toast({
+                title: "Push Notifications Enabled",
+                description: "You will now receive alerts on this device.",
+            });
+        } else {
+            await disablePushNotifications(firebaseApp, firestore, user);
+            setIsPushEnabled(false);
+             toast({
+                title: "Push Notifications Disabled",
+                description: "You will no longer receive alerts on this device.",
+            });
+        }
+    } catch (error: any) {
+        console.error("Push notification toggle failed:", error);
+        toast({
+            title: "Operation Failed",
+            description: error.message || "Could not update push notification settings.",
+            variant: "destructive"
+        });
+        // Revert UI state on failure
+        setIsPushEnabled(!checked);
+    } finally {
+        setIsPushLoading(false);
+    }
+  };
 
   const handleUpdatePassword = () => {
     // Add password update logic here
@@ -127,7 +175,34 @@ export default function SettingsPage() {
       <div className="max-w-2xl mx-auto space-y-8">
         <Card>
           <CardHeader>
-            <CardTitle>Notifications</CardTitle>
+            <CardTitle>Push Notifications</CardTitle>
+            <CardDescription>
+              Receive alerts directly on your device, even when the app is not open.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+              <div className="flex items-center justify-between p-4 rounded-lg border">
+                  <div className="flex items-center gap-3">
+                      <BellRing className="w-5 h-5 text-muted-foreground" />
+                      <div>
+                          <p className="font-medium">Enable Push Alerts</p>
+                          <p className="text-sm text-muted-foreground">
+                              Get instant alerts on this device.
+                          </p>
+                      </div>
+                  </div>
+                  <Switch
+                      checked={isPushEnabled}
+                      onCheckedChange={handlePushToggle}
+                      disabled={isPushLoading}
+                  />
+              </div>
+          </CardContent>
+        </Card>
+        
+        <Card>
+          <CardHeader>
+            <CardTitle>Email Notifications</CardTitle>
             <CardDescription>
               Manage how you receive notifications from the Silver Lake Portal.
             </CardDescription>

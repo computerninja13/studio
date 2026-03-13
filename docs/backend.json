@@ -32,7 +32,12 @@
             "alerts": { "type": "boolean" }
           }
         },
-        "providerId": { "type": "string", "description": "The authentication provider used by the user, or 'manual'." }
+        "providerId": { "type": "string", "description": "The authentication provider used by the user, or 'manual'." },
+        "fcmTokens": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Array of Firebase Cloud Messaging tokens for push notifications."
+        }
       },
       "required": ["name", "email", "role", "createdAt", "approved", "providerId"]
     },
