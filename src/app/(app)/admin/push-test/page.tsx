@@ -51,7 +51,7 @@ export default function AdminPushTestPage() {
       
       const token = await getToken(messaging, { vapidKey: VAPID_KEY });
       if (!token) {
-        throw new Error('Could not get push token. Service worker may not be registered.');
+        throw new Error('Could not get push token. Service worker may not be registered correctly.');
       }
 
       // 3. Call the backend function
@@ -62,7 +62,7 @@ export default function AdminPushTestPage() {
       console.log('Backend function result:', result.data);
       toast({
         title: 'Test Message Sent Successfully',
-        description: 'The backend function executed without error.',
+        description: 'The backend function executed without error. You should receive a notification shortly.',
       });
 
     } catch (error: any) {

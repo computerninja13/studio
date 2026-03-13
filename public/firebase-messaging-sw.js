@@ -1,13 +1,14 @@
-// DO NOT EDIT
-// This file is a service worker for Firebase Cloud Messaging.
-// It must be in the public directory to be accessible at the root of the domain.
+// firebase-messaging-sw.js
 
-// Import the Firebase app and messaging libraries using the compatible UMD bundles.
-// This is the most compatible way to use Firebase in a service worker.
-importScripts('https://www.gstatic.com/firebasejs/compat/11.9.0/firebase-app-compat.js');
-importScripts('https://www.gstatic.com/firebasejs/compat/11.9.0/firebase-messaging-compat.js');
+// This service worker now uses ES Module imports directly from the Firebase CDN.
+// This is the modern and recommended approach that avoids both `importScripts`
+// network failures and bare module specifier errors.
 
-// Your web app's Firebase configuration.
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.9.0/firebase-app.js';
+import { getMessaging, onBackgroundMessage } from 'https://www.gstatic.com/firebasejs/11.9.0/firebase-messaging-sw.js';
+
+// **IMPORTANT**: This configuration is automatically populated by your app's build process.
+// Do not manually change it.
 const firebaseConfig = {
   "projectId": "studio-2619566836-c0e28",
   "appId": "1:811014006876:web:418af0123206d8e4fa1e99",
@@ -18,24 +19,30 @@ const firebaseConfig = {
   "messagingSenderId": "811014006876"
 };
 
-// Initialize the Firebase app in the service worker with your app's configuration.
-firebase.initializeApp(firebaseConfig);
+try {
+  const app = initializeApp(firebaseConfig);
+  console.log('[SW] Firebase app initialized successfully.');
+  
+  const messaging = getMessaging(app);
+  console.log('[SW] Firebase Messaging initialized.');
 
-// Retrieve an instance of Firebase Messaging so that it can handle background messages.
-const messaging = firebase.messaging();
+  // The onBackgroundMessage handler is optional. It's used if you want to
+  // perform custom logic when a push is received while the app is in the background.
+  // For simply displaying a notification, this is not strictly necessary as
+  // Firebase handles it automatically if the payload has a 'notification' property.
+  onBackgroundMessage(messaging, (payload) => {
+    console.log('[SW] Received background message ', payload);
 
-console.log('[SW] Firebase Messaging initialized.');
+    // Customize notification here
+    const notificationTitle = payload.notification?.title || 'New Message';
+    const notificationOptions = {
+      body: payload.notification?.body || 'You have a new message.',
+      icon: payload.notification?.icon || '/logo.svg'
+    };
 
-// If you want to handle background messages, you can add a handler here.
-// For example:
-messaging.onBackgroundMessage((payload) => {
-  console.log('[firebase-messaging-sw.js] Received background message ', payload);
+    self.registration.showNotification(notificationTitle, notificationOptions);
+  });
 
-  const notificationTitle = payload.notification.title;
-  const notificationOptions = {
-    body: payload.notification.body,
-    icon: payload.notification.icon || '/logo.svg'
-  };
-
-  self.registration.showNotification(notificationTitle, notificationOptions);
-});
+} catch (error) {
+  console.error('[SW] Error initializing Firebase app or messaging:', error);
+}

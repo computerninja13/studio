@@ -15,16 +15,23 @@ export function FirebaseClientProvider({ children }: FirebaseClientProviderProps
 
   useEffect(() => {
     // This effect runs on the client to register the Firebase messaging service worker.
-    if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-      navigator.serviceWorker
-        .register('/firebase-messaging-sw.js')
-        .then((registration) => {
+    // It is wrapped in a try/catch to prevent a failed registration from crashing the app.
+    const registerServiceWorker = async () => {
+      if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+        try {
+          // Register the service worker as an ES Module.
+          const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js', {
+            type: 'module',
+          });
           console.log('[App] Service Worker registered successfully with scope: ', registration.scope);
-        })
-        .catch((error) => {
+        } catch (error) {
           console.error('[App] Service Worker registration failed: ', error);
-        });
-    }
+        }
+      }
+    };
+    
+    registerServiceWorker();
+
   }, []);
 
 
