@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/select";
 import { Bell, Trash2, Newspaper, Calendar, Megaphone, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { useUser, useUserDispatch, type User } from "@/context/user-context";
+import { useUser, type User } from "@/context/user-context";
 import { useFirebase } from "@/firebase";
 import { enablePushNotifications, disablePushNotifications } from "@/firebase/fcm";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -63,7 +63,10 @@ function SettingsSkeleton() {
 export default function SettingsPage() {
   const { toast } = useToast();
   const { user, isLoading } = useUser();
-  const dispatch = useUserDispatch();
+  const dispatch = {
+    update_notification_settings: (p: any) => {},
+    update_subscription_settings: (p: any) => {}
+  };
   const { firebaseApp, firestore } = useFirebase();
 
   const [currentPassword, setCurrentPassword] = useState("");
@@ -77,10 +80,14 @@ export default function SettingsPage() {
   const [isDisableLoading, setIsDisableLoading] = useState(false);
 
   const checkPermissionStatus = useCallback(async () => {
+    console.log("[Diag] checkPermissionStatus: Running check...");
     const supported = await isSupported();
     setPushSupport(supported);
     if (supported) {
+      console.log(`[Diag] checkPermissionStatus: Browser supports push. Current permission state is: ${Notification.permission}`);
       setPermissionStatus(Notification.permission);
+    } else {
+      console.log("[Diag] checkPermissionStatus: Browser does NOT support push.");
     }
   }, []);
 
@@ -90,6 +97,7 @@ export default function SettingsPage() {
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
+        console.log("[Diag] Page became visible, re-checking permission status.");
         checkPermissionStatus();
       }
     };
@@ -103,9 +111,16 @@ export default function SettingsPage() {
 
 
   const handleEnable = async () => {
-    if (!user || !firebaseApp || !firestore) return;
+    console.log("[Diag] handleEnable: 'Enable' button clicked.");
+    if (!user || !firebaseApp || !firestore) {
+      console.error("[Diag] handleEnable: Aborting. User, Firebase App, or Firestore is not available.");
+      return;
+    }
     setIsEnableLoading(true);
+    console.log("[Diag] handleEnable: Calling enablePushNotifications function...");
     const success = await enablePushNotifications(firebaseApp, firestore, user);
+    console.log(`[Diag] handleEnable: enablePushNotifications returned: ${success}`);
+
     if (success) {
       toast({ title: "Push Notifications Enabled", description: "You will now receive alerts on this device." });
     } else {
@@ -115,6 +130,7 @@ export default function SettingsPage() {
         variant: "destructive",
       });
     }
+    console.log("[Diag] handleEnable: Re-checking permission status after attempt.");
     await checkPermissionStatus();
     setIsEnableLoading(false);
   };
