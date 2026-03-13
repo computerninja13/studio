@@ -47,14 +47,16 @@ export default function PushTestPage() {
             });
 
             const result = await sendTestPush({ token: currentToken });
+            const resultData = result.data as any;
 
-            if ((result.data as any).success) {
+            if (resultData.success) {
                 toast({
                     title: "Test Sent Successfully!",
                     description: "You should receive a push notification shortly.",
                 });
             } else {
-                 throw new Error((result.data as any).error || "The function returned a failure status.");
+                 const errorMessage = resultData.error?.message || "The function returned a failure status.";
+                 throw new Error(errorMessage);
             }
 
         } catch (error: any) {

@@ -1,7 +1,7 @@
 
 
 import { onDocumentUpdated } from "firebase-functions/v2/firestore";
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onCall } from "firebase-functions/v2/https";
 import * as logger from "firebase-functions/logger";
 import * as admin from "firebase-admin";
 
@@ -11,13 +11,11 @@ const db = admin.firestore();
 const messaging = admin.messaging();
 
 export const sendTestPush = onCall(async (request) => {
-    // Ensure the user is an admin before proceeding (security measure)
-    // Note: In a real app, you'd check this using custom claims or a database lookup.
-    // For this test, we are assuming the UI layer is already admin-gated.
     const token = request.data.token;
     if (!token) {
         logger.error("No token provided in the request.");
-        throw new HttpsError("invalid-argument", "The function must be called with a 'token' argument.");
+        // Return a structured error, don't throw. This prevents a function crash and CORS error.
+        return { success: false, error: { message: "The function must be called with a 'token' argument." } };
     }
 
     logger.log(`Received request to send test push to token: ${token}`);
@@ -39,11 +37,8 @@ export const sendTestPush = onCall(async (request) => {
         return { success: true, response };
     } catch (error: any) {
         logger.error("Error sending test message:", error);
-        // Throwing an HttpsError will send a structured error back to the client.
-        // Ensure the details are serializable.
-        throw new HttpsError("unknown", error.message || "Failed to send push notification.", {
-             originalCode: error.code
-        });
+        // Return a structured error response instead of throwing to avoid crashing the function.
+        return { success: false, error: { message: error.message, code: error.code } };
     }
 });
 
@@ -149,6 +144,7 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
         }
     }
   });
+
 
 
 
