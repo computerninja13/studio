@@ -70,11 +70,30 @@ export default function SettingsPage() {
   const [isPushLoading, setIsPushLoading] = useState(true);
 
   useEffect(() => {
-    // Check initial push notification permission status when component mounts
-    if ('Notification' in window) {
-        setIsPushEnabled(Notification.permission === 'granted');
-    }
+    const checkPermission = () => {
+        if ('Notification' in window) {
+            setIsPushEnabled(Notification.permission === 'granted');
+        }
+    };
+
+    // Check when the component mounts
+    checkPermission();
     setIsPushLoading(false);
+
+    // Also check when the user returns to this browser tab, which
+    // is what happens after they change the permission in the browser UI.
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        checkPermission();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    // Clean up the listener when the component unmounts
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, []);
 
   const handlePushToggle = async (checked: boolean) => {
