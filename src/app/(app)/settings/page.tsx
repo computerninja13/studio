@@ -21,11 +21,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Bell, Trash2, Newspaper, Calendar, Megaphone, Loader2, BellRing, RefreshCw } from "lucide-react";
+import { Bell, Trash2, Newspaper, Calendar, Megaphone, Loader2, BellRing, RefreshCw, BellOff } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useUser, useUserDispatch } from "@/context/user-context";
 import { useFirebase } from "@/firebase";
 import { enablePushNotifications, disablePushNotifications } from "@/firebase/fcm";
+import { Skeleton } from "@/components/ui/skeleton";
 
 function SettingsSkeleton() {
   return (
@@ -90,17 +91,14 @@ export default function SettingsPage() {
     try {
         if (checked) {
             const enabled = await enablePushNotifications(firebaseApp, firestore, user);
+            setIsPushEnabled(enabled);
             if (enabled) {
-                setIsPushEnabled(true);
                 setPermissionStatus('granted');
                 toast({
                     title: "Push Notifications Enabled",
                     description: "You will now receive alerts on this device.",
                 });
             } else {
-                // If enabling failed, it's likely because permission was denied.
-                // We re-check the live permission status to update the UI correctly.
-                setIsPushEnabled(false);
                 setPermissionStatus(Notification.permission);
                 if (Notification.permission === 'denied') {
                     toast({
@@ -126,8 +124,8 @@ export default function SettingsPage() {
             description: error.message || "Could not update push notification settings.",
             variant: "destructive"
         });
-        checkPermission();
     } finally {
+        checkPermission();
         setIsPushLoading(false);
     }
   };
@@ -201,34 +199,49 @@ export default function SettingsPage() {
               Receive alerts directly on your device, even when the app is not open.
             </CardDescription>
           </CardHeader>
-          <CardContent>
-              <div className="flex items-center justify-between p-4 rounded-lg border">
-                  <div className="flex items-center gap-3">
-                      <BellRing className="w-5 h-5 text-muted-foreground" />
-                      <div>
-                          <p className="font-medium">Enable Push Alerts</p>
-                          <p className="text-sm text-muted-foreground">
-                              Get instant alerts on this device.
-                          </p>
+           <CardContent>
+              {isPushLoading ? (
+                  <div className="flex items-center justify-between p-4 rounded-lg border">
+                      <div className="flex items-center gap-3">
+                          <Skeleton className="h-5 w-5 rounded-full" />
+                          <div>
+                              <Skeleton className="h-5 w-32" />
+                              <Skeleton className="h-4 w-48 mt-1" />
+                          </div>
                       </div>
+                      <Skeleton className="h-6 w-11" />
                   </div>
-                  <Switch
-                      checked={isPushEnabled}
-                      onCheckedChange={handlePushToggle}
-                      disabled={isPushLoading || permissionStatus === 'denied'}
-                  />
-              </div>
-              {permissionStatus === 'denied' && !isPushEnabled && (
-                <div className="p-4 pt-2 text-sm text-muted-foreground flex items-center justify-between bg-muted/50 rounded-b-lg border border-t-0">
-                    <div>
-                        <p>Allow notifications in browser settings, then reload.</p>
-                        <p className="text-xs italic">(This is a workaround for the prototyper).</p>
-                    </div>
-                    <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
-                        <RefreshCw className="mr-2 h-3 w-3" />
-                        Reload Page
-                    </Button>
-                </div>
+              ) : permissionStatus === 'denied' ? (
+                  <div className="p-4 rounded-lg border border-destructive/50 bg-destructive/10 text-center">
+                      <div className="flex justify-center items-center gap-3 text-destructive">
+                          <BellOff className="w-5 h-5" />
+                          <p className="font-medium">Push Notifications Blocked</p>
+                      </div>
+                      <p className="text-sm text-destructive/90 mt-2">
+                          To enable alerts, you must allow notifications for this site in your browser's settings.
+                      </p>
+                      <Button variant="outline" className="mt-4 w-full border-destructive text-destructive hover:bg-destructive/20 hover:text-destructive" onClick={() => window.location.reload()}>
+                          <RefreshCw className="mr-2 h-4 w-4" />
+                          I've updated my settings, reload page
+                      </Button>
+                  </div>
+              ) : (
+                  <div className="flex items-center justify-between p-4 rounded-lg border">
+                      <div className="flex items-center gap-3">
+                          <BellRing className="w-5 h-5 text-muted-foreground" />
+                          <div>
+                              <p className="font-medium">Enable Push Alerts</p>
+                              <p className="text-sm text-muted-foreground">
+                                  Get instant alerts on this device.
+                              </p>
+                          </div>
+                      </div>
+                      <Switch
+                          checked={isPushEnabled}
+                          onCheckedChange={handlePushToggle}
+                          disabled={isPushLoading}
+                      />
+                  </div>
               )}
           </CardContent>
         </Card>
