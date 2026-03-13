@@ -2,19 +2,23 @@
 
 import { getMessaging, getToken, isSupported, deleteToken } from 'firebase/messaging';
 import { doc, updateDoc, arrayUnion, arrayRemove } from 'firebase/firestore';
-import { type FirebaseServicesAndUser } from './provider';
+import { type FirebaseApp } from 'firebase/app';
+import { type Firestore } from 'firebase/firestore';
+import { type User } from '@/context/user-context';
 
 /**
  * Requests permission for push notifications and saves the token.
+ * This function uses the Firebase SDK's `getToken` method, which will automatically
+ * prompt the user for permission if the current state is 'default'.
  * @param firebaseApp The initialized Firebase App instance.
  * @param firestore The initialized Firestore instance.
  * @param user The currently authenticated user object.
  * @returns {Promise<boolean>} A promise that resolves to true if permission was granted and the token was saved, and false otherwise.
  */
 export async function enablePushNotifications(
-  firebaseApp: FirebaseServicesAndUser['firebaseApp'],
-  firestore: FirebaseServicesAndUser['firestore'],
-  user: FirebaseServicesAndUser['user'],
+  firebaseApp: FirebaseApp,
+  firestore: Firestore,
+  user: User,
 ): Promise<boolean> {
   if (!user) {
     console.error("User not authenticated.");
@@ -27,41 +31,30 @@ export async function enablePushNotifications(
     return false;
   }
 
-  let currentPermission = Notification.permission;
-  if (currentPermission === 'default') {
-    currentPermission = await Notification.requestPermission();
-  }
-
-  if (currentPermission !== 'granted') {
-    console.log("Push notification permission was not granted. Current state:", currentPermission);
-    return false;
-  }
-
-  const messaging = getMessaging(firebaseApp);
-  
   const VAPID_KEY = process.env.NEXT_PUBLIC_VAPID_KEY;
   if (!VAPID_KEY) {
-      console.error("VAPID key is not set. You must generate a key in Firebase Console (Project settings > Cloud Messaging > Web configuration) and add it to your .env file as NEXT_PUBLIC_VAPID_KEY.");
+      console.error("VAPID key is not set. You must generate a key in Firebase Console and add it to your .env.local file as NEXT_PUBLIC_VAPID_KEY.");
       return false;
   }
 
   try {
-    const token = await getToken(messaging, {
-      vapidKey: VAPID_KEY
-    });
+    const messaging = getMessaging(firebaseApp);
+    const currentToken = await getToken(messaging, { vapidKey: VAPID_KEY });
 
-    if (token) {
+    if (currentToken) {
       const userDocRef = doc(firestore, 'users', user.id);
       await updateDoc(userDocRef, {
-        fcmTokens: arrayUnion(token)
+        fcmTokens: arrayUnion(currentToken)
       });
       return true;
     } else {
-      console.error('Could not get push token. This can happen if permission is denied, or service worker is not registered correctly.');
+      // This can happen if the user denies the permission prompt.
+      console.log('No registration token available. Permission was likely denied.');
       return false;
     }
   } catch (err) {
-    console.error('An error occurred while enabling push notifications. ', err);
+    // This will catch errors, including the DOMException when permission is 'denied' by default.
+    console.error('An error occurred while retrieving token. ', err);
     return false;
   }
 }
@@ -73,9 +66,9 @@ export async function enablePushNotifications(
  * @param user The currently authenticated user object.
  */
 export async function disablePushNotifications(
-  firebaseApp: FirebaseServicesAndUser['firebaseApp'],
-  firestore: FirebaseServicesAndUser['firestore'],
-  user: FirebaseServicesAndUser['user'],
+  firebaseApp: FirebaseApp,
+  firestore: Firestore,
+  user: User,
 ): Promise<boolean> {
     if (!user) {
         console.error("User not authenticated.");
@@ -83,20 +76,22 @@ export async function disablePushNotifications(
     }
     
     const supported = await isSupported();
-    if (!supported) return true; // Nothing to do
+    if (!supported) return true; // Nothing to do if not supported.
 
-    const messaging = getMessaging(firebaseApp);
-    
     try {
-        const currentToken = await getToken(messaging, { vapidKey: process.env.NEXT_PUBLIC_VAPID_KEY });
+        const messaging = getMessaging(firebaseApp);
+        // We need to get the token to know what to remove from the database.
+        const currentToken = await getToken(messaging).catch(() => null);
+        
         if (currentToken) {
+            // Invalidate the token with FCM so it can't be used anymore.
+            await deleteToken(messaging);
+
+            // Remove the token from the user's document in Firestore.
             const userDocRef = doc(firestore, 'users', user.id);
-            // Remove the token from Firestore
             await updateDoc(userDocRef, {
                 fcmTokens: arrayRemove(currentToken)
             });
-            // Delete the token itself to invalidate it
-            await deleteToken(messaging);
         }
         return true;
     } catch (error) {
