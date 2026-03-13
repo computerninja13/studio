@@ -14,18 +14,17 @@ export function FirebaseClientProvider({ children }: FirebaseClientProviderProps
   }, []); 
 
   useEffect(() => {
-    // The service worker registration is currently disabled to prevent a site-wide issue.
-    // if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-    //   navigator.serviceWorker
-    //     .register('/firebase-messaging-sw.js', { type: 'module' })
-    //     .then((registration) => {
-    //       console.log('[App] Service Worker registered successfully with scope: ', registration.scope);
-    //       registration.update();
-    //     })
-    //     .catch((error) => {
-    //       console.error('[App] Service Worker registration failed: ', error);
-    //     });
-    // }
+    // This effect runs on the client to register the Firebase messaging service worker.
+    if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker
+        .register('/firebase-messaging-sw.js')
+        .then((registration) => {
+          console.log('[App] Service Worker registered successfully with scope: ', registration.scope);
+        })
+        .catch((error) => {
+          console.error('[App] Service Worker registration failed: ', error);
+        });
+    }
   }, []);
 
 

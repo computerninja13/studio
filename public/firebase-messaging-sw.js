@@ -1,11 +1,13 @@
-// DO NOT USE importScripts() here. This is an ES Module.
-import { initializeApp } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-app.js";
-import { getMessaging, onBackgroundMessage } from "https://www.gstatic.com/firebasejs/11.9.0/firebase-messaging-sw.js";
+// DO NOT EDIT
+// This file is a service worker for Firebase Cloud Messaging.
+// It must be in the public directory to be accessible at the root of the domain.
 
-// NOTE: This file will show a "Failed to load module" error in the dev environment
-// because it's not being served by a standard web server. It will work correctly
-// when deployed to Firebase Hosting.
+// Import the Firebase app and messaging libraries using the compatible UMD bundles.
+// This is the most compatible way to use Firebase in a service worker.
+importScripts('https://www.gstatic.com/firebasejs/compat/11.9.0/firebase-app-compat.js');
+importScripts('https://www.gstatic.com/firebasejs/compat/11.9.0/firebase-messaging-compat.js');
 
+// Your web app's Firebase configuration.
 const firebaseConfig = {
   "projectId": "studio-2619566836-c0e28",
   "appId": "1:811014006876:web:418af0123206d8e4fa1e99",
@@ -16,42 +18,24 @@ const firebaseConfig = {
   "messagingSenderId": "811014006876"
 };
 
+// Initialize the Firebase app in the service worker with your app's configuration.
+firebase.initializeApp(firebaseConfig);
 
-// Initialize the Firebase app in the service worker
-const app = initializeApp(firebaseConfig);
-console.log("[SW] Firebase app initialized successfully.");
+// Retrieve an instance of Firebase Messaging so that it can handle background messages.
+const messaging = firebase.messaging();
 
-const messaging = getMessaging(app);
-console.log("[SW] Firebase Messaging initialized.");
+console.log('[SW] Firebase Messaging initialized.');
 
-// Handle background messages
-onBackgroundMessage(messaging, (payload) => {
+// If you want to handle background messages, you can add a handler here.
+// For example:
+messaging.onBackgroundMessage((payload) => {
   console.log('[firebase-messaging-sw.js] Received background message ', payload);
-  
-  if (!payload.notification) {
-    console.log("[SW] No notification payload, skipping display.");
-    return;
-  }
 
-  const notificationTitle = payload.notification.title || "New Message";
+  const notificationTitle = payload.notification.title;
   const notificationOptions = {
-    body: payload.notification.body || "",
-    icon: payload.notification.icon || '/logo.svg',
+    body: payload.notification.body,
+    icon: payload.notification.icon || '/logo.svg'
   };
 
   self.registration.showNotification(notificationTitle, notificationOptions);
-});
-
-// This is a standard service worker lifecycle event.
-// It ensures that the new service worker takes control of the page as soon as it's activated.
-self.addEventListener('install', (event) => {
-  console.log('[SW] Service worker installed.');
-  // Force the waiting service worker to become the active service worker.
-  event.waitUntil(self.skipWaiting());
-});
-
-self.addEventListener('activate', (event) => {
-  console.log('[SW] Service worker activated.');
-  // Take control of all clients as soon as the service worker is activated.
-  event.waitUntil(self.clients.claim());
 });

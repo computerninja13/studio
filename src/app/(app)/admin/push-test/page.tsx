@@ -14,18 +14,74 @@ import { useToast } from '@/hooks/use-toast';
 import { useFirebase } from '@/firebase';
 import { getMessaging, getToken, isSupported } from 'firebase/messaging';
 import { getFunctions, httpsCallable } from 'firebase/functions';
-import { Loader2, Send, Info } from 'lucide-react';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Loader2, Send } from 'lucide-react';
 
 export default function AdminPushTestPage() {
   const { firebaseApp } = useFirebase();
   const { toast } = useToast();
   const [isSending, setIsSending] = useState(false);
-  const [testResult, setTestResult] = useState<string | null>(null);
 
   const handleSendTestPush = async () => {
-    // This function is disabled.
-    return;
+    if (!firebaseApp) {
+      toast({ title: 'Firebase not initialized.', variant: 'destructive' });
+      return;
+    }
+    
+    setIsSending(true);
+
+    try {
+      // 1. Check for support
+      const supported = await isSupported();
+      if (!supported) {
+        throw new Error('Push notifications are not supported in this browser.');
+      }
+      
+      const VAPID_KEY = process.env.NEXT_PUBLIC_VAPID_KEY;
+      if (!VAPID_KEY) {
+        throw new Error('VAPID key is not configured. Push notifications cannot be enabled.');
+      }
+      
+      // 2. Get permission and token
+      const messaging = getMessaging(firebaseApp);
+      const permission = await Notification.requestPermission();
+
+      if (permission !== 'granted') {
+        throw new Error('Push notification permission denied.');
+      }
+      
+      const token = await getToken(messaging, { vapidKey: VAPID_KEY });
+      if (!token) {
+        throw new Error('Could not get push token. Service worker may not be registered.');
+      }
+
+      // 3. Call the backend function
+      const functions = getFunctions(firebaseApp);
+      const sendTestPush = httpsCallable(functions, 'sendTestPush');
+      const result = await sendTestPush({ token });
+      
+      console.log('Backend function result:', result.data);
+      toast({
+        title: 'Test Message Sent Successfully',
+        description: 'The backend function executed without error.',
+      });
+
+    } catch (error: any) {
+        console.error('Error sending test push:', error);
+        let description = 'An unknown error occurred.';
+        if (error.code && error.message) {
+            // Firebase error
+            description = `Code: ${error.code}, Message: ${error.message}`;
+        } else if (error.message) {
+            description = error.message;
+        }
+        toast({
+            title: 'Error Sending Test Push',
+            description,
+            variant: 'destructive',
+        });
+    } finally {
+      setIsSending(false);
+    }
   };
 
   return (
@@ -35,20 +91,13 @@ export default function AdminPushTestPage() {
         <CardHeader>
           <CardTitle>Send a Test Push Notification</CardTitle>
           <CardDescription>
-            This tool is temporarily disabled while we resolve an issue with the service worker configuration.
+            This tool requests permission, gets a push token from your browser, and sends it to a backend function to send a single test notification back to you.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <Alert variant="destructive">
-            <Info className="h-4 w-4" />
-            <AlertTitle>Feature Unavailable</AlertTitle>
-            <AlertDescription>
-              The push notification test feature is currently offline. We are working on a fix.
-            </AlertDescription>
-          </Alert>
-          <Button onClick={handleSendTestPush} disabled={true}>
-            <Send className="mr-2 h-4 w-4" />
-            Send Test Push
+          <Button onClick={handleSendTestPush} disabled={isSending}>
+            {isSending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
+            {isSending ? 'Sending...' : 'Send Test Push'}
           </Button>
         </CardContent>
       </Card>
