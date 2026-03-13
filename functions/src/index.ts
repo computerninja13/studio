@@ -14,7 +14,6 @@ export const sendTestPush = onCall(async (request) => {
     const token = request.data.token;
     if (!token) {
         logger.error("No token provided in the request.");
-        // Use HttpsError to send a structured error back to the client. This is the correct way.
         throw new HttpsError('invalid-argument', "The function must be called with a 'token' argument.");
     }
 

@@ -64,6 +64,7 @@ export default function AdminPushTestPage() {
         toast({ title: 'Test Message Sent Successfully', description: `The backend function successfully sent the message via FCM.`});
         setTestResult(`Success! The backend function reported a successful send to your token.`);
       } else {
+        // This case is now unlikely with HttpsError, but good for safety.
         const errorMessage = result.data.error?.message || 'An unknown backend error occurred.';
         toast({ title: 'Backend Function Error', description: errorMessage, variant: 'destructive' });
         setTestResult(`Backend Error: ${errorMessage}`);
@@ -71,6 +72,7 @@ export default function AdminPushTestPage() {
 
     } catch (error: any) {
       console.error('Error calling sendTestPush function:', error);
+      // The `httpsCallable` function automatically unwraps the HttpsError from the backend
       const description = error.message || 'An unknown network error occurred.';
       toast({ title: 'Failed to Send Push', description: description, variant: 'destructive' });
       setTestResult(`Function call failed: ${description}`);
