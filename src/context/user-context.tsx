@@ -41,12 +41,17 @@ export type User = {
 type UserContextType = {
     user: User | null;
     isLoading: boolean;
+}
+
+type UserDispatchContextType = {
     updateProfile: (payload: Partial<User>) => void;
     updateNotificationSettings: (payload: Partial<User['notifications']>) => void;
     updateSubscriptionSettings: (payload: Partial<User['subscriptions']>) => void;
 }
 
 const UserContext = createContext<UserContextType | undefined>(undefined);
+const UserDispatchContext = createContext<UserDispatchContextType | undefined>(undefined);
+
 
 export function UserProvider({ children }: { children: React.ReactNode }) {
   const { auth, firestore } = useFirebase();
@@ -156,18 +161,19 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         }
       });
   }
-
-  const value = {
-    user,
-    isLoading,
+  
+  const dispatchValue = useMemo(() => ({
     updateProfile,
     updateNotificationSettings: (payload: Partial<User['notifications']>) => updateSettings(payload, 'notifications'),
     updateSubscriptionSettings: (payload: Partial<User['subscriptions']>) => updateSettings(payload, 'subscriptions')
-  };
+  }), [user, firestore]);
+
 
   return (
-    <UserContext.Provider value={value}>
-      {children}
+    <UserContext.Provider value={{ user, isLoading }}>
+        <UserDispatchContext.Provider value={dispatchValue}>
+            {children}
+        </UserDispatchContext.Provider>
     </UserContext.Provider>
   );
 }
@@ -184,13 +190,11 @@ export function useUser() {
 }
 
 export function useUserDispatch() {
-  const context = useContext(UserContext);
+  const context = useContext(UserDispatchContext);
   if (context === undefined) {
     throw new Error("useUserDispatch must be used within a UserProvider");
   }
-  return {
-    update_profile: context.updateProfile,
-    update_notification_settings: context.updateNotificationSettings,
-    update_subscription_settings: context.updateSubscriptionSettings,
-  };
+  return context;
 }
+
+    

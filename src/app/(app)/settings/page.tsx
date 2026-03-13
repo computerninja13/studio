@@ -63,10 +63,7 @@ function SettingsSkeleton() {
 export default function SettingsPage() {
   const { toast } = useToast();
   const { user, isLoading } = useUser();
-  const dispatch = {
-    update_notification_settings: (p: any) => {},
-    update_subscription_settings: (p: any) => {}
-  };
+  const { updateNotificationSettings, updateSubscriptionSettings } = useUserDispatch();
   const { firebaseApp, firestore } = useFirebase();
 
   const [currentPassword, setCurrentPassword] = useState("");
@@ -93,8 +90,10 @@ export default function SettingsPage() {
 
   useEffect(() => {
     setIsClient(true);
+    // Initial check when component mounts
     checkPermissionStatus();
 
+    // Re-check when tab becomes visible again
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
         console.log("[Diag] Page became visible, re-checking permission status.");
@@ -104,6 +103,7 @@ export default function SettingsPage() {
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
+    // Cleanup listener
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
@@ -171,8 +171,8 @@ export default function SettingsPage() {
   };
 
   const handleNotificationChange = (key: string, value: boolean | string) => {
-    if (dispatch) {
-      dispatch.update_notification_settings({ [key]: value });
+    if (updateNotificationSettings) {
+      updateNotificationSettings({ [key]: value });
       toast({
         title: "Settings Updated",
         description: "Your notification preferences have been saved."
@@ -181,8 +181,8 @@ export default function SettingsPage() {
   }
 
   const handleSubscriptionChange = (key: keyof User['subscriptions'], value: boolean) => {
-     if (dispatch) {
-      dispatch.update_subscription_settings({ [key]: value });
+     if (updateSubscriptionSettings) {
+      updateSubscriptionSettings({ [key]: value });
       toast({
         title: "Subscriptions Updated",
         description: "Your email subscription preferences have been saved."
@@ -420,3 +420,5 @@ export default function SettingsPage() {
     </>
   );
 }
+
+    
