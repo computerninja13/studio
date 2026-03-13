@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
   Card,
   CardContent,
@@ -21,7 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Bell, Trash2, Newspaper, Calendar, Megaphone, Loader2, BellRing } from "lucide-react";
+import { Bell, Trash2, Newspaper, Calendar, Megaphone, Loader2, BellRing, RefreshCw } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useUser, useUserDispatch } from "@/context/user-context";
 import { useFirebase } from "@/firebase";
@@ -68,20 +68,20 @@ export default function SettingsPage() {
 
   const [isPushEnabled, setIsPushEnabled] = useState(false);
   const [isPushLoading, setIsPushLoading] = useState(true);
+  const [permissionStatus, setPermissionStatus] = useState<NotificationPermission>('default');
+
+  const checkPermission = useCallback(() => {
+    if ('Notification' in window) {
+        const status = Notification.permission;
+        setPermissionStatus(status);
+        setIsPushEnabled(status === 'granted');
+    }
+    setIsPushLoading(false);
+  }, []);
 
   useEffect(() => {
-    const checkPermission = () => {
-        if ('Notification' in window) {
-            setIsPushEnabled(Notification.permission === 'granted');
-        }
-    };
-
-    // Check when the component mounts
     checkPermission();
-    setIsPushLoading(false);
 
-    // Also check when the user returns to this browser tab, which
-    // is what happens after they change the permission in the browser UI.
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
         checkPermission();
@@ -90,11 +90,10 @@ export default function SettingsPage() {
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
-    // Clean up the listener when the component unmounts
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, []);
+  }, [checkPermission]);
 
   const handlePushToggle = async (checked: boolean) => {
     if (!user || !firebaseApp || !firestore) return;
@@ -105,13 +104,14 @@ export default function SettingsPage() {
             const enabled = await enablePushNotifications(firebaseApp, firestore, user);
             if (enabled) {
                 setIsPushEnabled(true);
+                setPermissionStatus('granted');
                 toast({
                     title: "Push Notifications Enabled",
                     description: "You will now receive alerts on this device.",
                 });
             } else {
-                // This case handles when permission is denied by the user.
                 setIsPushEnabled(false);
+                setPermissionStatus(Notification.permission);
                 toast({
                     title: "Permission Denied",
                     description: "You can grant permission in your browser settings if you change your mind.",
@@ -121,6 +121,7 @@ export default function SettingsPage() {
         } else {
             await disablePushNotifications(firebaseApp, firestore, user);
             setIsPushEnabled(false);
+            setPermissionStatus('default');
              toast({
                 title: "Push Notifications Disabled",
                 description: "You will no longer receive alerts on this device.",
@@ -133,8 +134,7 @@ export default function SettingsPage() {
             description: error.message || "Could not update push notification settings.",
             variant: "destructive"
         });
-        // Revert UI state on failure, for both enabling and disabling attempts
-        setIsPushEnabled(!checked);
+        checkPermission();
     } finally {
         setIsPushLoading(false);
     }
@@ -223,9 +223,18 @@ export default function SettingsPage() {
                   <Switch
                       checked={isPushEnabled}
                       onCheckedChange={handlePushToggle}
-                      disabled={isPushLoading}
+                      disabled={isPushLoading || permissionStatus === 'denied'}
                   />
               </div>
+              {permissionStatus === 'denied' && !isPushEnabled && (
+                <div className="p-4 pt-2 text-sm text-muted-foreground flex items-center justify-between bg-muted/50 rounded-b-lg border border-t-0">
+                    <p>To enable alerts, first allow notifications in your browser settings.</p>
+                    <Button variant="outline" size="sm" onClick={checkPermission}>
+                        <RefreshCw className="mr-2 h-3 w-3" />
+                        Re-check
+                    </Button>
+                </div>
+              )}
           </CardContent>
         </Card>
         
