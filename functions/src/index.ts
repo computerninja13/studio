@@ -1,7 +1,7 @@
 
 
 import { onDocumentUpdated } from "firebase-functions/v2/firestore";
-import { onCall } from "firebase-functions/v2/https";
+import { onCall, HttpsError } from "firebase-functions/v2/https";
 import * as logger from "firebase-functions/logger";
 import * as admin from "firebase-admin";
 
@@ -17,7 +17,7 @@ export const sendTestPush = onCall(async (request) => {
     const token = request.data.token;
     if (!token) {
         logger.error("No token provided in the request.");
-        throw new https.HttpsError("invalid-argument", "The function must be called with a 'token' argument.");
+        throw new HttpsError("invalid-argument", "The function must be called with a 'token' argument.");
     }
 
     logger.log(`Received request to send test push to token: ${token}`);
@@ -40,7 +40,7 @@ export const sendTestPush = onCall(async (request) => {
     } catch (error) {
         logger.error("Error sending test message:", error);
         // Throwing an HttpsError will send a structured error back to the client.
-        throw new https.HttpsError("unknown", "Failed to send push notification.", error);
+        throw new HttpsError("unknown", "Failed to send push notification.", error);
     }
 });
 
@@ -146,4 +146,5 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
         }
     }
   });
+
 
