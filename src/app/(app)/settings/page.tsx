@@ -23,11 +23,13 @@ import {
 } from "@/components/ui/select";
 import { Bell, Trash2, Newspaper, Calendar, Megaphone, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { useUser, useUserDispatch } from "@/context/user-context";
+import { useUser, useUserDispatch, type User } from "@/context/user-context";
 import { useFirebase } from "@/firebase";
 import { enablePushNotifications, disablePushNotifications } from "@/firebase/fcm";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isSupported } from "firebase/messaging";
+import { Badge } from "@/components/ui/badge";
+
 
 function SettingsSkeleton() {
   return (
@@ -85,12 +87,6 @@ export default function SettingsPage() {
   useEffect(() => {
     setIsClient(true);
     checkPermissionStatus();
-    // Re-check when the tab becomes visible again to catch permission changes
-    // made in browser settings.
-    document.addEventListener("visibilitychange", checkPermissionStatus);
-    return () => {
-      document.removeEventListener("visibilitychange", checkPermissionStatus);
-    };
   }, [checkPermissionStatus]);
 
 
@@ -107,7 +103,7 @@ export default function SettingsPage() {
         variant: "destructive",
       });
     }
-    await checkPermissionStatus(); // Re-check status after attempt
+    await checkPermissionStatus();
     setIsEnableLoading(false);
   };
 
@@ -124,7 +120,7 @@ export default function SettingsPage() {
         variant: "destructive",
       });
     }
-    await checkPermissionStatus(); // Re-check status after attempt
+    await checkPermissionStatus();
     setIsDisableLoading(false);
   };
 
