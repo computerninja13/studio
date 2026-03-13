@@ -1,45 +1,50 @@
+// This file is intentionally left blank. 
+// It previously contained conflicting server-side code and has been deprecated.
+// This file is required for Firebase Cloud Messaging to work in a deployed application.
 
-// This file must be in the /public directory
+// Scripts for Firebase v11.9.0
+importScripts('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js');
+importScripts('https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js');
 
-// Scripts for Firebase products
-importScripts("https://www.gstatic.com/firebasejs/compat/11.9.0/firebase-app-compat.js");
-importScripts("https://www.gstatic.com/firebasejs/compat/11.9.0/firebase-messaging-compat.js");
-
-// Your web app's Firebase configuration.
-// This is exposed to the client, and security is handled by Firestore rules.
 const firebaseConfig = {
-  apiKey: "AIzaSyAvRp7a0gkRgvQGmHmBQCd67cH47ZAoXB8",
-  authDomain: "studio-2619566836-c0e28.firebaseapp.com",
-  projectId: "studio-2619566836-c0e28",
-  storageBucket: "studio-2619566836-c0e28.firebasestorage.app",
-  messagingSenderId: "811014006876",
-  appId: "1:811014006876:web:418af0123206d8e4fa1e99",
+  "projectId": "studio-2619566836-c0e28",
+  "appId": "1:811014006876:web:418af0123206d8e4fa1e99",
+  "storageBucket": "studio-2619566836-c0e28.firebasestorage.app",
+  "apiKey": "AIzaSyAvRp7a0gkRgvQGmHmBQCd67cH47ZAoXB8",
+  "authDomain": "studio-2619566836-c0e28.firebaseapp.com",
+  "measurementId": "",
+  "messagingSenderId": "811014006876"
 };
 
-// Initialize Firebase
-let app;
-if (firebase.apps.length === 0) {
-  app = firebase.initializeApp(firebaseConfig);
-} else {
-  app = firebase.app();
+try {
+  if (!firebase.apps.length) {
+    firebase.initializeApp(firebaseConfig);
+    console.log('[SW] Firebase app initialized successfully.');
+  } else {
+    firebase.app(); // if already initialized, use that one
+    console.log('[SW] Firebase app already initialized.');
+  }
+} catch (e) {
+  console.error('[SW ERROR] Firebase app initialization failed:', e);
 }
 
-// Get a messaging instance
-const messaging = firebase.messaging(app);
 
-// Handle incoming messages while the app is in the background
-messaging.onBackgroundMessage((payload) => {
-  console.log(
-    '[firebase-messaging-sw.js] Received background message ',
-    payload
-  );
+try {
+  const messaging = firebase.messaging();
+  console.log('[SW] Firebase Messaging initialized.');
   
-  // Customize the notification that is shown to the user
-  const notificationTitle = payload.notification?.title || 'New Notification';
-  const notificationOptions = {
-    body: payload.notification?.body || 'You have a new message.',
-    icon: payload.notification?.icon || '/logo.svg'
-  };
+  // Optional: Handle background messages here.
+  messaging.onBackgroundMessage((payload) => {
+    console.log('[SW] Received background message: ', payload);
+    // Customize notification here
+    const notificationTitle = payload.notification.title;
+    const notificationOptions = {
+      body: payload.notification.body,
+      icon: '/logo.svg'
+    };
 
-  self.registration.showNotification(notificationTitle, notificationOptions);
-});
+    self.registration.showNotification(notificationTitle, notificationOptions);
+  });
+} catch (e) {
+  console.error('[SW ERROR] Could not initialize Firebase Messaging:', e);
+}

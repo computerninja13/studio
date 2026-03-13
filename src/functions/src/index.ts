@@ -23,7 +23,7 @@ export const sendTestPush = onCall(async (request) => {
         token: token,
         notification: {
             title: "Test Notification",
-            body: "This is a test push notification from the Firebase console.",
+            body: "This is a test push notification from your application.",
         },
         webpush: {
             notification: { icon: "/logo.svg" },
@@ -33,7 +33,7 @@ export const sendTestPush = onCall(async (request) => {
     try {
         const response = await messaging.send(message);
         logger.log("Successfully sent test message:", response);
-        return { success: true, response };
+        return { success: true, response: response };
     } catch (error: any) {
         logger.error("Error sending test message:", error);
         // Return a structured error response instead of throwing to avoid crashing the function.
@@ -57,47 +57,50 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
         const alertTitle = afterData.title;
         const alertDescription = afterData.description;
 
-        // For testing, we are only targeting admins.
-        logger.log("Alert approved, preparing test notification for admin users...");
-        // Fetch ALL users to debug potential query issues. This is inefficient but good for testing.
-        const usersSnapshot = await db.collection("users").get();
+        logger.log(`Alert "${alertTitle}" approved. Querying for subscribed users.`);
+        
+        // 1. Get all approved users who have notifications enabled.
+        const usersSnapshot = await db.collection("users")
+            .where('approved', '==', true)
+            .get();
         
         if (usersSnapshot.empty) {
-            logger.log("No users found in the database at all.");
+            logger.log("No approved users found to send notifications to.");
             return;
         }
 
         const tokensToSend: string[] = [];
         const tokenOwnerMap = new Map<string, string>(); // Map token to userId for cleanup
 
+        // 2. Filter users in code
         usersSnapshot.forEach((userDoc) => {
             const user = userDoc.data();
             const userId = userDoc.id;
 
-            // Filter for admins in the code instead of the query
-            if (user.role === 'admin') {
-                logger.log(`Processing admin user ${userId} (${user.email}).`);
-                logger.log('Full admin user data:', JSON.stringify(user, null, 2));
+            const isSubscribedToAlerts = user.subscriptions?.alerts === true;
+            const hasPushTokens = user.fcmTokens && Array.isArray(user.fcmTokens) && user.fcmTokens.length > 0;
 
-
-                // Check for FCM tokens
-                if (user.fcmTokens && Array.isArray(user.fcmTokens) && user.fcmTokens.length > 0) {
-                    logger.log(`-> Found ${user.fcmTokens.length} push tokens for admin user ${userId}:`, user.fcmTokens);
-                    user.fcmTokens.forEach((token: string) => {
-                        tokensToSend.push(token);
-                        tokenOwnerMap.set(token, userId);
-                    });
-                } else {
-                    logger.log(`-> Skipping admin user ${userId}: No fcmTokens field or field is empty.`);
+            if (isSubscribedToAlerts && hasPushTokens) {
+                logger.log(`-> User ${userId} is subscribed and has tokens. Adding to send list.`);
+                user.fcmTokens.forEach((token: string) => {
+                    tokensToSend.push(token);
+                    tokenOwnerMap.set(token, userId);
+                });
+            } else {
+                 if (!isSubscribedToAlerts) {
+                    logger.log(`-> Skipping user ${userId}: Not subscribed to alerts.`);
+                }
+                if (!hasPushTokens) {
+                    logger.log(`-> Skipping user ${userId}: No push tokens found.`);
                 }
             }
         });
 
         if (tokensToSend.length === 0) {
-            logger.log("Finished processing. No tokens to send to any admins.");
+            logger.log("Finished processing. No users with both alert subscriptions and push tokens were found.");
             return;
         }
-
+        
         const uniqueTokens = [...new Set(tokensToSend)];
         const projectId = process.env.GCP_PROJECT || "studio-2619566836-c0e28";
         const appUrl = `https://${projectId}.web.app`;
@@ -113,34 +116,39 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
                 fcmOptions: { link: `${appUrl}/alerts` },
             },
         };
-        logger.log(`Sending push notification to ${uniqueTokens.length} unique admin tokens.`);
         
-        const response = await messaging.sendMulticast(message);
-        
-        logger.log(`FCM response received with ${response.successCount} successes and ${response.failureCount} failures.`);
+        logger.log(`Attempting to send push notification to ${uniqueTokens.length} unique tokens.`);
 
-        // Clean up invalid tokens
-        if (response.failureCount > 0) {
-            const tokensToRemove: Promise<any>[] = [];
-            response.responses.forEach((result, index) => {
-                if (!result.success) {
-                    const error = result.error;
-                    logger.error(`Failed to send to token ${uniqueTokens[index]}:`, error);
-                    if (error && (error.code === "messaging/invalid-registration-token" || error.code === "messaging/registration-token-not-registered")) {
-                        const staleToken = uniqueTokens[index];
-                        const ownerId = tokenOwnerMap.get(staleToken);
-                        if (ownerId) {
-                            logger.log(`Queuing stale token for removal: ${staleToken} from user ${ownerId}`);
-                            tokensToRemove.push(
-                                db.collection("users").doc(ownerId).update({
-                                    fcmTokens: admin.firestore.FieldValue.arrayRemove(staleToken),
-                                })
-                            );
+        try {
+            const response = await messaging.sendMulticast(message);
+            
+            logger.log(`FCM response received: ${response.successCount} successes, ${response.failureCount} failures.`);
+
+            if (response.failureCount > 0) {
+                const tokensToRemove: Promise<any>[] = [];
+                response.responses.forEach((result, index) => {
+                    if (!result.success) {
+                        const error = result.error;
+                        logger.error(`Failed to send to token ${uniqueTokens[index]}:`, error);
+                        if (error && (error.code === "messaging/invalid-registration-token" || error.code === "messaging/registration-token-not-registered")) {
+                            const staleToken = uniqueTokens[index];
+                            const ownerId = tokenOwnerMap.get(staleToken);
+                            if (ownerId) {
+                                logger.log(`Queuing stale token for removal: ${staleToken} from user ${ownerId}`);
+                                tokensToRemove.push(
+                                    db.collection("users").doc(ownerId).update({
+                                        fcmTokens: admin.firestore.FieldValue.arrayRemove(staleToken),
+                                    })
+                                );
+                            }
                         }
                     }
-                }
-            });
-            await Promise.all(tokensToRemove);
+                });
+                await Promise.all(tokensToRemove);
+                logger.log(`${tokensToRemove.length} stale tokens have been processed for removal.`);
+            }
+        } catch (error) {
+            logger.error("A critical error occurred while trying to send multicast message:", error);
         }
     }
   });
