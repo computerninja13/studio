@@ -50,11 +50,11 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
       const uniqueTokens = [...new Set(allTokens)];
 
       // 2. Construct the notification payload
-      // The project ID is available as a default environment variable in Cloud Functions
       const projectId = process.env.GCP_PROJECT || "studio-2619566836-c0e28";
       const appUrl = `https://${projectId}.web.app`;
 
-      const payload: admin.messaging.MessagingPayload = {
+      const message: admin.messaging.MulticastMessage = {
+        tokens: uniqueTokens,
         notification: {
           title: `New Alert: ${alertTitle}`,
           body: alertDescription,
@@ -72,36 +72,38 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
       logger.log(`Sending notification to ${uniqueTokens.length} admin tokens.`);
 
       // 3. Send the notification
-      const response = await messaging.sendToDevice(uniqueTokens, payload);
+      const response = await messaging.sendMulticast(message);
       
       // 4. Clean up invalid tokens
       const tokensToRemove: Promise<any>[] = [];
-      response.results.forEach((result, index) => {
-        const error = result.error;
-        if (error) {
-          logger.error(
-            "Failure sending notification to",
-            uniqueTokens[index],
-            error
-          );
-          // Check for specific error codes indicating an invalid or unregistered token
-          if (
-            error.code === "messaging/invalid-registration-token" ||
-            error.code === "messaging/registration-token-not-registered"
-          ) {
-            const staleToken = uniqueTokens[index];
-            const userId = tokenOwnerMap.get(staleToken);
-            if (userId) {
-              const userRef = db.collection("users").doc(userId);
-              // Add the update operation to a list of promises to run in parallel
-              tokensToRemove.push(
-                userRef.update({
-                  fcmTokens: admin.firestore.FieldValue.arrayRemove(staleToken),
-                })
-              );
-              logger.log(`Queued stale token for removal: ${staleToken} from user ${userId}`);
+      response.responses.forEach((result, index) => {
+        if (!result.success) {
+            const error = result.error;
+            if (error) {
+                logger.error(
+                    "Failure sending notification to",
+                    uniqueTokens[index],
+                    error
+                );
+                // Check for specific error codes indicating an invalid or unregistered token
+                if (
+                    error.code === "messaging/invalid-registration-token" ||
+                    error.code === "messaging/registration-token-not-registered"
+                ) {
+                    const staleToken = uniqueTokens[index];
+                    const userId = tokenOwnerMap.get(staleToken);
+                    if (userId) {
+                    const userRef = db.collection("users").doc(userId);
+                    // Add the update operation to a list of promises to run in parallel
+                    tokensToRemove.push(
+                        userRef.update({
+                        fcmTokens: admin.firestore.FieldValue.arrayRemove(staleToken),
+                        })
+                    );
+                    logger.log(`Queued stale token for removal: ${staleToken} from user ${userId}`);
+                    }
+                }
             }
-          }
         }
       });
       
