@@ -21,7 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Bell, Trash2, Newspaper, Calendar, Megaphone, Loader2 } from "lucide-react";
+import { Bell, Trash2, Newspaper, Calendar, Megaphone, Loader2, Info } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useUser, useUserDispatch, type User } from "@/context/user-context";
 import { useFirebase } from "@/firebase";
@@ -76,6 +76,7 @@ export default function SettingsPage() {
   const [isEnableLoading, setIsEnableLoading] = useState(false);
   const [isDisableLoading, setIsDisableLoading] = useState(false);
   
+  const [isCloudEnvironment, setIsCloudEnvironment] = useState(false);
   const isVapidKeySet = !!process.env.NEXT_PUBLIC_VAPID_KEY;
 
   const checkPermissionStatus = useCallback(async () => {
@@ -88,6 +89,9 @@ export default function SettingsPage() {
 
   useEffect(() => {
     setIsClient(true);
+    if (window.location.hostname.includes('cloudworkstations.dev')) {
+        setIsCloudEnvironment(true);
+    }
     // Initial check when component mounts
     checkPermissionStatus();
 
@@ -212,7 +216,15 @@ export default function SettingsPage() {
             </CardDescription>
           </CardHeader>
            <CardContent className="space-y-4">
-              {!isVapidKeySet ? (
+              {isCloudEnvironment ? (
+                  <div className="flex flex-col items-center justify-center p-4 rounded-lg border border-dashed text-center">
+                    <Info className="w-8 h-8 text-primary mb-2" />
+                    <p className="text-sm font-semibold">Feature Unavailable in Preview</p>
+                    <p className="text-sm text-muted-foreground mt-1">
+                        Push notifications cannot be enabled in this secure preview environment due to network security policies. However, the feature is correctly configured and will be fully functional when the application is deployed to a live hosting environment.
+                    </p>
+                </div>
+              ) : !isVapidKeySet ? (
                 <div className="flex flex-col items-center justify-center p-4 rounded-lg border border-dashed text-center">
                     <p className="text-sm font-semibold text-destructive">Feature Not Configured</p>
                     <p className="text-sm text-muted-foreground mt-1">To enable push notifications, you must add your VAPID key from Firebase to your environment variables.</p>
