@@ -1,6 +1,6 @@
 
 import { onDocumentUpdated } from "firebase-functions/v2/firestore";
-import { onCall } from "firebase-functions/v2/https";
+import { onCall, HttpsError } from "firebase-functions/v2/https";
 import * as logger from "firebase-functions/logger";
 import * as admin from "firebase-admin";
 
@@ -57,8 +57,9 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
         const alertTitle = afterData.title;
         const alertDescription = afterData.description;
 
-        logger.log("Alert approved, preparing notification for admin users (TEST MODE)...");
-        
+        // For testing, we are only targeting admins.
+        logger.log("Alert approved, preparing test notification for admin users...");
+        // Fetch ALL users to debug potential query issues. This is inefficient but good for testing.
         const usersSnapshot = await db.collection("users").get();
         
         if (usersSnapshot.empty) {
@@ -73,13 +74,13 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
             const user = userDoc.data();
             const userId = userDoc.id;
 
-            // Step 1: Filter for admin users
+            // Filter for admins in the code instead of the query
             if (user.role === 'admin') {
                 logger.log(`Processing admin user ${userId} (${user.email}).`);
                 logger.log('Full admin user data:', JSON.stringify(user, null, 2));
 
 
-                // Step 2: Check for FCM tokens
+                // Check for FCM tokens
                 if (user.fcmTokens && Array.isArray(user.fcmTokens) && user.fcmTokens.length > 0) {
                     logger.log(`-> Found ${user.fcmTokens.length} push tokens for admin user ${userId}:`, user.fcmTokens);
                     user.fcmTokens.forEach((token: string) => {
