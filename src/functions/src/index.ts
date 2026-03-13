@@ -1,5 +1,6 @@
 
 import { onDocumentUpdated } from "firebase-functions/v2/firestore";
+import { onCall } from "firebase-functions/v2/https";
 import * as logger from "firebase-functions/logger";
 import * as admin from "firebase-admin";
 
@@ -7,6 +8,40 @@ admin.initializeApp();
 
 const db = admin.firestore();
 const messaging = admin.messaging();
+
+export const sendTestPush = onCall(async (request) => {
+    const token = request.data.token;
+    if (!token) {
+        logger.error("No token provided in the request.");
+        // Return a structured error, don't throw. This prevents a function crash and CORS error.
+        return { success: false, error: { message: "The function must be called with a 'token' argument." } };
+    }
+
+    logger.log(`Received request to send test push to token: ${token}`);
+
+    const message = {
+        token: token,
+        notification: {
+            title: "Test Notification",
+            body: "This is a test push notification from the Firebase console.",
+        },
+        webpush: {
+            notification: { icon: "/logo.svg" },
+        },
+    };
+
+    try {
+        const response = await messaging.send(message);
+        logger.log("Successfully sent test message:", response);
+        return { success: true, response };
+    } catch (error: any) {
+        logger.error("Error sending test message:", error);
+        // Return a structured error response instead of throwing to avoid crashing the function.
+        // This is what solves the "internal" and subsequent CORS errors.
+        return { success: false, error: { message: error.message, code: error.code } };
+    }
+});
+
 
 export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async (event) => {
     const beforeData = event.data?.before.data();
@@ -22,9 +57,8 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
         const alertTitle = afterData.title;
         const alertDescription = afterData.description;
 
-        // For testing, we are only targeting admins.
-        logger.log("Alert approved, preparing test notification for admin users...");
-        // Fetch ALL users to debug potential query issues. This is inefficient but good for testing.
+        logger.log("Alert approved, preparing notification for admin users (TEST MODE)...");
+        
         const usersSnapshot = await db.collection("users").get();
         
         if (usersSnapshot.empty) {
@@ -39,13 +73,13 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
             const user = userDoc.data();
             const userId = userDoc.id;
 
-            // Filter for admins in the code instead of the query
+            // Step 1: Filter for admin users
             if (user.role === 'admin') {
                 logger.log(`Processing admin user ${userId} (${user.email}).`);
                 logger.log('Full admin user data:', JSON.stringify(user, null, 2));
 
 
-                // Check for FCM tokens
+                // Step 2: Check for FCM tokens
                 if (user.fcmTokens && Array.isArray(user.fcmTokens) && user.fcmTokens.length > 0) {
                     logger.log(`-> Found ${user.fcmTokens.length} push tokens for admin user ${userId}:`, user.fcmTokens);
                     user.fcmTokens.forEach((token: string) => {
