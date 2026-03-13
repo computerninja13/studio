@@ -14,8 +14,8 @@ export const sendTestPush = onCall(async (request) => {
     const token = request.data.token;
     if (!token) {
         logger.error("No token provided in the request.");
-        // Return a structured error, don't throw. This prevents a function crash and CORS error.
-        return { success: false, error: { message: "The function must be called with a 'token' argument." } };
+        // Use HttpsError to send a structured error back to the client. This is the correct way.
+        throw new HttpsError('invalid-argument', "The function must be called with a 'token' argument.");
     }
 
     logger.log(`Received request to send test push to token: ${token}`);
@@ -37,9 +37,9 @@ export const sendTestPush = onCall(async (request) => {
         return { success: true, response: response };
     } catch (error: any) {
         logger.error("Error sending test message:", error);
-        // Return a structured error response instead of throwing to avoid crashing the function.
-        // This is what solves the "internal" and subsequent CORS errors.
-        return { success: false, error: { message: error.message, code: error.code } };
+        // Throw a structured HttpsError. The client SDK will catch this and expose it in the catch block.
+        // This prevents the function from crashing and causing a CORS error.
+        throw new HttpsError('unknown', error.message, { code: error.code });
     }
 });
 

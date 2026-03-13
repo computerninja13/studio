@@ -62,24 +62,21 @@ export default function AdminPushTestPage() {
       const result: any = await sendTestPush({ token: currentToken });
       
       if (result.data.success) {
-        toast({ title: 'Test Message Sent Successfully', description: `The backend function successfully sent the message via FCM. Response ID: ${result.data.response}`});
-        setTestResult(`Success! FCM Message ID: ${result.data.response}`);
+        toast({ title: 'Test Message Sent Successfully', description: `The backend function successfully sent the message via FCM.`});
+        setTestResult(`Success! The backend function reported a successful send.`);
       } else {
+        // This case should ideally not be hit if the backend throws HttpsError, but is kept as a fallback.
         const errorMessage = result.data.error?.message || 'An unknown error occurred in the function.';
         toast({ title: 'Backend Function Error', description: errorMessage, variant: 'destructive' });
         setTestResult(`Backend Error: ${errorMessage}`);
       }
 
     } catch (error: any) {
-      console.error('Error sending test push:', error);
-      let description = 'An unknown error occurred.';
-      if (error.code === 'functions/unavailable' || error.code === 'unavailable') {
-        description = 'Could not connect to the backend function. This is often a CORS issue caused by the function crashing. Check the backend logs for the root cause.';
-      } else if (error.message) {
-        description = error.message;
-      }
-      toast({ title: 'Failed to Send', description: description, variant: 'destructive' });
-      setTestResult(`Client-side Error: ${description}`);
+      // This will now catch the HttpsError thrown from the backend.
+      console.error('Error calling sendTestPush function:', error);
+      const description = error.message || 'An unknown error occurred.';
+      toast({ title: 'Failed to Send Push', description: description, variant: 'destructive' });
+      setTestResult(`Function call failed: ${description}`);
     } finally {
       setIsSending(false);
     }
