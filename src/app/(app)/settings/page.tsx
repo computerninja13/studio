@@ -21,7 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Bell, Trash2, Newspaper, Calendar, Megaphone, Loader2, Info } from "lucide-react";
+import { Bell, Trash2, Newspaper, Calendar, Megaphone, Loader2, Info, Mail } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useUser, useUserDispatch, type User } from "@/context/user-context";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -381,3 +381,5 @@ export default function SettingsPage() {
     </>
   );
 }
+
+    
