@@ -22,14 +22,11 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
       const alertTitle = afterData.title;
       const alertDescription = afterData.description;
 
-      // 1. Get all users subscribed to alerts
-      const usersSnapshot = await db.collection("users")
-        .where("approved", "==", true)
-        .where("subscriptions.alerts", "==", true)
-        .get();
+      // 1. Get all ADMIN users for testing
+      const usersSnapshot = await db.collection("users").where("role", "==", "admin").get();
         
       if (usersSnapshot.empty) {
-        logger.log("No subscribed users found to send notifications to.");
+        logger.log("No admin users found to send notifications to.");
         return;
       }
 
@@ -47,7 +44,7 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
       });
 
       if (allTokens.length === 0) {
-        logger.log("No push notification tokens found among subscribed users.");
+        logger.log("No push notification tokens found among admin users.");
         return;
       }
       
@@ -73,7 +70,7 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
         },
       };
 
-      logger.log(`Sending notification to ${uniqueTokens.length} subscribed user tokens.`);
+      logger.log(`Sending notification to ${uniqueTokens.length} admin tokens for testing.`);
 
       // 3. Send the notification
       const response = await messaging.sendMulticast(message);
