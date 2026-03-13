@@ -1,4 +1,3 @@
-
 'use client';
 
 import { getMessaging, getToken, isSupported } from 'firebase/messaging';
@@ -26,34 +25,45 @@ export async function enablePushNotifications(
     throw new Error("Push notifications are not supported in this browser.");
   }
 
-  const messaging = getMessaging(firebaseApp);
-  
-  const permission = await Notification.requestPermission();
-  if (permission !== 'granted') {
-    console.log("Push notification permission was not granted.");
+  let currentPermission = Notification.permission;
+
+  if (currentPermission === 'default') {
+    currentPermission = await Notification.requestPermission();
+  }
+
+  if (currentPermission !== 'granted') {
+    console.log("Push notification permission was not granted. Current state:", currentPermission);
     return false;
   }
 
+  const messaging = getMessaging(firebaseApp);
+  
   const VAPID_KEY = process.env.NEXT_PUBLIC_VAPID_KEY;
   if (!VAPID_KEY) {
       console.error("VAPID key is not set. You must generate a key in Firebase Console (Project settings > Cloud Messaging > Web configuration) and add it to your .env file as NEXT_PUBLIC_VAPID_KEY.");
       throw new Error("Push notification setup is incomplete on the server.");
   }
 
-  const token = await getToken(messaging, {
-    vapidKey: VAPID_KEY
-  });
-
-  if (token) {
-    const userDocRef = doc(firestore, 'users', user.id);
-    // Add the new token to the user's document without removing old ones.
-    await updateDoc(userDocRef, {
-      fcmTokens: arrayUnion(token)
+  try {
+    const token = await getToken(messaging, {
+      vapidKey: VAPID_KEY
     });
-    return true;
-  } else {
-    // This can happen if there is an issue with the service worker registration.
-    throw new Error('Could not get push token. Please make sure the app is served over HTTPS.');
+
+    if (token) {
+      const userDocRef = doc(firestore, 'users', user.id);
+      // Add the new token to the user's document without removing old ones.
+      await updateDoc(userDocRef, {
+        fcmTokens: arrayUnion(token)
+      });
+      return true;
+    } else {
+      // This can happen if there is an issue with the service worker registration.
+      console.error('Could not get push token. This can happen if permission is denied, or service worker is not registered correctly.');
+      return false;
+    }
+  } catch (err) {
+    console.error('An error occurred while retrieving token. ', err);
+    return false;
   }
 }
 
