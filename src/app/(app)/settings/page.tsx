@@ -75,16 +75,14 @@ export default function SettingsPage() {
   const [isClient, setIsClient] = useState(false);
   const [isEnableLoading, setIsEnableLoading] = useState(false);
   const [isDisableLoading, setIsDisableLoading] = useState(false);
+  
+  const isVapidKeySet = !!process.env.NEXT_PUBLIC_VAPID_KEY;
 
   const checkPermissionStatus = useCallback(async () => {
-    console.log("[Diag] checkPermissionStatus: Running check...");
     const supported = await isSupported();
     setPushSupport(supported);
     if (supported) {
-      console.log(`[Diag] checkPermissionStatus: Browser supports push. Current permission state is: ${Notification.permission}`);
       setPermissionStatus(Notification.permission);
-    } else {
-      console.log("[Diag] checkPermissionStatus: Browser does NOT support push.");
     }
   }, []);
 
@@ -96,7 +94,6 @@ export default function SettingsPage() {
     // Re-check when tab becomes visible again
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
-        console.log("[Diag] Page became visible, re-checking permission status.");
         checkPermissionStatus();
       }
     };
@@ -111,26 +108,21 @@ export default function SettingsPage() {
 
 
   const handleEnable = async () => {
-    console.log("[Diag] handleEnable: 'Enable' button clicked.");
     if (!user || !firebaseApp || !firestore) {
-      console.error("[Diag] handleEnable: Aborting. User, Firebase App, or Firestore is not available.");
       return;
     }
     setIsEnableLoading(true);
-    console.log("[Diag] handleEnable: Calling enablePushNotifications function...");
     const success = await enablePushNotifications(firebaseApp, firestore, user);
-    console.log(`[Diag] handleEnable: enablePushNotifications returned: ${success}`);
 
     if (success) {
       toast({ title: "Push Notifications Enabled", description: "You will now receive alerts on this device." });
     } else {
       toast({
         title: "Could Not Enable Notifications",
-        description: "Permission was denied. Please grant permission in your browser site settings and try again.",
+        description: "Permission was denied or the feature is not configured correctly. Please check console logs and site settings.",
         variant: "destructive",
       });
     }
-    console.log("[Diag] handleEnable: Re-checking permission status after attempt.");
     await checkPermissionStatus();
     setIsEnableLoading(false);
   };
@@ -220,7 +212,12 @@ export default function SettingsPage() {
             </CardDescription>
           </CardHeader>
            <CardContent className="space-y-4">
-              {!pushSupport ? (
+              {!isVapidKeySet ? (
+                <div className="flex flex-col items-center justify-center p-4 rounded-lg border border-dashed text-center">
+                    <p className="text-sm font-semibold text-destructive">Feature Not Configured</p>
+                    <p className="text-sm text-muted-foreground mt-1">To enable push notifications, you must add your VAPID key from Firebase to your environment variables.</p>
+                </div>
+              ) : !pushSupport ? (
                  <div className="flex items-center justify-center p-4 rounded-lg border text-sm text-destructive">
                     Push notifications are not supported on this browser or device.
                 </div>
@@ -420,4 +417,6 @@ export default function SettingsPage() {
     </>
   );
 }
+    
+
     

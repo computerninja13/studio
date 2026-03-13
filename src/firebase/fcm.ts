@@ -21,50 +21,42 @@ export async function enablePushNotifications(
   firestore: Firestore,
   user: User,
 ): Promise<boolean> {
-  console.log("[Diag] enablePushNotifications: Function started.");
   if (!user) {
-    console.error("[Diag] enablePushNotifications: User not authenticated.");
-    return false;
-  }
-  
-  const supported = await isSupported();
-  console.log(`[Diag] enablePushNotifications: isSupported() returned ${supported}.`);
-  if (!supported) {
-    console.error("[Diag] enablePushNotifications: Push notifications are not supported in this browser.");
+    console.error("[PUSH NOTIFICATION ERROR] User not authenticated.");
     return false;
   }
 
   const VAPID_KEY = process.env.NEXT_PUBLIC_VAPID_KEY;
-  console.log(`[Diag] enablePushNotifications: VAPID key is ${VAPID_KEY ? "found" : "NOT FOUND"}. Value:`, VAPID_KEY);
   if (!VAPID_KEY) {
-      console.error("[Diag] enablePushNotifications: VAPID key is not set. You must generate a key in Firebase Console and add it to your .env.local file as NEXT_PUBLIC_VAPID_KEY.");
+      console.error("[PUSH NOTIFICATION ERROR] `NEXT_PUBLIC_VAPID_KEY` is not set in your environment variables. Push notifications cannot be enabled. Please generate a VAPID key in your Firebase project settings (Cloud Messaging tab) and add it to your `.env.local` file.");
       return false;
+  }
+  
+  const supported = await isSupported();
+  if (!supported) {
+    console.error("[PUSH NOTIFICATION ERROR] Push notifications are not supported in this browser.");
+    return false;
   }
 
   try {
     const messaging = getMessaging(firebaseApp);
-    console.log("[Diag] enablePushNotifications: Calling getToken()...");
     const currentToken = await getToken(messaging, { vapidKey: VAPID_KEY });
 
     if (currentToken) {
-      console.log(`[Diag] enablePushNotifications: getToken() succeeded. Token: ${currentToken}`);
       const userDocRef = doc(firestore, 'users', user.id);
-      console.log("[Diag] enablePushNotifications: Saving token to user profile...");
       await updateDoc(userDocRef, {
         fcmTokens: arrayUnion(currentToken)
       });
-      console.log("[Diag] enablePushNotifications: Token saved successfully.");
       return true;
     } else {
-      // This can happen if the user dismisses the permission prompt.
-      console.log('[Diag] enablePushNotifications: No registration token available. Permission was not granted.');
+      console.log('[PUSH NOTIFICATION INFO] No registration token available. Permission was not granted.');
       return false;
     }
   } catch (err: any) {
     if (err.code === 'messaging/permission-blocked') {
-        console.log('[Diag] enablePushNotifications: Permission was denied by the user. This is an expected behavior and not a critical error.');
+        console.log('[PUSH NOTIFICATION INFO] Permission was denied by the user.');
     } else {
-        console.error('[Diag] enablePushNotifications: An unexpected error occurred while retrieving token.', err);
+        console.error('[PUSH NOTIFICATION ERROR] An unexpected error occurred while retrieving token.', err);
     }
     return false;
   }
@@ -110,3 +102,5 @@ export async function disablePushNotifications(
         return false;
     }
 }
+
+    
