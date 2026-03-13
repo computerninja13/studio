@@ -22,15 +22,14 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
       const alertTitle = afterData.title;
       const alertDescription = afterData.description;
 
-      // 1. Get all admin users who are subscribed to alerts for testing.
-      // This allows admins to test notifications without sending to all residents.
+      // 1. Get all admin users for testing.
+      // We will filter for subscriptions in the code to avoid needing a composite index.
       const usersSnapshot = await db.collection("users")
           .where("role", "==", "admin")
-          .where("subscriptions.alerts", "==", true)
           .get();
         
       if (usersSnapshot.empty) {
-        logger.log("No admin users subscribed to alerts were found.");
+        logger.log("No admin users found to send notifications to.");
         return;
       }
 
@@ -39,16 +38,19 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
 
       usersSnapshot.forEach((userDoc) => {
         const user = userDoc.data();
-        if (user.fcmTokens && Array.isArray(user.fcmTokens) && user.fcmTokens.length > 0) {
-          user.fcmTokens.forEach((token: string) => {
-            allTokens.push(token);
-            tokenOwnerMap.set(token, userDoc.id);
-          });
+        // Manually filter for users who are subscribed to alerts
+        if (user.subscriptions?.alerts === true) {
+            if (user.fcmTokens && Array.isArray(user.fcmTokens) && user.fcmTokens.length > 0) {
+              user.fcmTokens.forEach((token: string) => {
+                allTokens.push(token);
+                tokenOwnerMap.set(token, userDoc.id);
+              });
+            }
         }
       });
 
       if (allTokens.length === 0) {
-        logger.log("No push notification tokens found among admin users subscribed to alerts.");
+        logger.log("No push notification tokens found among admin users who are subscribed to alerts.");
         return;
       }
       
