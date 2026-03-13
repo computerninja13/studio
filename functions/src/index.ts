@@ -18,10 +18,10 @@ export const sendAlertNotification = functions.firestore
       const alertTitle = afterData.title;
       const alertDescription = afterData.description;
 
-      // 1. Get all users and their tokens
-      const usersSnapshot = await db.collection("users").get();
+      // 1. Get all ADMIN users and their tokens for testing
+      const usersSnapshot = await db.collection("users").where("role", "==", "admin").get();
       if (usersSnapshot.empty) {
-        functions.logger.log("No users found to send notifications to.");
+        functions.logger.log("No admin users found to send notifications to.");
         return;
       }
 
@@ -39,7 +39,7 @@ export const sendAlertNotification = functions.firestore
       });
 
       if (allTokens.length === 0) {
-        functions.logger.log("No push notification tokens found among users.");
+        functions.logger.log("No push notification tokens found among admin users.");
         return;
       }
       
@@ -65,7 +65,7 @@ export const sendAlertNotification = functions.firestore
         },
       };
 
-      functions.logger.log(`Sending notification to ${uniqueTokens.length} tokens.`);
+      functions.logger.log(`Sending notification to ${uniqueTokens.length} admin tokens.`);
 
       // 3. Send the notification
       const response = await messaging.sendToDevice(uniqueTokens, payload);
