@@ -15,7 +15,7 @@ import {
 import { Calendar, Clock, MapPin } from 'lucide-react';
 import { format } from "date-fns";
 import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
-import { collection, query, orderBy } from "firebase/firestore";
+import { collection, query, orderBy, where } from "firebase/firestore";
 import type { Event } from "@/context/residents-context";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -41,10 +41,19 @@ function EventCardSkeleton() {
 
 export default function EventsPage() {
   const { firestore } = useFirebase();
+
+  // Get today's date in 'yyyy-MM-dd' format to filter out past events.
+  const today = format(new Date(), 'yyyy-MM-dd');
+
   const eventsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(collection(firestore, "events"), orderBy("date", "desc"));
-  }, [firestore]);
+    // Query for events that are today or in the future, ordered by the soonest first.
+    return query(
+        collection(firestore, "events"), 
+        where("date", ">=", today), 
+        orderBy("date", "asc")
+    );
+  }, [firestore, today]);
 
   const { data: events, isLoading: eventsLoading } = useCollection<Event>(eventsQuery);
   
@@ -55,8 +64,8 @@ export default function EventsPage() {
       </div>
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {eventsLoading && Array.from({ length: 3 }).map((_, i) => <EventCardSkeleton key={i} />)}
-        {!eventsLoading && events && events.map((event) => {
-          return (
+        {!eventsLoading && events && events.length > 0 && (
+          events.map((event) => (
             <Link href={`/events/${event.id}`} key={event.id} className="block group">
               <Card className="flex flex-col h-full overflow-hidden transform transition-all duration-300 group-hover:shadow-2xl group-hover:-translate-y-1">
                 {event.image && (
@@ -92,14 +101,15 @@ export default function EventsPage() {
                 </CardFooter>
               </Card>
             </Link>
-          )
-        })}
-         {!eventsLoading && events?.length === 0 && (
+          ))
+        )}
+         {!eventsLoading && (!events || events.length === 0) && (
           <div className="col-span-full text-center py-16">
-            <p className="text-muted-foreground">No upcoming events have been scheduled yet.</p>
+            <p className="text-muted-foreground">There are no upcoming events scheduled at this time.</p>
           </div>
         )}
       </div>
     </>
   );
 }
+
