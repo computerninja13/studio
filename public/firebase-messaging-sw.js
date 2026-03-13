@@ -1,13 +1,14 @@
-// DO NOT ADD 'use client'
-// This file is a service worker and runs in a separate context.
 
-// Import the Firebase scripts
+// A minimalist service worker for Firebase Messaging.
+// NOTE: This file is intentionally placed in the 'public' directory and must be named 'firebase-messaging-sw.js'.
+
+// Using importScripts is the standard and most compatible way to load external scripts in a service worker.
 importScripts("https://www.gstatic.com/firebasejs/11.9.0/firebase-app-compat.js");
 importScripts("https://www.gstatic.com/firebasejs/11.9.0/firebase-messaging-compat.js");
 
-console.log('[sw] Service worker script loaded.');
+console.log("[SW] Script has been loaded by the browser.");
 
-// Your web app's Firebase configuration
+// This config must match your project's config from src/firebase/config.ts
 const firebaseConfig = {
   "projectId": "studio-2619566836-c0e28",
   "appId": "1:811014006876:web:418af0123206d8e4fa1e99",
@@ -18,36 +19,15 @@ const firebaseConfig = {
   "messagingSenderId": "811014006876"
 };
 
-
 try {
-    // Initialize Firebase
-    if (firebase.apps.length === 0) {
-        firebase.initializeApp(firebaseConfig);
-        console.log('[sw] Firebase app initialized.');
-    } else {
-        console.log('[sw] Firebase app already initialized.');
-    }
-    
-    // Retrieve an instance of Firebase Messaging so that it can handle background messages.
+    console.log("[SW] Initializing Firebase app...");
+    firebase.initializeApp(firebaseConfig);
+    console.log("[SW] Firebase app initialized successfully.");
+
+    // This step is required to associate this service worker with your Firebase project.
     const messaging = firebase.messaging();
-    console.log('[sw] Firebase messaging instance retrieved.');
+    console.log("[SW] Firebase Messaging instance created. Service worker is ready.");
 
-    messaging.onBackgroundMessage((payload) => {
-        console.log('[sw] Received background message ', payload);
-
-        const notificationTitle = payload.notification?.title || 'New Message';
-        const notificationOptions = {
-            body: payload.notification?.body || '',
-            icon: '/logo.svg'
-        };
-
-        self.registration.showNotification(notificationTitle, notificationOptions);
-    });
-
-} catch(e) {
-    console.error('[sw] Error during Firebase initialization:', e);
+} catch (error) {
+    console.error("[SW] CRITICAL ERROR during Firebase initialization in Service Worker:", error);
 }
-
-self.addEventListener('activate', event => {
-  console.log('[sw] Service worker activated.');
-});
