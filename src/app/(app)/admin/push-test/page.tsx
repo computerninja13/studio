@@ -63,18 +63,19 @@ export default function AdminPushTestPage() {
       
       if (result.data.success) {
         toast({ title: 'Test Message Sent Successfully', description: `The backend function successfully sent the message via FCM.`});
-        setTestResult(`Success! The backend function reported a successful send.`);
+        setTestResult(`Success! The backend function reported a successful send to your token.`);
       } else {
-        // This case should ideally not be hit if the backend throws HttpsError, but is kept as a fallback.
         const errorMessage = result.data.error?.message || 'An unknown error occurred in the function.';
         toast({ title: 'Backend Function Error', description: errorMessage, variant: 'destructive' });
         setTestResult(`Backend Error: ${errorMessage}`);
       }
 
     } catch (error: any) {
-      // This will now catch the HttpsError thrown from the backend.
       console.error('Error calling sendTestPush function:', error);
-      const description = error.message || 'An unknown error occurred.';
+      // The error object from a failed httpsCallable is complex.
+      // We extract the message from the nested 'details' if it exists.
+      const details = error.details as { message?: string, code?: string };
+      const description = details?.message || error.message || 'An unknown error occurred.';
       toast({ title: 'Failed to Send Push', description: description, variant: 'destructive' });
       setTestResult(`Function call failed: ${description}`);
     } finally {
