@@ -77,7 +77,6 @@ export default function SettingsPage() {
   const [isDisableLoading, setIsDisableLoading] = useState(false);
   
   const [isCloudEnvironment, setIsCloudEnvironment] = useState(false);
-  const isVapidKeySet = !!process.env.NEXT_PUBLIC_VAPID_KEY;
 
   const checkPermissionStatus = useCallback(async () => {
     const supported = await isSupported();
@@ -123,7 +122,7 @@ export default function SettingsPage() {
     } else {
       toast({
         title: "Could Not Enable Notifications",
-        description: "Permission was denied or the feature is not configured correctly. Please check console logs and site settings.",
+        description: "Permission was denied or there was an error. Please check your browser's site settings.",
         variant: "destructive",
       });
     }
@@ -223,11 +222,6 @@ export default function SettingsPage() {
                     <p className="text-sm text-muted-foreground mt-1">
                         Push notifications cannot be enabled in this secure preview environment due to network security policies. However, the feature is correctly configured and will be fully functional when the application is deployed to a live hosting environment.
                     </p>
-                </div>
-              ) : !isVapidKeySet ? (
-                <div className="flex flex-col items-center justify-center p-4 rounded-lg border border-dashed text-center">
-                    <p className="text-sm font-semibold text-destructive">Feature Not Configured</p>
-                    <p className="text-sm text-muted-foreground mt-1">To enable push notifications, you must add your VAPID key from Firebase to your environment variables.</p>
                 </div>
               ) : !pushSupport ? (
                  <div className="flex items-center justify-center p-4 rounded-lg border text-sm text-destructive">
@@ -429,6 +423,3 @@ export default function SettingsPage() {
     </>
   );
 }
-    
-
-    
