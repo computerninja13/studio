@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import {
   Card,
   CardContent,
@@ -21,7 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Bell, Trash2, Newspaper, Calendar, Megaphone, Loader2, BellRing, RefreshCw, BellOff } from "lucide-react";
+import { Bell, Trash2, Newspaper, Calendar, Megaphone, Loader2, BellRing } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useUser, useUserDispatch } from "@/context/user-context";
 import { useFirebase } from "@/firebase";
@@ -69,65 +69,48 @@ export default function SettingsPage() {
 
   const [isPushEnabled, setIsPushEnabled] = useState(false);
   const [isPushLoading, setIsPushLoading] = useState(true);
-  const [permissionStatus, setPermissionStatus] = useState<NotificationPermission>('default');
 
-  const checkPermission = useCallback(() => {
-    if ('Notification' in window) {
-        const status = Notification.permission;
-        setPermissionStatus(status);
-        setIsPushEnabled(status === 'granted');
+  // This effect runs only once to check the *initial* state when the page loads.
+  useEffect(() => {
+    if (typeof window !== 'undefined' && 'Notification' in window) {
+      setIsPushEnabled(Notification.permission === 'granted');
     }
     setIsPushLoading(false);
   }, []);
-
-  useEffect(() => {
-    checkPermission();
-  }, [checkPermission]);
 
   const handlePushToggle = async (checked: boolean) => {
     if (!user || !firebaseApp || !firestore) return;
 
     setIsPushLoading(true);
-    try {
-        if (checked) {
-            const enabled = await enablePushNotifications(firebaseApp, firestore, user);
-            setIsPushEnabled(enabled);
-            if (enabled) {
-                setPermissionStatus('granted');
-                toast({
-                    title: "Push Notifications Enabled",
-                    description: "You will now receive alerts on this device.",
-                });
-            } else {
-                setPermissionStatus(Notification.permission);
-                if (Notification.permission === 'denied') {
-                    toast({
-                        title: "Permission Denied",
-                        description: "You can grant permission in your browser settings if you change your mind.",
-                        variant: "destructive"
-                    });
-                }
-            }
-        } else {
-            await disablePushNotifications(firebaseApp, firestore, user);
-            setIsPushEnabled(false);
-            setPermissionStatus('default');
-             toast({
-                title: "Push Notifications Disabled",
-                description: "You will no longer receive alerts on this device.",
-            });
-        }
-    } catch (error: any) {
-        console.error("Push notification toggle failed:", error);
+
+    if (checked) {
+      const enabled = await enablePushNotifications(firebaseApp, firestore, user);
+      setIsPushEnabled(enabled); // Set the switch state based on the real outcome.
+
+      if (enabled) {
         toast({
-            title: "Operation Failed",
-            description: error.message || "Could not update push notification settings.",
-            variant: "destructive"
+            title: "Push Notifications Enabled",
+            description: "You will now receive alerts on this device.",
         });
-    } finally {
-        checkPermission();
-        setIsPushLoading(false);
+      } else {
+        // If it failed, it's because permission is denied.
+        toast({
+            title: "Permission Denied",
+            description: "To enable alerts, you must allow notifications for this site in your browser's settings.",
+            variant: "destructive",
+        });
+      }
+    } else {
+      // This is the 'disable' flow
+      await disablePushNotifications(firebaseApp, firestore, user);
+      setIsPushEnabled(false);
+      toast({
+          title: "Push Notifications Disabled",
+          description: "You will no longer receive alerts on this device.",
+      });
     }
+
+    setIsPushLoading(false);
   };
 
   const handleUpdatePassword = () => {
@@ -200,49 +183,25 @@ export default function SettingsPage() {
             </CardDescription>
           </CardHeader>
            <CardContent>
-              {isPushLoading ? (
-                  <div className="flex items-center justify-between p-4 rounded-lg border">
-                      <div className="flex items-center gap-3">
-                          <Skeleton className="h-5 w-5 rounded-full" />
-                          <div>
-                              <Skeleton className="h-5 w-32" />
-                              <Skeleton className="h-4 w-48 mt-1" />
-                          </div>
-                      </div>
-                      <Skeleton className="h-6 w-11" />
-                  </div>
-              ) : permissionStatus === 'denied' ? (
-                  <div className="p-4 rounded-lg border border-destructive/50 bg-destructive/10 text-center">
-                      <div className="flex justify-center items-center gap-3 text-destructive">
-                          <BellOff className="w-5 h-5" />
-                          <p className="font-medium">Push Notifications Blocked</p>
-                      </div>
-                      <p className="text-sm text-destructive/90 mt-2">
-                          To enable alerts, you must allow notifications for this site in your browser's settings.
-                      </p>
-                      <Button variant="outline" className="mt-4 w-full border-destructive text-destructive hover:bg-destructive/20 hover:text-destructive" onClick={() => window.location.reload()}>
-                          <RefreshCw className="mr-2 h-4 w-4" />
-                          I've updated my settings, reload page
-                      </Button>
-                  </div>
-              ) : (
-                  <div className="flex items-center justify-between p-4 rounded-lg border">
-                      <div className="flex items-center gap-3">
-                          <BellRing className="w-5 h-5 text-muted-foreground" />
-                          <div>
-                              <p className="font-medium">Enable Push Alerts</p>
-                              <p className="text-sm text-muted-foreground">
-                                  Get instant alerts on this device.
-                              </p>
-                          </div>
-                      </div>
-                      <Switch
-                          checked={isPushEnabled}
-                          onCheckedChange={handlePushToggle}
-                          disabled={isPushLoading}
-                      />
-                  </div>
-              )}
+              <div className="flex items-center justify-between p-4 rounded-lg border">
+                <div className="flex items-center gap-3">
+                    <BellRing className="w-5 h-5 text-muted-foreground" />
+                    <div>
+                        <p className="font-medium">Enable Push Alerts</p>
+                        <p className="text-sm text-muted-foreground">
+                            Get instant alerts on this device.
+                        </p>
+                    </div>
+                </div>
+                {isPushLoading ? (
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                ) : (
+                    <Switch
+                        checked={isPushEnabled}
+                        onCheckedChange={handlePushToggle}
+                    />
+                )}
+            </div>
           </CardContent>
         </Card>
         
@@ -413,3 +372,5 @@ export default function SettingsPage() {
     </>
   );
 }
+
+    
