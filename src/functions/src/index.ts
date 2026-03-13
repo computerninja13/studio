@@ -24,12 +24,11 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
 
         // For testing, we are only targeting admins.
         logger.log("Alert approved, preparing test notification for admin users...");
-        const usersSnapshot = await db.collection("users")
-            .where("role", "==", "admin")
-            .get();
+        // Fetch ALL users to debug potential query issues. This is inefficient but good for testing.
+        const usersSnapshot = await db.collection("users").get();
         
         if (usersSnapshot.empty) {
-            logger.log("No admin users found. No notifications will be sent.");
+            logger.log("No users found in the database at all.");
             return;
         }
 
@@ -39,17 +38,23 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
         usersSnapshot.forEach((userDoc) => {
             const user = userDoc.data();
             const userId = userDoc.id;
-            logger.log(`Processing admin user ${userId} (${user.email}) for test notification.`);
 
-            // For this direct test, we only check if the admin has tokens, ignoring subscription settings.
-            if (user.fcmTokens && Array.isArray(user.fcmTokens) && user.fcmTokens.length > 0) {
-                 logger.log(`-> Found ${user.fcmTokens.length} push tokens for admin user ${userId}. Adding to send list.`);
-                user.fcmTokens.forEach((token: string) => {
-                    tokensToSend.push(token);
-                    tokenOwnerMap.set(token, userId);
-                });
-            } else {
-                logger.log(`-> Skipping admin user ${userId}: No push tokens found.`);
+            // Filter for admins in the code instead of the query
+            if (user.role === 'admin') {
+                logger.log(`Processing admin user ${userId} (${user.email}).`);
+                logger.log('Full admin user data:', JSON.stringify(user, null, 2));
+
+
+                // Check for FCM tokens
+                if (user.fcmTokens && Array.isArray(user.fcmTokens) && user.fcmTokens.length > 0) {
+                    logger.log(`-> Found ${user.fcmTokens.length} push tokens for admin user ${userId}:`, user.fcmTokens);
+                    user.fcmTokens.forEach((token: string) => {
+                        tokensToSend.push(token);
+                        tokenOwnerMap.set(token, userId);
+                    });
+                } else {
+                    logger.log(`-> Skipping admin user ${userId}: No fcmTokens field or field is empty.`);
+                }
             }
         });
 
