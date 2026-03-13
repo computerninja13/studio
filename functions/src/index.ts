@@ -1,5 +1,6 @@
 
-import * as functions from "firebase-functions";
+import { onDocumentUpdated } from "firebase-functions/v2/firestore";
+import * as logger from "firebase-functions/logger";
 import * as admin from "firebase-admin";
 
 admin.initializeApp();
@@ -7,11 +8,14 @@ admin.initializeApp();
 const db = admin.firestore();
 const messaging = admin.messaging();
 
-export const sendAlertNotification = functions.firestore
-  .document("alerts/{alertId}")
-  .onUpdate(async (change) => {
-    const beforeData = change.before.data();
-    const afterData = change.after.data();
+export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async (event) => {
+    const beforeData = event.data?.before.data();
+    const afterData = event.data?.after.data();
+
+    if (!beforeData || !afterData) {
+        logger.log("Event data is missing, exiting function.");
+        return;
+    }
 
     // Check if the alert was just approved
     if (beforeData.approved === false && afterData.approved === true) {
@@ -21,7 +25,7 @@ export const sendAlertNotification = functions.firestore
       // 1. Get all ADMIN users and their tokens for testing
       const usersSnapshot = await db.collection("users").where("role", "==", "admin").get();
       if (usersSnapshot.empty) {
-        functions.logger.log("No admin users found to send notifications to.");
+        logger.log("No admin users found to send notifications to.");
         return;
       }
 
@@ -39,7 +43,7 @@ export const sendAlertNotification = functions.firestore
       });
 
       if (allTokens.length === 0) {
-        functions.logger.log("No push notification tokens found among admin users.");
+        logger.log("No push notification tokens found among admin users.");
         return;
       }
       
@@ -65,7 +69,7 @@ export const sendAlertNotification = functions.firestore
         },
       };
 
-      functions.logger.log(`Sending notification to ${uniqueTokens.length} admin tokens.`);
+      logger.log(`Sending notification to ${uniqueTokens.length} admin tokens.`);
 
       // 3. Send the notification
       const response = await messaging.sendToDevice(uniqueTokens, payload);
@@ -75,7 +79,7 @@ export const sendAlertNotification = functions.firestore
       response.results.forEach((result, index) => {
         const error = result.error;
         if (error) {
-          functions.logger.error(
+          logger.error(
             "Failure sending notification to",
             uniqueTokens[index],
             error
@@ -95,7 +99,7 @@ export const sendAlertNotification = functions.firestore
                   fcmTokens: admin.firestore.FieldValue.arrayRemove(staleToken),
                 })
               );
-              functions.logger.log(`Queued stale token for removal: ${staleToken} from user ${userId}`);
+              logger.log(`Queued stale token for removal: ${staleToken} from user ${userId}`);
             }
           }
         }
