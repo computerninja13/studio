@@ -14,7 +14,8 @@ import { useToast } from '@/hooks/use-toast';
 import { useFirebase } from '@/firebase';
 import { getMessaging, getToken, isSupported } from 'firebase/messaging';
 import { getFunctions, httpsCallable } from 'firebase/functions';
-import { Loader2, Send } from 'lucide-react';
+import { Loader2, Send, Info } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 export default function AdminPushTestPage() {
   const { firebaseApp } = useFirebase();
@@ -23,62 +24,8 @@ export default function AdminPushTestPage() {
   const [testResult, setTestResult] = useState<string | null>(null);
 
   const handleSendTestPush = async () => {
-    if (!firebaseApp) {
-      toast({ title: 'Firebase not initialized', variant: 'destructive' });
-      return;
-    }
-    
-    setIsSending(true);
-    setTestResult(null);
-
-    const supported = await isSupported();
-    if (!supported) {
-      toast({ title: 'Push not supported', description: 'This browser does not support push notifications.', variant: 'destructive' });
-      setIsSending(false);
-      return;
-    }
-
-    const VAPID_KEY = process.env.NEXT_PUBLIC_VAPID_KEY;
-    if (!VAPID_KEY) {
-        toast({ title: "VAPID Key Missing", description: "The VAPID key for push notifications is not configured.", variant: "destructive" });
-        setIsSending(false);
-        return;
-    }
-
-    try {
-      const messaging = getMessaging(firebaseApp);
-      const currentToken = await getToken(messaging, { vapidKey: VAPID_KEY });
-
-      if (!currentToken) {
-        toast({ title: 'Permission Denied', description: 'Could not get a push token. Please grant notification permission.', variant: 'destructive' });
-        setIsSending(false);
-        return;
-      }
-      
-      const functions = getFunctions(firebaseApp, 'us-central1');
-      const sendTestPushCallable = httpsCallable(functions, 'sendTestPush');
-
-      const result: any = await sendTestPushCallable({ token: currentToken });
-      
-      if (result.data.success) {
-        toast({ title: 'Test Message Sent Successfully', description: `The backend function successfully sent the message via FCM.`});
-        setTestResult(`Success! The backend function reported a successful send to your token.`);
-      } else {
-        // This case is now unlikely with HttpsError, but good for safety.
-        const errorMessage = result.data.error?.message || 'An unknown backend error occurred.';
-        toast({ title: 'Backend Function Error', description: errorMessage, variant: 'destructive' });
-        setTestResult(`Backend Error: ${errorMessage}`);
-      }
-
-    } catch (error: any) {
-      console.error('Error calling sendTestPush function:', error);
-      // The `httpsCallable` function automatically unwraps the HttpsError from the backend
-      const description = error.message || 'An unknown network error occurred.';
-      toast({ title: 'Failed to Send Push', description: description, variant: 'destructive' });
-      setTestResult(`Function call failed: ${description}`);
-    } finally {
-      setIsSending(false);
-    }
+    // This function is disabled.
+    return;
   };
 
   return (
@@ -88,27 +35,21 @@ export default function AdminPushTestPage() {
         <CardHeader>
           <CardTitle>Send a Test Push Notification</CardTitle>
           <CardDescription>
-            This tool allows you to send a test push notification to your current browser session to verify that Firebase Cloud Messaging (FCM) is configured correctly.
+            This tool is temporarily disabled while we resolve an issue with the service worker configuration.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <p className="text-sm text-muted-foreground">
-            Click the button below to get your browser's push token and send a test message to it from the backend. You should see a notification appear if your browser is set up to receive them.
-          </p>
-          <Button onClick={handleSendTestPush} disabled={isSending}>
-            {isSending ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
-              <Send className="mr-2 h-4 w-4" />
-            )}
-            {isSending ? 'Sending...' : 'Send Test Push'}
+          <Alert variant="destructive">
+            <Info className="h-4 w-4" />
+            <AlertTitle>Feature Unavailable</AlertTitle>
+            <AlertDescription>
+              The push notification test feature is currently offline. We are working on a fix.
+            </AlertDescription>
+          </Alert>
+          <Button onClick={handleSendTestPush} disabled={true}>
+            <Send className="mr-2 h-4 w-4" />
+            Send Test Push
           </Button>
-          {testResult && (
-             <div className="p-4 bg-muted rounded-md mt-4">
-                <h3 className="font-semibold">Test Result:</h3>
-                <p className="text-sm text-muted-foreground break-words">{testResult}</p>
-             </div>
-          )}
         </CardContent>
       </Card>
     </div>
