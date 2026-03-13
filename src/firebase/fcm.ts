@@ -14,7 +14,8 @@ import { type User } from '@/context/user-context';
  * @param firebaseApp The initialized Firebase App instance.
  * @param firestore The initialized Firestore instance.
  * @param user The currently authenticated user object.
- * @returns {Promise<boolean>} A promise that resolves to true if permission was granted and the token was saved, and false otherwise.
+ * @returns {Promise<boolean>} A promise that resolves to true if permission was granted and the token was saved.
+ * @throws Will throw an error if permission is denied, blocked, or if a subscription fails.
  */
 export async function enablePushNotifications(
   firebaseApp: FirebaseApp,
@@ -23,19 +24,19 @@ export async function enablePushNotifications(
 ): Promise<boolean> {
   if (!user) {
     console.error("[PUSH NOTIFICATION ERROR] User not authenticated.");
-    return false;
+    throw new Error("User not authenticated.");
   }
 
   const VAPID_KEY = process.env.NEXT_PUBLIC_VAPID_KEY;
   if (!VAPID_KEY) {
       console.error("[PUSH NOTIFICATION ERROR] `NEXT_PUBLIC_VAPID_KEY` is not set in your environment variables. Push notifications cannot be enabled. Please generate a VAPID key in your Firebase project settings (Cloud Messaging tab) and add it to your `.env.local` file.");
-      return false;
+      throw new Error("VAPID key is not configured.");
   }
   
   const supported = await isSupported();
   if (!supported) {
     console.error("[PUSH NOTIFICATION ERROR] Push notifications are not supported in this browser.");
-    return false;
+    throw new Error("Push notifications are not supported in this browser.");
   }
 
   try {
@@ -49,16 +50,16 @@ export async function enablePushNotifications(
       });
       return true;
     } else {
+      // This case occurs if the user closes the permission prompt without making a choice.
+      // The browser API itself doesn't distinguish this from 'denied' easily,
+      // so we'll treat it as a failure to get a token.
       console.log('[PUSH NOTIFICATION INFO] No registration token available. Permission was not granted.');
-      return false;
+      throw new Error("Permission not granted.");
     }
   } catch (err: any) {
-    if (err.code === 'messaging/permission-blocked') {
-        console.log('[PUSH NOTIFICATION INFO] Permission was denied by the user.');
-    } else {
-        console.error('[PUSH NOTIFICATION ERROR] An unexpected error occurred while retrieving token.', err);
-    }
-    return false;
+    // Log the original error and then re-throw it for the caller to handle.
+    console.error('[PUSH NOTIFICATION ERROR] An error occurred while retrieving token.', err);
+    throw err;
   }
 }
 
@@ -102,3 +103,5 @@ export async function disablePushNotifications(
         return false;
     }
 }
+
+    

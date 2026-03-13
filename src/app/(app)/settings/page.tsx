@@ -63,7 +63,6 @@ function PushNotificationManager() {
     const { firebaseApp, firestore } = useFirebase();
     const { toast } = useToast();
     
-    const [isPushEnabled, setIsPushEnabled] = useState(false);
     const [permission, setPermission] = useState<NotificationPermission>('default');
     const [isProcessing, setIsProcessing] = useState(false);
 
@@ -76,15 +75,36 @@ function PushNotificationManager() {
     const handleEnablePush = async () => {
         if (!user || !firebaseApp || !firestore) return;
         setIsProcessing(true);
-        const success = await enablePushNotifications(firebaseApp, firestore, user);
-        if (success) {
+        try {
+            await enablePushNotifications(firebaseApp, firestore, user);
             toast({ title: "Push Notifications Enabled", description: "You will now receive notifications on this device."});
             setPermission('granted');
-        } else {
-            toast({ title: "Permission Denied", description: "You have blocked push notifications. To enable them, please update your browser settings.", variant: "destructive"});
-            setPermission('denied');
+        } catch (err: any) {
+            console.error("[PUSH NOTIFICATION ERROR]", err);
+            if (err.code === 'messaging/token-subscribe-failed') {
+                toast({
+                    title: "Action Required: Enable API",
+                    description: "A one-time setup is required. Please enable the 'FCM Registration API' in your Google Cloud project and try again.",
+                    variant: "destructive",
+                    duration: 10000,
+                });
+            } else if (err.code === 'messaging/permission-blocked' || err.message === 'Permission not granted.') {
+                toast({ 
+                    title: "Permission Denied", 
+                    description: "You have blocked push notifications. To enable them, please update your browser settings.", 
+                    variant: "destructive"
+                });
+                setPermission('denied');
+            } else {
+                toast({
+                    title: "Error Enabling Notifications",
+                    description: err.message || "An unexpected error occurred.",
+                    variant: "destructive",
+                });
+            }
+        } finally {
+            setIsProcessing(false);
         }
-        setIsProcessing(false);
     };
 
     const handleDisablePush = async () => {
@@ -381,5 +401,7 @@ export default function SettingsPage() {
     </>
   );
 }
+
+    
 
     
