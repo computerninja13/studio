@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/select";
 import { Bell, Trash2, Newspaper, Calendar, Megaphone, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { useUser, type User } from "@/context/user-context";
+import { useUser, useUserDispatch, type User } from "@/context/user-context";
 import { useFirebase } from "@/firebase";
 import { enablePushNotifications, disablePushNotifications } from "@/firebase/fcm";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -420,5 +420,4 @@ export default function SettingsPage() {
     </>
   );
 }
-
     
