@@ -19,7 +19,8 @@ export async function POST(req: NextRequest) {
 
     const { data, error } = await resend.emails.send({
       from: `Silver Lake Portal <${fromEmail}>`,
-      to,
+      to: fromEmail, // Send the primary email to the sender.
+      bcc: to, // Put all subscribers in the BCC field to send one email.
       subject,
       html: processedHtml,
     });
