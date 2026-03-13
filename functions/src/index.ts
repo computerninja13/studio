@@ -22,10 +22,15 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
       const alertTitle = afterData.title;
       const alertDescription = afterData.description;
 
-      // 1. Get all ADMIN users and their tokens for testing
-      const usersSnapshot = await db.collection("users").where("role", "==", "admin").get();
+      // 1. Get all admin users who are subscribed to alerts for testing.
+      // This allows admins to test notifications without sending to all residents.
+      const usersSnapshot = await db.collection("users")
+          .where("role", "==", "admin")
+          .where("subscriptions.alerts", "==", true)
+          .get();
+        
       if (usersSnapshot.empty) {
-        logger.log("No admin users found to send notifications to.");
+        logger.log("No admin users subscribed to alerts were found.");
         return;
       }
 
@@ -43,7 +48,7 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
       });
 
       if (allTokens.length === 0) {
-        logger.log("No push notification tokens found among admin users.");
+        logger.log("No push notification tokens found among admin users subscribed to alerts.");
         return;
       }
       
@@ -69,7 +74,7 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
         },
       };
 
-      logger.log(`Sending notification to ${uniqueTokens.length} admin tokens.`);
+      logger.log(`Sending notification to ${uniqueTokens.length} admin users for testing.`);
 
       // 3. Send the notification
       const response = await messaging.sendMulticast(message);
@@ -111,3 +116,4 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
       await Promise.all(tokensToRemove);
     }
   });
+
