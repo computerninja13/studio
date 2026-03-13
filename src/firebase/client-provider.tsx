@@ -16,14 +16,12 @@ export function FirebaseClientProvider({ children }: FirebaseClientProviderProps
 
   useEffect(() => {
     // The service worker MUST be registered as a module to use ES imports.
-    // The NODE_ENV check has been removed to ensure this runs in all environments
-    // for consistent behavior and debugging.
     if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
       navigator.serviceWorker
         .register('/firebase-messaging-sw.js', { type: 'module' })
         .then((registration) => {
           console.log('[App] Service Worker registered successfully with scope: ', registration.scope);
-          // Force the service worker to update to the latest version on each load.
+          // Optional: Force the service worker to update to the latest version on each load.
           registration.update();
         })
         .catch((error) => {
