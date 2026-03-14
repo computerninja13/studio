@@ -18,20 +18,20 @@ export function FirebaseClientProvider({ children }: FirebaseClientProviderProps
     const registerServiceWorker = async () => {
       if ('serviceWorker' in navigator) {
         try {
+          // Point directly to the static file in the /public folder
           const serviceWorkerUrl = '/firebase-messaging-sw.js';
           console.log(`[App] Attempting to register service worker from: ${serviceWorkerUrl}`);
 
-          // Unregister any old service workers to ensure a clean state from previous attempts.
+          // Find and unregister any old or conflicting service workers
           const registrations = await navigator.serviceWorker.getRegistrations();
           for (const registration of registrations) {
             await registration.unregister();
             console.log('[App] Unregistered old service worker:', registration.scope);
           }
           
-          // Register the new service worker directly from the public folder.
+          // Register the new service worker
           const registration = await navigator.serviceWorker.register(serviceWorkerUrl, {
             scope: '/', // The scope must match the location of the SW file.
-            type: 'module',
           });
           
           console.log('[App] Service Worker registered successfully with scope:', registration.scope);
@@ -42,7 +42,13 @@ export function FirebaseClientProvider({ children }: FirebaseClientProviderProps
       }
     };
 
-    registerServiceWorker();
+    // Ensure the page is fully loaded before registering
+    if (document.readyState === 'complete') {
+        registerServiceWorker();
+    } else {
+        window.addEventListener('load', registerServiceWorker);
+        return () => window.removeEventListener('load', registerServiceWorker);
+    }
   }, []);
 
   return (

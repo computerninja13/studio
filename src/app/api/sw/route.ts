@@ -1,3 +1,2 @@
-// This file has been deprecated and its logic moved to /api/firebase-messaging-sw/route.ts
-// Further deprecated in favor of a static /public/firebase-messaging-sw.js file.
+// This file is deprecated. The service worker is now served from the /public directory.
 export {};
