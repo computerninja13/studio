@@ -17,40 +17,18 @@ export function FirebaseClientProvider({ children }: FirebaseClientProviderProps
   useEffect(() => {
     // This effect runs once on the client after the component mounts.
     if ('serviceWorker' in navigator) {
-      const handleLoad = async () => {
-        try {
-          // Aggressive Cleanup: Unregister ALL existing service workers to ensure a clean state.
-          const registrations = await navigator.serviceWorker.getRegistrations();
-          if (registrations.length) {
-            console.log(`[App] Unregistering ${registrations.length} old service worker(s).`);
-            for (const registration of registrations) {
-              await registration.unregister();
-            }
-            console.log('[App] All old service workers unregistered.');
-          }
-          
-          // Register the single, correct service worker.
-          const serviceWorkerUrl = '/firebase-messaging-sw.js';
-          console.log(`[App] Attempting to register new service worker: ${serviceWorkerUrl}`);
-          
-          const registration = await navigator.serviceWorker.register(serviceWorkerUrl, {
-            scope: '/', // Use the root scope for full coverage
+      // Use the standard 'load' event to register the service worker
+      // after the page has finished loading.
+      window.addEventListener('load', () => {
+        navigator.serviceWorker
+          .register('/firebase-messaging-sw.js')
+          .then((registration) => {
+            console.log('Service Worker registered successfully with scope: ', registration.scope);
+          })
+          .catch((error) => {
+            console.error('Service Worker registration failed: ', error);
           });
-
-          console.log('[App] New Service Worker registered successfully with scope:', registration.scope);
-
-        } catch (err) {
-          console.error('[App] Service Worker registration failed:', err);
-        }
-      };
-
-      // We want to ensure the page is fully loaded before running this logic.
-      if (document.readyState === 'complete') {
-        handleLoad();
-      } else {
-        window.addEventListener('load', handleLoad);
-        return () => window.removeEventListener('load', handleLoad);
-      }
+      });
     }
   }, []);
 
