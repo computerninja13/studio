@@ -14,15 +14,16 @@ export const sendTestPush = onCall({ cors: true }, async (request) => {
     const token = request.data.token;
     if (!token) {
         logger.error("No token provided in the request.");
-        // Use HttpsError to send a structured error back to the client. This is the correct way.
         throw new HttpsError('invalid-argument', "The function must be called with a 'token' argument.");
     }
 
     logger.log(`Received request to send test push to token: ${token}`);
 
+    // Switched from a 'notification' payload to a 'data' payload.
+    // This gives the client-side service worker full control over displaying the notification.
     const message = {
         token: token,
-        notification: {
+        data: {
             title: "Test Notification",
             body: "This is a test push notification from your application.",
         },
@@ -37,8 +38,6 @@ export const sendTestPush = onCall({ cors: true }, async (request) => {
         return { success: true, response: response };
     } catch (error: any) {
         logger.error("Error sending test message:", error);
-        // Throw a structured HttpsError. The client SDK will catch this and expose it in the catch block.
-        // This prevents the function from crashing and causing a CORS error.
         throw new HttpsError('unknown', error.message, { code: error.code });
     }
 });
@@ -64,7 +63,6 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
 
         logger.log(`Alert "${alertTitle}" approved. Querying for subscribed users.`);
         
-        // 1. Get all approved users who have notifications enabled.
         const usersSnapshot = await db.collection("users")
             .where('approved', '==', true)
             .get();
@@ -75,9 +73,8 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
         }
 
         const tokensToSend: string[] = [];
-        const tokenOwnerMap = new Map<string, string>(); // Map token to userId for cleanup
+        const tokenOwnerMap = new Map<string, string>();
 
-        // 2. Filter users in code
         usersSnapshot.forEach((userDoc) => {
             const user = userDoc.data();
             const userId = userDoc.id;
@@ -115,9 +112,10 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
         logger.log(`Attempting to send push notification to ${uniqueTokens.length} unique tokens individually.`);
 
         const sendPromises = uniqueTokens.map(token => {
+            // Switched from a 'notification' payload to a 'data' payload.
             const message: admin.messaging.Message = {
                 token: token,
-                notification: {
+                data: {
                     title: `New Alert: ${alertTitle}`,
                     body: alertDescription,
                 },
@@ -126,12 +124,10 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
                     fcmOptions: { link: `${appUrl}/alerts` },
                 },
             };
-            // Return the promise from messaging.send()
             return messaging.send(message);
         });
 
         try {
-            // Use Promise.allSettled to wait for all sends to complete, regardless of success or failure
             const results = await Promise.allSettled(sendPromises);
 
             let successCount = 0;
@@ -143,7 +139,6 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
                     successCount++;
                     logger.log(`Successfully sent message to token: ${token.substring(0, 20)}...`);
                 } else {
-                    // result.status is 'rejected'
                     const error = result.reason;
                     logger.error(`Failed to send to token ${token.substring(0, 20)}...:`, error);
 
