@@ -1,3 +1,4 @@
+
 {
   "name": "functions",
   "description": "Cloud Functions for Firebase",
@@ -16,7 +17,8 @@
   "main": "lib/index.js",
   "dependencies": {
     "firebase-admin": "^12.1.1",
-    "firebase-functions": "^5.0.1"
+    "firebase-functions": "^5.0.1",
+    "resend": "^3.2.0"
   },
   "devDependencies": {
     "@typescript-eslint/eslint-plugin": "^5.12.0",
@@ -28,3 +30,5 @@
   },
   "private": true
 }
+
+    

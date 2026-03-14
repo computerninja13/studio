@@ -14,10 +14,12 @@ import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 import { Bell, Trash2, Newspaper, Calendar, Megaphone, Loader2, Info, Mail } from "lucide-react";
 import { useFirebase } from "@/firebase";
 import { getMessaging, getToken, deleteToken, isSupported } from 'firebase/messaging';
 import { doc, updateDoc, arrayUnion, arrayRemove } from 'firebase/firestore';
+import { Separator } from "@/components/ui/separator";
 
 
 function SettingsSkeleton() {
@@ -25,23 +27,33 @@ function SettingsSkeleton() {
     <div className="max-w-2xl mx-auto space-y-8">
         <Card>
           <CardHeader>
-            <CardTitle>Notifications</CardTitle>
-            <CardDescription>
-              Manage how you receive notifications from the Silver Lake Portal.
-            </CardDescription>
+            <Skeleton className="h-8 w-64" />
+            <Skeleton className="h-4 w-full max-w-sm" />
           </CardHeader>
           <CardContent className="space-y-6">
-             <div className="flex items-center justify-between p-4 rounded-lg border">
-                <div className="flex items-center gap-3">
-                    <Bell className="w-5 h-5 text-muted-foreground" />
-                    <div>
-                    <p className="font-medium">Push Notifications</p>
-                    <p className="text-sm text-muted-foreground">
-                        Receive real-time alerts on this device.
-                    </p>
+             <div className="space-y-4 p-4 rounded-lg border">
+                <div className="flex items-start justify-between gap-4">
+                    <div className="space-y-1">
+                        <Skeleton className="h-5 w-32" />
+                        <Skeleton className="h-4 w-48" />
                     </div>
+                    <Skeleton className="h-6 w-11 rounded-full" />
                 </div>
-                <Switch disabled />
+            </div>
+            <div className="space-y-4 p-4 rounded-lg border">
+                <div className="flex items-start justify-between gap-4">
+                    <div className="space-y-1">
+                        <Skeleton className="h-5 w-36" />
+                        <Skeleton className="h-4 w-40" />
+                    </div>
+                    <Skeleton className="h-6 w-11 rounded-full" />
+                </div>
+                <Skeleton className="h-px w-full" />
+                <div className="space-y-4 pl-9">
+                    <Skeleton className="h-6 w-full" />
+                    <Skeleton className="h-6 w-full" />
+                    <Skeleton className="h-6 w-full" />
+                </div>
             </div>
           </CardContent>
         </Card>
@@ -225,111 +237,99 @@ export default function SettingsPage() {
       <div className="max-w-2xl mx-auto space-y-8">
         <Card>
           <CardHeader>
-            <CardTitle>Notifications</CardTitle>
+            <CardTitle>Notification Settings</CardTitle>
             <CardDescription>
               Manage how you receive notifications from the Silver Lake Portal.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-             <div className="flex items-center justify-between p-4 rounded-lg border">
-              <div className="flex items-center gap-3">
-                <Bell className="w-5 h-5 text-muted-foreground" />
-                <div>
-                  <p className="font-medium">Push Notifications</p>
-                  <p className="text-sm text-muted-foreground">
-                    Receive real-time alerts on this device.
-                  </p>
+          <CardContent className="space-y-6">
+            {/* Push Notification Section */}
+            <div className="space-y-2 p-4 rounded-lg border">
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <Bell className="w-5 h-5 text-muted-foreground mt-1" />
+                  <div>
+                    <p className="font-medium">Push Notifications</p>
+                    <p className="text-sm text-muted-foreground">Receive real-time alerts on this device.</p>
+                  </div>
                 </div>
+                {isClientSupported ? (
+                  <Switch
+                    checked={isPushEnabled}
+                    disabled={isToggling || permission === 'denied'}
+                    onCheckedChange={handlePushToggle}
+                  />
+                ) : (
+                  <p className="text-sm text-muted-foreground">Not supported on this browser</p>
+                )}
               </div>
-              {isClientSupported ? (
-                <Switch
-                  checked={isPushEnabled}
-                  disabled={isToggling || permission === 'denied'}
-                  onCheckedChange={handlePushToggle}
-                />
-              ) : (
-                 <p className="text-sm text-muted-foreground">Not supported on this browser</p>
+              {permission === 'denied' && (
+                <div className="pl-9 text-sm text-muted-foreground">
+                    You have blocked notifications. To enable them, please go into your browser settings for this site.
+                </div>
               )}
             </div>
-             {permission === 'denied' && (
-              <div className="px-4 pb-2">
-                <p className="text-sm text-muted-foreground">You have blocked notifications. To enable them, you must go into your browser's site settings and grant permission.</p>
+
+            {/* Email Notification Section */}
+            <div className="space-y-4 p-4 rounded-lg border">
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <Mail className="w-5 h-5 text-muted-foreground mt-1" />
+                  <div>
+                    <p className="font-medium">Email Notifications</p>
+                    <p className="text-sm text-muted-foreground">Receive updates via email.</p>
+                  </div>
+                </div>
+                <Switch
+                  checked={user.notifications.emailNotifications}
+                  onCheckedChange={(checked) => handleNotificationChange('emailNotifications', checked)}
+                />
               </div>
-            )}
-            <div className="flex items-center justify-between p-4 rounded-lg border">
-              <div className="flex items-center gap-3">
-                <Mail className="w-5 h-5 text-muted-foreground" />
-                <div>
-                  <p className="font-medium">Email Notifications</p>
-                  <p className="text-sm text-muted-foreground">
-                    Receive general updates via email.
-                  </p>
+
+              <div className="pl-9">
+                <Separator />
+              </div>
+
+              <div className="space-y-4 pl-9">
+                <p className="text-sm font-medium text-muted-foreground">Email me about:</p>
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="sub-newsletters" className="flex items-center gap-2 font-normal cursor-pointer">
+                    <Newspaper className="w-4 h-4" />
+                    Newsletters
+                  </Label>
+                  <Switch
+                    id="sub-newsletters"
+                    checked={user.subscriptions.newsletters}
+                    onCheckedChange={(checked) => handleSubscriptionChange('newsletters', checked)}
+                    disabled={!user.notifications.emailNotifications}
+                  />
+                </div>
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="sub-events" className="flex items-center gap-2 font-normal cursor-pointer">
+                    <Calendar className="w-4 h-4" />
+                    Event Announcements
+                  </Label>
+                  <Switch
+                    id="sub-events"
+                    checked={user.subscriptions.events}
+                    onCheckedChange={(checked) => handleSubscriptionChange('events', checked)}
+                    disabled={!user.notifications.emailNotifications}
+                  />
+                </div>
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="sub-alerts" className="flex items-center gap-2 font-normal cursor-pointer">
+                    <Megaphone className="w-4 h-4" />
+                    Neighborhood Alerts
+                  </Label>
+                  <Switch
+                    id="sub-alerts"
+                    checked={user.subscriptions.alerts}
+                    onCheckedChange={(checked) => handleSubscriptionChange('alerts', checked)}
+                    disabled={!user.notifications.emailNotifications}
+                  />
                 </div>
               </div>
-              <Switch
-                checked={user.notifications.emailNotifications}
-                onCheckedChange={(checked) => handleNotificationChange('emailNotifications', checked)}
-              />
             </div>
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardHeader>
-            <CardTitle>Email Subscriptions</CardTitle>
-            <CardDescription>
-              Choose which types of announcement emails you want to receive.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-2">
-              <div className="flex items-center justify-between p-4 rounded-lg border">
-                <div className="flex items-center gap-3">
-                  <Newspaper className="w-5 h-5 text-muted-foreground" />
-                  <div>
-                    <p className="font-medium">Newsletters</p>
-                    <p className="text-sm text-muted-foreground">
-                      Receive periodic newsletters with community news.
-                    </p>
-                  </div>
-                </div>
-                <Switch
-                  checked={user.subscriptions.newsletters}
-                  onCheckedChange={(checked) => handleSubscriptionChange('newsletters', checked)}
-                  disabled={!user.notifications.emailNotifications}
-                />
-              </div>
-               <div className="flex items-center justify-between p-4 rounded-lg border">
-                <div className="flex items-center gap-3">
-                  <Calendar className="w-5 h-5 text-muted-foreground" />
-                  <div>
-                    <p className="font-medium">Event Announcements</p>
-                    <p className="text-sm text-muted-foreground">
-                      Get notified about upcoming neighborhood events.
-                    </p>
-                  </div>
-                </div>
-                <Switch
-                  checked={user.subscriptions.events}
-                  onCheckedChange={(checked) => handleSubscriptionChange('events', checked)}
-                  disabled={!user.notifications.emailNotifications}
-                />
-              </div>
-               <div className="flex items-center justify-between p-4 rounded-lg border">
-                <div className="flex items-center gap-3">
-                  <Megaphone className="w-5 h-5 text-muted-foreground" />
-                  <div>
-                    <p className="font-medium">Neighborhood Alerts</p>
-                    <p className="text-sm text-muted-foreground">
-                      Receive important alerts (e.g., lost pets, safety).
-                    </p>
-                  </div>
-                </div>
-                <Switch
-                  checked={user.subscriptions.alerts}
-                  onCheckedChange={(checked) => handleSubscriptionChange('alerts', checked)}
-                  disabled={!user.notifications.emailNotifications}
-                />
-              </div>
           </CardContent>
         </Card>
 
@@ -400,3 +400,5 @@ export default function SettingsPage() {
     </>
   );
 }
+
+    
