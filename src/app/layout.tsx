@@ -9,6 +9,7 @@ import { Suspense } from 'react';
 
 
 export const metadata: Metadata = {
+  manifest: '/manifest.json',
   title: 'Silver Lake Portal',
   description: 'Your neighborhood, connected.',
   appleWebApp: {
