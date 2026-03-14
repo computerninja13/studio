@@ -1,13 +1,8 @@
+// These scripts are available on the Firebase CDN.
+// See: https://firebase.google.com/docs/web/setup#access-firebase-in-your-app
+importScripts('https://www.gstatic.com/firebasejs/11.9.0/firebase-app-compat.js');
+importScripts('https://www.gstatic.com/firebasejs/11.9.0/firebase-messaging-compat.js');
 
-// This file is required to handle push notifications in the background.
-
-// Import the Firebase app and messaging libraries.
-// The "compat" versions are used for the modular SDK to work in a service worker.
-import { initializeApp } from "firebase/app";
-import { getMessaging, onBackgroundMessage } from "firebase/messaging/sw";
-
-// Your web app's Firebase configuration, pulled from your main app's config.
-// It is safe to expose this, as security is enforced by your Security Rules.
 const firebaseConfig = {
   "projectId": "studio-2619566836-c0e28",
   "appId": "1:811014006876:web:418af0123206d8e4fa1e99",
@@ -18,26 +13,26 @@ const firebaseConfig = {
   "messagingSenderId": "811014006876"
 };
 
-// Initialize the Firebase app in the service worker.
-const firebaseApp = initializeApp(firebaseConfig);
-console.log("[SW] Firebase initialized.");
+// Initialize the Firebase app in the service worker
+firebase.initializeApp(firebaseConfig);
 
 // Retrieve an instance of Firebase Messaging so that it can handle background messages.
-const messaging = getMessaging(firebaseApp);
-console.log("[SW] Firebase Messaging instance retrieved.");
+const messaging = firebase.messaging();
 
-// This is the handler for when a push notification is received and the
-// app is in the background (or closed).
-onBackgroundMessage(messaging, (payload) => {
-  console.log('[SW] Received background message: ', payload);
+console.log("[SW] Firebase initialized.");
 
-  // Customize the notification here
+// If you would like to customize notifications that are received in the
+// background (Web app is closed or not in browser focus) then you should
+// implement this optional method.
+messaging.onBackgroundMessage(function(payload) {
+  console.log('[SW] Received background message ', payload);
+  
+  // Customize notification here
   const notificationTitle = payload.notification.title;
   const notificationOptions = {
     body: payload.notification.body,
-    icon: '/logo.svg' // You can use a public URL for your app's icon
+    icon: '/logo.svg' // Ensure you have a logo file at this path in your public folder
   };
 
-  // The service worker's registration object has a 'showNotification' method.
   self.registration.showNotification(notificationTitle, notificationOptions);
 });
