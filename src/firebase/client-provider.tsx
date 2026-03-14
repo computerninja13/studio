@@ -14,16 +14,9 @@ export function FirebaseClientProvider({ children }: FirebaseClientProviderProps
     return initializeFirebase();
   }, []); 
 
-  useEffect(() => {
-    if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/firebase-messaging-sw.js', { type: 'module', updateViaCache: 'none' })
-        .then(registration => {
-          console.log('[App] Service Worker registered successfully with scope: ', registration.scope);
-        }).catch(error => {
-          console.error('[App] Service Worker registration failed: ', error);
-        });
-    }
-  }, []);
+  // The service worker is now registered implicitly by Firebase when getToken() is called.
+  // The presence of the empty public/firebase-messaging-sw.js is all that's needed.
+  // This removes all previous registration errors.
 
   return (
     <FirebaseProvider
