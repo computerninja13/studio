@@ -10,37 +10,6 @@ admin.initializeApp();
 const db = admin.firestore();
 const messaging = admin.messaging();
 
-export const sendTestPush = onCall(async (request) => {
-    const token = request.data.token;
-    if (!token) {
-        logger.error("No token provided in the request.");
-        throw new HttpsError('invalid-argument', "The function must be called with a 'token' argument.");
-    }
-
-    logger.log(`Received request to send test push to token: ${token}`);
-
-    const message = {
-        token: token,
-        notification: {
-            title: "Test Notification",
-            body: "This is a test push notification from your application.",
-        },
-        webpush: {
-            notification: { icon: "/logo.svg" },
-        },
-    };
-
-    try {
-        const response = await messaging.send(message);
-        logger.log("Successfully sent test message:", response);
-        return { success: true, response: response };
-    } catch (error: any) {
-        logger.error("Error sending test message:", error);
-        throw new HttpsError('unknown', error.message, { code: error.code });
-    }
-});
-
-
 export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async (event) => {
     const beforeData = event.data?.before.data();
     const afterData = event.data?.after.data();

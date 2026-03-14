@@ -14,9 +14,10 @@ import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { Bell, Trash2, Newspaper, Calendar, Megaphone, Loader2, Info, Mail } from "lucide-react";
+import { Bell, Trash2, Newspaper, Calendar, Megaphone, Loader2, Info, Mail, ServerOff } from "lucide-react";
 import { useFirebase } from "@/firebase";
-import { enablePushNotifications, disablePushNotifications } from "@/firebase/fcm";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+
 
 function SettingsSkeleton() {
   return (
@@ -45,73 +46,6 @@ function SettingsSkeleton() {
         </Card>
     </div>
   )
-}
-
-function PushNotificationManager() {
-    const { firebaseApp, firestore } = useFirebase();
-    const { user } = useUser();
-    const { toast } = useToast();
-    
-    const [permission, setPermission] = useState<NotificationPermission>('default');
-    const [isProcessing, setIsProcessing] = useState(false);
-    
-    useEffect(() => {
-        if (typeof window !== 'undefined' && 'Notification' in window) {
-            setPermission(Notification.permission);
-        }
-    }, []);
-
-    const handlePushToggle = async (enabled: boolean) => {
-        if (!firebaseApp || !firestore || !user) return;
-        
-        setIsProcessing(true);
-        try {
-            if (enabled) {
-                const success = await enablePushNotifications(firebaseApp, firestore, user);
-                if (success) {
-                    toast({ title: "Push Notifications Enabled", description: "You will now receive alerts on this device." });
-                    setPermission('granted');
-                }
-            } else {
-                const success = await disablePushNotifications(firebaseApp, firestore, user);
-                if (success) {
-                    toast({ title: "Push Notifications Disabled", description: "You will no longer receive alerts on this device." });
-                     // Manually set to default to re-prompt if needed, as browser might not update immediately
-                    setPermission('default');
-                }
-            }
-        } catch (error: any) {
-            console.error(error);
-            toast({
-              title: "Update Failed",
-              description: error.message || "Could not update push notification settings.",
-              variant: "destructive"
-            });
-        } finally {
-            setIsProcessing(false);
-        }
-    };
-    
-    const isChecked = permission === 'granted';
-
-    return (
-        <div className="flex items-center justify-between p-4 rounded-lg border">
-            <div className="flex items-center gap-3">
-            <Bell className="w-5 h-5 text-muted-foreground" />
-            <div>
-                <p className="font-medium">Push Notifications</p>
-                <p className="text-sm text-muted-foreground">
-                {permission === 'denied' ? "You have blocked notifications." : "Receive real-time alerts on this device."}
-                </p>
-            </div>
-            </div>
-            <Switch
-                checked={isChecked}
-                onCheckedChange={handlePushToggle}
-                disabled={permission === 'denied' || isProcessing}
-            />
-        </div>
-    )
 }
 
 export default function SettingsPage() {
@@ -195,7 +129,13 @@ export default function SettingsPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <PushNotificationManager />
+             <Alert variant="destructive">
+                <ServerOff className="h-4 w-4" />
+                <AlertTitle>Push Notifications Unavailable</AlertTitle>
+                <AlertDescription>
+                   This feature is currently under maintenance due to a server configuration issue. We are working to resolve this and will enable it as soon as possible.
+                </AlertDescription>
+            </Alert>
             <div className="flex items-center justify-between p-4 rounded-lg border">
               <div className="flex items-center gap-3">
                 <Mail className="w-5 h-5 text-muted-foreground" />
