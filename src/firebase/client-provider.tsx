@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useMemo, type ReactNode, useEffect } from 'react';
@@ -15,9 +16,18 @@ export function FirebaseClientProvider({ children }: FirebaseClientProviderProps
 
   useEffect(() => {
     if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-        navigator.serviceWorker.register('/firebase-messaging-sw.js', { type: 'module', updateViaCache: 'none' })
+      // Unregister any existing service workers to ensure a clean state
+      navigator.serviceWorker.getRegistrations().then(function(registrations) {
+        for(let registration of registrations) {
+          registration.unregister();
+          console.log('[App] Unregistered old service worker:', registration);
+        }
+      });
+      
+      // Register the new service worker from our API route
+      navigator.serviceWorker.register('/api/sw', { scope: '/', type: 'module' })
         .then((registration) => {
-            console.log('[App] Service Worker registered successfully with scope: ', registration.scope);
+            console.log('[App] Service Worker registered successfully from /api/sw with scope: ', registration.scope);
         }).catch((err) => {
             console.error('[App] Service Worker registration failed: ', err);
         });

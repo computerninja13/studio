@@ -57,13 +57,22 @@ export default function AdminPushTestPage() {
       return;
     }
 
+    const vapidKey = process.env.NEXT_PUBLIC_FCM_VAPID_KEY;
+    if (!vapidKey || vapidKey === 'YOUR_VAPID_KEY_HERE') {
+        addLog("Error encountered: VAPID key not configured in .env file.");
+        addLog("Please add NEXT_PUBLIC_FCM_VAPID_KEY to your .env file.");
+        setIsTesting(false);
+        toast({ title: "Configuration Error", description: "VAPID key is missing.", variant: "destructive" });
+        return;
+    }
+
     try {
       addLog("Getting messaging service...");
       const messaging = getMessaging(firebaseApp);
       addLog("Messaging service obtained.");
       
       addLog("Getting FCM token (this will request permission if needed)...");
-      const currentToken = await getToken(messaging, { vapidKey: "YOUR_VAPID_KEY_HERE" });
+      const currentToken = await getToken(messaging, { vapidKey });
 
       if (currentToken) {
         addLog(`FCM Token obtained: ${currentToken.substring(0, 20)}...`);

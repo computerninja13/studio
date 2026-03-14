@@ -74,16 +74,21 @@ export default function SettingsPage() {
 
   const getFCMToken = useCallback(async () => {
     if (!firebaseApp || !isClientSupported) return null;
+    const vapidKey = process.env.NEXT_PUBLIC_FCM_VAPID_KEY;
+    if (!vapidKey || vapidKey === 'YOUR_VAPID_KEY_HERE') {
+        console.error("VAPID key is not configured in .env.local");
+        toast({ title: "Configuration Error", description: "Push notification VAPID key is missing.", variant: "destructive"});
+        return null;
+    }
     try {
       const messaging = getMessaging(firebaseApp);
-      // NOTE: You need to provide your VAPID key here
-      const token = await getToken(messaging, { vapidKey: 'YOUR_VAPID_KEY_HERE' });
+      const token = await getToken(messaging, { vapidKey: vapidKey });
       return token;
     } catch (error) {
       console.error('An error occurred while retrieving token. ', error);
       return null;
     }
-  }, [firebaseApp, isClientSupported]);
+  }, [firebaseApp, isClientSupported, toast]);
 
 
   useEffect(() => {
