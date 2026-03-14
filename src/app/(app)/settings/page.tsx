@@ -74,7 +74,7 @@ export default function SettingsPage() {
 
   const getFCMToken = useCallback(async () => {
     if (!firebaseApp || !isClientSupported) return null;
-    const vapidKey = process.env.NEXT_PUBLIC_FCM_VAPID_KEY;
+    const vapidKey = process.env.NEXT_PUBLIC_VAPID_KEY;
     if (!vapidKey || vapidKey === 'YOUR_VAPID_KEY_HERE') {
         console.error("VAPID key is not configured in .env file");
         toast({ title: "Configuration Error", description: "Push notification VAPID key is missing.", variant: "destructive"});

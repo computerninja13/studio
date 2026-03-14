@@ -57,10 +57,10 @@ export default function AdminPushTestPage() {
       return;
     }
 
-    const vapidKey = process.env.NEXT_PUBLIC_FCM_VAPID_KEY;
+    const vapidKey = process.env.NEXT_PUBLIC_VAPID_KEY;
     if (!vapidKey || vapidKey === 'YOUR_VAPID_KEY_HERE') {
         addLog("Error encountered: VAPID key not configured in .env file.");
-        addLog("Please add NEXT_PUBLIC_FCM_VAPID_KEY to your .env file.");
+        addLog("Please add NEXT_PUBLIC_VAPID_KEY to your .env file.");
         setIsTesting(false);
         toast({ title: "Configuration Error", description: "VAPID key is missing.", variant: "destructive" });
         return;
