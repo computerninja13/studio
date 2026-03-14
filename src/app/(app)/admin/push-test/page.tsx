@@ -8,9 +8,13 @@ import { Loader2, Send } from 'lucide-react';
 import { useFirebase } from '@/firebase';
 import { getMessaging, getToken } from 'firebase/messaging';
 import { getFunctions, httpsCallable } from 'firebase/functions';
+import { useUser } from '@/context/user-context';
+import { doc, updateDoc, arrayUnion } from 'firebase/firestore';
+
 
 export default function AdminPushTestPage() {
-  const { firebaseApp } = useFirebase();
+  const { firebaseApp, firestore } = useFirebase();
+  const { user } = useUser();
   const [log, setLog] = useState<string[]>([]);
   const [isTesting, setIsTesting] = useState(false);
 
@@ -24,8 +28,8 @@ export default function AdminPushTestPage() {
     setLog([]);
     appendLog('Starting push notification test...');
 
-    if (!firebaseApp) {
-        appendLog('Error: Firebase App not available.');
+    if (!firebaseApp || !firestore || !user) {
+        appendLog('Error: Firebase App, Firestore, or User not available.');
         setIsTesting(false);
         return;
     }
@@ -39,13 +43,18 @@ export default function AdminPushTestPage() {
       
       const VAPID_KEY = process.env.NEXT_PUBLIC_VAPID_KEY;
       if (!VAPID_KEY) {
-        throw new Error("VAPID key is not configured.");
+        throw new Error("VAPID key is not configured in environment variables (NEXT_PUBLIC_VAPID_KEY).");
       }
       
       const currentToken = await getToken(messaging, { vapidKey: VAPID_KEY });
 
       if (currentToken) {
-        appendLog(`FCM Token obtained: ...${currentToken.slice(-10)}`);
+        appendLog(`FCM Token obtained: ...${currentToken.slice(-20)}`);
+
+        appendLog('Saving token to user profile...');
+        const userDocRef = doc(firestore, 'users', user.id);
+        await updateDoc(userDocRef, { fcmTokens: arrayUnion(currentToken) });
+        appendLog('Token saved successfully.');
         
         appendLog('Calling "sendTestPush" cloud function...');
         const functions = getFunctions(firebaseApp);
@@ -54,7 +63,7 @@ export default function AdminPushTestPage() {
         
         appendLog(`Cloud function executed successfully. Response: ${JSON.stringify(result.data)}`);
       } else {
-        appendLog('No registration token available. Permission may have been denied.');
+        appendLog('No registration token available. Permission may have been denied or blocked.');
       }
     } catch (error: any) {
       appendLog(`Error encountered: ${error.message}`);
@@ -63,7 +72,7 @@ export default function AdminPushTestPage() {
       appendLog('Test finished.');
       setIsTesting(false);
     }
-  }, [firebaseApp, appendLog]);
+  }, [firebaseApp, firestore, user, appendLog]);
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
@@ -72,7 +81,7 @@ export default function AdminPushTestPage() {
         <CardHeader>
           <CardTitle>Send a Test Notification</CardTitle>
           <CardDescription>
-            Click the button below to send a test push notification to your current browser. You may be prompted to grant notification permissions.
+            Click the button to request notification permission, save your device's token, and send a test push message.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -82,7 +91,7 @@ export default function AdminPushTestPage() {
             ) : (
               <Send className="mr-2 h-4 w-4" />
             )}
-            {isTesting ? 'Testing...' : 'Send Test Push'}
+            {isTesting ? 'Testing...' : 'Run Full Push Test'}
           </Button>
           <Card className="bg-muted">
             <CardHeader>
