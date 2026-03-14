@@ -16,33 +16,29 @@ export function FirebaseClientProvider({ children }: FirebaseClientProviderProps
 
   useEffect(() => {
     const registerServiceWorker = async () => {
-      if ('serviceWorker' in navigator) {
-        try {
-          // Point directly to the static file in the /public folder
-          const serviceWorkerUrl = '/firebase-messaging-sw.js';
-          console.log(`[App] Attempting to register service worker from: ${serviceWorkerUrl}`);
+        if ('serviceWorker' in navigator) {
+            // Check if a service worker is already active and controlling the page.
+            if (navigator.serviceWorker.controller) {
+                console.log('[App] Service Worker already in control. No action needed.');
+                return;
+            }
 
-          // Find and unregister any old or conflicting service workers
-          const registrations = await navigator.serviceWorker.getRegistrations();
-          for (const registration of registrations) {
-            await registration.unregister();
-            console.log('[App] Unregistered old service worker:', registration.scope);
-          }
-          
-          // Register the new service worker
-          const registration = await navigator.serviceWorker.register(serviceWorkerUrl, {
-            scope: '/', // The scope must match the location of the SW file.
-          });
-          
-          console.log('[App] Service Worker registered successfully with scope:', registration.scope);
+            try {
+                const serviceWorkerUrl = '/firebase-messaging-sw.js';
+                console.log(`[App] No active service worker found. Attempting to register: ${serviceWorkerUrl}`);
 
-        } catch (err) {
-          console.error('[App] Service Worker registration failed:', err);
+                const registration = await navigator.serviceWorker.register(serviceWorkerUrl, {
+                    scope: '/',
+                });
+
+                console.log('[App] Service Worker registered successfully with scope:', registration.scope);
+
+            } catch (err) {
+                console.error('[App] Service Worker registration failed:', err);
+            }
         }
-      }
     };
 
-    // Ensure the page is fully loaded before registering
     if (document.readyState === 'complete') {
         registerServiceWorker();
     } else {
