@@ -1,20 +1,22 @@
 
-
 import { onDocumentUpdated } from "firebase-functions/v2/firestore";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import * as logger from "firebase-functions/logger";
 import * as admin from "firebase-admin";
+import { Resend } from 'resend';
 
 admin.initializeApp();
 
 const db = admin.firestore();
 const messaging = admin.messaging();
+const resend = new Resend(process.env.RESEND_API_KEY);
+const fromEmail = process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev';
+
 
 export const sendTestPush = onCall({ cors: true }, async (request) => {
     const token = request.data.token;
     if (!token) {
         logger.error("No token provided in the request.");
-        // Use HttpsError to send a structured error back to the client. This is the correct way.
         throw new HttpsError('invalid-argument', "The function must be called with a 'token' argument.");
     }
 
@@ -22,12 +24,10 @@ export const sendTestPush = onCall({ cors: true }, async (request) => {
 
     const message = {
         token: token,
-        notification: {
+        data: {
             title: "Test Notification",
             body: "This is a test push notification from your application.",
-        },
-        webpush: {
-            notification: { icon: "/logo.svg" },
+            link: '/admin/push-test'
         },
     };
 
@@ -37,8 +37,6 @@ export const sendTestPush = onCall({ cors: true }, async (request) => {
         return { success: true, response: response };
     } catch (error: any) {
         logger.error("Error sending test message:", error);
-        // Throw a structured HttpsError. The client SDK will catch this and expose it in the catch block.
-        // This prevents the function from crashing and causing a CORS error.
         throw new HttpsError('unknown', error.message, { code: error.code });
     }
 });
@@ -61,10 +59,10 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
     if (beforeData.approved === false && afterData.approved === true) {
         const alertTitle = afterData.title;
         const alertDescription = afterData.description;
+        const alertId = event.params.alertId;
 
         logger.log(`Alert "${alertTitle}" approved. Querying for subscribed users.`);
         
-        // 1. Get all approved users who have notifications enabled.
         const usersSnapshot = await db.collection("users")
             .where('approved', '==', true)
             .get();
@@ -75,87 +73,115 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
         }
 
         const tokensToSend: string[] = [];
-        const tokenOwnerMap = new Map<string, string>(); // Map token to userId for cleanup
+        const tokenOwnerMap = new Map<string, string>();
+        const emailsToSend: string[] = [];
 
-        // 2. Filter users in code
         usersSnapshot.forEach((userDoc) => {
             const user = userDoc.data();
             const userId = userDoc.id;
             
-            logger.log("Processing user:", { userId, user });
-
             const isSubscribedToAlerts = user.subscriptions?.alerts === true;
-            const hasPushTokens = user.fcmTokens && Array.isArray(user.fcmTokens) && user.fcmTokens.length > 0;
 
-            if (isSubscribedToAlerts && hasPushTokens) {
-                logger.log(`-> User ${userId} is subscribed and has tokens. Adding to send list.`);
-                user.fcmTokens.forEach((token: string) => {
-                    tokensToSend.push(token);
-                    tokenOwnerMap.set(token, userId);
-                });
+            if (isSubscribedToAlerts) {
+                // Check for push notifications
+                const hasPushTokens = user.fcmTokens && Array.isArray(user.fcmTokens) && user.fcmTokens.length > 0;
+                if (hasPushTokens) {
+                    logger.log(`User ${userId} wants PUSH alerts. Adding tokens.`);
+                    user.fcmTokens.forEach((token: string) => {
+                        tokensToSend.push(token);
+                        tokenOwnerMap.set(token, userId);
+                    });
+                }
+
+                // Check for email notifications
+                const wantsEmail = user.notifications?.emailNotifications === true;
+                if (wantsEmail && user.email) {
+                    logger.log(`User ${userId} wants EMAIL alerts. Adding email.`);
+                    emailsToSend.push(user.email);
+                }
+
             } else {
-                 if (!isSubscribedToAlerts) {
-                    logger.log(`-> Skipping user ${userId}: Not subscribed to alerts.`);
-                }
-                if (!hasPushTokens) {
-                    logger.log(`-> Skipping user ${userId}: No push tokens found.`);
-                }
+                 logger.log(`Skipping user ${userId}: Not subscribed to alerts.`);
             }
         });
-
-        if (tokensToSend.length === 0) {
-            logger.log("Finished processing. No users with both alert subscriptions and push tokens were found.");
-            return;
-        }
         
-        const uniqueTokens = [...new Set(tokensToSend)];
-        const projectId = process.env.GCP_PROJECT || "studio-2619566836-c0e28";
-        const appUrl = `https://${projectId}.web.app`;
-        
-        const message: admin.messaging.MulticastMessage = {
-            tokens: uniqueTokens,
-            notification: {
-                title: `New Alert: ${alertTitle}`,
-                body: alertDescription,
-            },
-            webpush: {
-                notification: { icon: "/logo.svg" },
-                fcmOptions: { link: `${appUrl}/alerts` },
-            },
-        };
-        
-        logger.log(`Attempting to send push notification to ${uniqueTokens.length} unique tokens.`);
+        const appUrl = `https://${process.env.GCP_PROJECT || "studio-2619566836-c0e28"}.web.app`;
 
-        try {
-            const response = await messaging.sendMulticast(message);
-            
-            logger.log(`FCM response received: ${response.successCount} successes, ${response.failureCount} failures.`);
+        const pushPromise = (async () => {
+            if (tokensToSend.length > 0) {
+                const uniqueTokens = [...new Set(tokensToSend)];
+                logger.log(`Attempting to send push notification to ${uniqueTokens.length} unique tokens.`);
 
-            if (response.failureCount > 0) {
-                const tokensToRemove: Promise<any>[] = [];
-                response.responses.forEach((result, index) => {
-                    if (!result.success) {
-                        const error = result.error;
-                        logger.error(`Failed to send to token ${uniqueTokens[index]}:`, error);
-                        if (error && (error.code === "messaging/invalid-registration-token" || error.code === "messaging/registration-token-not-registered")) {
-                            const staleToken = uniqueTokens[index];
-                            const ownerId = tokenOwnerMap.get(staleToken);
-                            if (ownerId) {
-                                logger.log(`Queuing stale token for removal: ${staleToken} from user ${ownerId}`);
-                                tokensToRemove.push(
-                                    db.collection("users").doc(ownerId).update({
-                                        fcmTokens: admin.firestore.FieldValue.arrayRemove(staleToken),
-                                    })
-                                );
+                const message: admin.messaging.MulticastMessage = {
+                    tokens: uniqueTokens,
+                    data: {
+                        title: `New Alert: ${alertTitle}`,
+                        body: alertDescription,
+                        link: `/alerts/${alertId}`,
+                    },
+                };
+                
+                try {
+                    const response = await messaging.sendEachForMulticast(message);
+                    logger.log(`FCM response: ${response.successCount} successes, ${response.failureCount} failures.`);
+
+                    if (response.failureCount > 0) {
+                        const tokensToRemove: Promise<any>[] = [];
+                        response.responses.forEach((result, index) => {
+                            if (!result.success) {
+                                const error = result.error;
+                                logger.error(`Failed to send to token ${uniqueTokens[index]}:`, error);
+                                if (error && (error.code === "messaging/invalid-registration-token" || error.code === "messaging/registration-token-not-registered")) {
+                                    const staleToken = uniqueTokens[index];
+                                    const ownerId = tokenOwnerMap.get(staleToken);
+                                    if (ownerId) {
+                                        tokensToRemove.push(db.collection("users").doc(ownerId).update({
+                                            fcmTokens: admin.firestore.FieldValue.arrayRemove(staleToken),
+                                        }));
+                                    }
+                                }
                             }
-                        }
+                        });
+                        await Promise.all(tokensToRemove);
+                        logger.log(`${tokensToRemove.length} stale tokens processed for removal.`);
                     }
-                });
-                await Promise.all(tokensToRemove);
-                logger.log(`${tokensToRemove.length} stale tokens have been processed for removal.`);
+                } catch (error) {
+                    logger.error("Critical error sending multicast message:", error);
+                }
+
+            } else {
+                logger.log("No users with push tokens found for this alert.");
             }
-        } catch (error) {
-            logger.error("A critical error occurred while trying to send multicast message:", error);
-        }
+        })();
+
+
+        const emailPromise = (async () => {
+            if (emailsToSend.length > 0) {
+                logger.log(`Attempting to send email notification to ${emailsToSend.length} subscribed users.`);
+                try {
+                    await resend.emails.send({
+                        from: `Silver Lake Portal <${fromEmail}>`,
+                        to: fromEmail,
+                        bcc: emailsToSend,
+                        subject: `New Alert: ${alertTitle}`,
+                        html: `
+                            <h1>A new neighborhood alert has been published.</h1>
+                            <p><strong>${alertTitle}</strong></p>
+                            <p>${alertDescription}</p>
+                            <br/>
+                            <a href="${appUrl}/alerts/${alertId}">View the alert</a>
+                        `
+                    });
+                    logger.log("Successfully sent alert emails.");
+                } catch (error) {
+                    logger.error("Error sending alert emails:", error);
+                }
+            } else {
+                logger.log("No users with email enabled for this alert.");
+            }
+        })();
+
+        await Promise.all([pushPromise, emailPromise]);
     }
   });
+    
