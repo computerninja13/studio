@@ -10,7 +10,7 @@ admin.initializeApp();
 const db = admin.firestore();
 const messaging = admin.messaging();
 
-export const sendTestPush = onCall(async (request) => {
+export const sendTestPush = onCall({ cors: true }, async (request) => {
     const token = request.data.token;
     if (!token) {
         logger.error("No token provided in the request.");

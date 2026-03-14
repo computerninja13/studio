@@ -116,11 +116,15 @@ export default function AdminPushTestPage() {
         });
       }
     } catch (err: any) {
-      addLog(`Error encountered: ${err.message}`);
+      let errorMessage = err.message;
+      if (err.code === 'functions/internal' && err.message.includes('CORS')) {
+          errorMessage = "CORS Error: The request to the Cloud Function was blocked. Make sure the function is deployed with the correct CORS settings.";
+      }
+      addLog(`Error encountered: ${errorMessage}`);
       console.error("Error sending test push:", err);
       toast({
         title: "Test Failed",
-        description: err.message,
+        description: errorMessage,
         variant: "destructive",
       });
     } finally {
