@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown, Copy, Newspaper, CalendarDays, Loader2, ExternalLink, Download, ArrowUp, ArrowDown, Send } from "lucide-react";
+import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown, Copy, Newspaper, CalendarDays, Loader2, ExternalLink, Download, ArrowUp, ArrowDown, Send, HardDrive, AlertTriangle } from "lucide-react";
 import type { Newsletter, Event } from "@/context/residents-context";
 import { Separator } from "@/components/ui/separator";
 import { useState, useRef, useMemo } from "react";
@@ -46,6 +46,7 @@ import type { User } from "@/context/user-context";
 import dynamic from 'next/dynamic';
 import { useUser } from "@/context/user-context";
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "@/components/ui/collapsible";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 const SunEditor = dynamic(() => import("suneditor-react"), {
   ssr: false,
@@ -167,6 +168,44 @@ export default function AdminPage() {
         };
     });
   }, [liveBoardMembers, liveUsers]);
+
+    const handleForceClearServiceWorkers = async () => {
+    if ('serviceWorker' in navigator) {
+      try {
+        const registrations = await navigator.serviceWorker.getRegistrations();
+        if (registrations.length) {
+          toast({
+            title: "Clearing Service Workers...",
+            description: `Found and attempting to unregister ${registrations.length} service worker(s).`,
+          });
+          await Promise.all(registrations.map(r => r.unregister()));
+          toast({
+            title: "Success",
+            description: "All service workers have been unregistered. Reloading the page now.",
+          });
+          setTimeout(() => window.location.reload(true), 2000);
+        } else {
+          toast({
+            title: "No Service Workers Found",
+            description: "There were no active service workers to clear.",
+          });
+        }
+      } catch (error) {
+        console.error("Error unregistering service workers:", error);
+        toast({
+          title: "Error",
+          description: "Could not clear service workers. See console for details.",
+          variant: "destructive",
+        });
+      }
+    } else {
+      toast({
+        title: "Not Supported",
+        description: "Your browser does not support service workers.",
+        variant: "destructive",
+      });
+    }
+  };
 
   const handleSendEmail = async ({ to, subject, html }: { to: string[], subject: string, html: string }) => {
     try {
@@ -1608,6 +1647,44 @@ export default function AdminPage() {
               </CollapsibleContent>
             </Collapsible>
           </Card>
+          
+           <Card>
+                <Collapsible>
+                    <CardHeader className="flex flex-row items-center justify-between">
+                        <div className="flex items-center gap-3">
+                            <HardDrive className="w-6 h-6 text-primary" />
+                            <div>
+                                <CardTitle className="text-xl font-bold font-headline">Troubleshooting</CardTitle>
+                                <CardDescription>Tools to resolve client-side issues.</CardDescription>
+                            </div>
+                        </div>
+                         <CollapsibleTrigger asChild>
+                            <Button variant="ghost" size="icon">
+                                <ChevronsUpDown className="h-5 w-5" />
+                                <span className="sr-only">Toggle</span>
+                            </Button>
+                        </CollapsibleTrigger>
+                    </CardHeader>
+                    <CollapsibleContent>
+                        <CardContent>
+                             <Alert variant="destructive">
+                                <AlertTriangle className="h-4 w-4" />
+                                <AlertTitle>Use with caution</AlertTitle>
+                                <AlertDescription>
+                                These tools are for resolving persistent browser-related issues.
+                                </AlertDescription>
+                            </Alert>
+                             <div className="mt-4 flex items-center justify-between p-4 border rounded-lg">
+                                <div>
+                                    <h3 className="font-medium">Clear Stale Service Workers</h3>
+                                    <p className="text-sm text-muted-foreground">If the app is not updating or behaving correctly, stale service workers might be cached. This will unregister all of them and force a hard reload.</p>
+                                </div>
+                                <Button variant="destructive" onClick={handleForceClearServiceWorkers}>Force Clear and Reload</Button>
+                            </div>
+                        </CardContent>
+                    </CollapsibleContent>
+                </Collapsible>
+            </Card>
       </div>
     </div>
   );

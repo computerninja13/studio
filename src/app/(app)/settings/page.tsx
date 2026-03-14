@@ -14,9 +14,10 @@ import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { Bell, Trash2, Newspaper, Calendar, Megaphone, Loader2, Info, Mail, ServerOff } from "lucide-react";
+import { Bell, Trash2, Newspaper, Calendar, Megaphone, Loader2, Info, Mail } from "lucide-react";
 import { useFirebase } from "@/firebase";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { getMessaging, getToken, deleteToken, onMessage } from 'firebase/messaging';
+import { doc, updateDoc, arrayUnion, arrayRemove } from 'firebase/firestore';
 
 
 function SettingsSkeleton() {
@@ -51,16 +52,93 @@ function SettingsSkeleton() {
 export default function SettingsPage() {
   const { toast } = useToast();
   const { user, isLoading } = useUser();
+  const { firebaseApp, firestore } = useFirebase();
   const { updateNotificationSettings, updateSubscriptionSettings } = useUserDispatch();
-
+  const [permission, setPermission] = useState<NotificationPermission | null>(null);
+  const [currentToken, setCurrentToken] = useState<string | null>(null);
+  const [isToggling, setIsToggling] = useState(false);
+  const [isSupported, setIsSupportedState] = useState(false);
+  
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [isClient, setIsClient] = useState(false);
-  
-  useEffect(() => {
-    setIsClient(true);
+
+   useEffect(() => {
+    if ('Notification' in window) {
+      setPermission(Notification.permission);
+    }
+     import('firebase/messaging').then(messagingModule => {
+      messagingModule.isSupported().then(supported => {
+        setIsSupportedState(supported);
+      });
+    });
   }, []);
+
+  const getFCMToken = useCallback(async () => {
+    if (!firebaseApp || !isSupported) return null;
+    try {
+      const messaging = getMessaging(firebaseApp);
+      // NOTE: You need to provide your VAPID key here
+      const token = await getToken(messaging, { vapidKey: 'YOUR_VAPID_KEY_HERE' });
+      return token;
+    } catch (error) {
+      console.error('An error occurred while retrieving token. ', error);
+      return null;
+    }
+  }, [firebaseApp, isSupported]);
+
+
+  useEffect(() => {
+    const checkToken = async () => {
+      const token = await getFCMToken();
+      setCurrentToken(token);
+    };
+    checkToken();
+  }, [user, getFCMToken]);
+  
+  const handlePushToggle = async (checked: boolean) => {
+    if (!firebaseApp || !user || !isSupported) return;
+    setIsToggling(true);
+    
+    if (checked) { // User wants to enable notifications
+      try {
+        const newPermission = await Notification.requestPermission();
+        setPermission(newPermission);
+        if (newPermission === 'granted') {
+          const token = await getFCMToken();
+          if (token) {
+            const userDocRef = doc(firestore, "users", user.id);
+            await updateDoc(userDocRef, { fcmTokens: arrayUnion(token) });
+            setCurrentToken(token);
+            toast({ title: "Push notifications enabled for this device." });
+          } else {
+             toast({ title: "Could not get token", description: "Failed to retrieve push token.", variant: "destructive" });
+          }
+        } else {
+          toast({ title: "Permission Denied", description: "You have blocked notifications.", variant: "destructive"});
+        }
+      } catch (error) {
+        console.error("Error enabling push notifications:", error);
+        toast({ title: "Error", description: "Could not enable push notifications.", variant: "destructive" });
+      }
+    } else { // User wants to disable notifications
+      try {
+        if (currentToken) {
+          const messaging = getMessaging(firebaseApp);
+          await deleteToken(messaging);
+          const userDocRef = doc(firestore, "users", user.id);
+          await updateDoc(userDocRef, { fcmTokens: arrayRemove(currentToken) });
+          setCurrentToken(null);
+          toast({ title: "Push notifications disabled for this device." });
+        }
+      } catch (error) {
+        console.error("Error disabling push notifications:", error);
+        toast({ title: "Error", description: "Could not disable push notifications.", variant: "destructive" });
+      }
+    }
+    setIsToggling(false);
+  };
+  
 
   const handleUpdatePassword = () => {
     toast({
@@ -100,7 +178,7 @@ export default function SettingsPage() {
     }
   }
 
-  if (isLoading || !user || !isClient) {
+  if (isLoading || !user) {
     return (
        <>
         <div className="flex items-center">
@@ -112,6 +190,8 @@ export default function SettingsPage() {
       </>
     )
   }
+  
+  const isPushEnabled = !!currentToken && permission === 'granted';
 
   return (
     <>
@@ -129,13 +209,29 @@ export default function SettingsPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-             <Alert variant="destructive">
-                <ServerOff className="h-4 w-4" />
-                <AlertTitle>Push Notifications Unavailable</AlertTitle>
-                <AlertDescription>
-                   This feature is currently under maintenance due to a server configuration issue. We are working to resolve this and will enable it as soon as possible.
-                </AlertDescription>
-            </Alert>
+             <div className="flex items-center justify-between p-4 rounded-lg border">
+              <div className="flex items-center gap-3">
+                <Bell className="w-5 h-5 text-muted-foreground" />
+                <div>
+                  <p className="font-medium">Push Notifications</p>
+                  <p className="text-sm text-muted-foreground">
+                    Receive real-time alerts on this device.
+                  </p>
+                </div>
+              </div>
+              {isSupported ? (
+                <Switch
+                  checked={isPushEnabled}
+                  disabled={isToggling || permission === 'denied'}
+                  onCheckedChange={handlePushToggle}
+                />
+              ) : (
+                 <p className="text-sm text-muted-foreground">Not supported on this browser</p>
+              )}
+            </div>
+             {permission === 'denied' && (
+              <Info className="text-sm text-muted-foreground">You have blocked notifications. To enable them, you'll need to go into your browser's site settings.</Info>
+            )}
             <div className="flex items-center justify-between p-4 rounded-lg border">
               <div className="flex items-center gap-3">
                 <Mail className="w-5 h-5 text-muted-foreground" />
