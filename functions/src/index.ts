@@ -45,6 +45,7 @@ export const sendTestPush = onCall({ cors: true }, async (request) => {
 
 
 export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async (event) => {
+    logger.log("sendAlertNotification triggered for alert ID:", event.params.alertId);
     const beforeData = event.data?.before.data();
     const afterData = event.data?.after.data();
 
@@ -52,6 +53,9 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
         logger.log("Event data is missing, exiting function.");
         return;
     }
+    
+    logger.log("Data before:", { beforeData });
+    logger.log("Data after:", { afterData });
 
     // Check if the alert was just approved
     if (beforeData.approved === false && afterData.approved === true) {
@@ -77,6 +81,8 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
         usersSnapshot.forEach((userDoc) => {
             const user = userDoc.data();
             const userId = userDoc.id;
+            
+            logger.log("Processing user:", { userId, user });
 
             const isSubscribedToAlerts = user.subscriptions?.alerts === true;
             const hasPushTokens = user.fcmTokens && Array.isArray(user.fcmTokens) && user.fcmTokens.length > 0;
@@ -106,8 +112,8 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
         const projectId = process.env.GCP_PROJECT || "studio-2619566836-c0e28";
         const appUrl = `https://${projectId}.web.app`;
         
-        const message: admin.messaging.MulticastMessage = {
-            tokens: uniqueTokens,
+        const messages: admin.messaging.Message[] = uniqueTokens.map(token => ({
+            token,
             notification: {
                 title: `New Alert: ${alertTitle}`,
                 body: alertDescription,
@@ -116,12 +122,12 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
                 notification: { icon: "/logo.svg" },
                 fcmOptions: { link: `${appUrl}/alerts` },
             },
-        };
+        }));
         
-        logger.log(`Attempting to send push notification to ${uniqueTokens.length} unique tokens.`);
+        logger.log(`Attempting to send push notification to ${uniqueTokens.length} unique tokens using sendAll.`);
 
         try {
-            const response = await messaging.sendMulticast(message);
+            const response = await messaging.sendEach(messages);
             
             logger.log(`FCM response received: ${response.successCount} successes, ${response.failureCount} failures.`);
 
@@ -149,7 +155,7 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
                 logger.log(`${tokensToRemove.length} stale tokens have been processed for removal.`);
             }
         } catch (error) {
-            logger.error("A critical error occurred while trying to send multicast message:", error);
+            logger.error("A critical error occurred while trying to send messages with sendEach:", error);
         }
     }
   });
