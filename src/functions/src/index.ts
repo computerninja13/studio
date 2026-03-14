@@ -107,84 +107,76 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
         
         const appUrl = `https://${process.env.GCP_PROJECT || "studio-2619566836-c0e28"}.web.app`;
 
-        const pushPromise = (async () => {
-            if (tokensToSend.length > 0) {
-                const uniqueTokens = [...new Set(tokensToSend)];
-                logger.log(`Attempting to send push notification to ${uniqueTokens.length} unique tokens.`);
+        // --- Step 1: Send Push Notifications ---
+        if (tokensToSend.length > 0) {
+            const uniqueTokens = [...new Set(tokensToSend)];
+            logger.log(`Attempting to send push notification to ${uniqueTokens.length} unique tokens.`);
 
-                const message: admin.messaging.MulticastMessage = {
-                    tokens: uniqueTokens,
-                    data: {
-                        title: `New Alert: ${alertTitle}`,
-                        body: alertDescription,
-                        link: `/alerts/${alertId}`,
-                    },
-                };
-                
-                try {
-                    const response = await messaging.sendEachForMulticast(message);
-                    logger.log(`FCM response: ${response.successCount} successes, ${response.failureCount} failures.`);
+            const message: admin.messaging.MulticastMessage = {
+                tokens: uniqueTokens,
+                data: {
+                    title: `New Alert: ${alertTitle}`,
+                    body: alertDescription,
+                    link: `/alerts/${alertId}`,
+                },
+            };
+            
+            try {
+                const response = await messaging.sendEachForMulticast(message);
+                logger.log(`Push notification response: ${response.successCount} successes, ${response.failureCount} failures.`);
 
-                    if (response.failureCount > 0) {
-                        const tokensToRemove: Promise<any>[] = [];
-                        response.responses.forEach((result, index) => {
-                            if (!result.success) {
-                                const error = result.error;
-                                logger.error(`Failed to send to token ${uniqueTokens[index]}:`, error);
-                                if (error && (error.code === "messaging/invalid-registration-token" || error.code === "messaging/registration-token-not-registered")) {
-                                    const staleToken = uniqueTokens[index];
-                                    const ownerId = tokenOwnerMap.get(staleToken);
-                                    if (ownerId) {
-                                        tokensToRemove.push(db.collection("users").doc(ownerId).update({
-                                            fcmTokens: admin.firestore.FieldValue.arrayRemove(staleToken),
-                                        }));
-                                    }
+                if (response.failureCount > 0) {
+                    const tokensToRemove: Promise<any>[] = [];
+                    response.responses.forEach((result, index) => {
+                        if (!result.success) {
+                            const error = result.error;
+                            logger.error(`Failed to send push to token ${uniqueTokens[index]}:`, error);
+                            if (error && (error.code === "messaging/invalid-registration-token" || error.code === "messaging/registration-token-not-registered")) {
+                                const staleToken = uniqueTokens[index];
+                                const ownerId = tokenOwnerMap.get(staleToken);
+                                if (ownerId) {
+                                    tokensToRemove.push(db.collection("users").doc(ownerId).update({
+                                        fcmTokens: admin.firestore.FieldValue.arrayRemove(staleToken),
+                                    }));
                                 }
                             }
-                        });
-                        await Promise.all(tokensToRemove);
-                        logger.log(`${tokensToRemove.length} stale tokens processed for removal.`);
-                    }
-                } catch (error) {
-                    logger.error("Critical error sending multicast message:", error);
-                }
-
-            } else {
-                logger.log("No users with push tokens found for this alert.");
-            }
-        })();
-
-
-        const emailPromise = (async () => {
-            if (emailsToSend.length > 0) {
-                logger.log(`Attempting to send email notification to ${emailsToSend.length} subscribed users.`);
-                try {
-                    await resend.emails.send({
-                        from: `Silver Lake Portal <${fromEmail}>`,
-                        to: fromEmail,
-                        bcc: emailsToSend,
-                        subject: `New Alert: ${alertTitle}`,
-                        html: `
-                            <h1>A new neighborhood alert has been published.</h1>
-                            <p><strong>${alertTitle}</strong></p>
-                            <p>${alertDescription}</p>
-                            <br/>
-                            <a href="${appUrl}/alerts/${alertId}">View the alert</a>
-                        `
+                        }
                     });
-                    logger.log("Successfully sent alert emails.");
-                } catch (error) {
-                    logger.error("Error sending alert emails:", error);
+                    await Promise.all(tokensToRemove);
+                    logger.log(`${tokensToRemove.length} stale push tokens processed for removal.`);
                 }
-            } else {
-                logger.log("No users with email enabled for this alert.");
+            } catch (error) {
+                logger.error("Critical error sending push multicast message:", error);
             }
-        })();
 
-        // Wait for push notifications to complete first
-        await pushPromise;
-        // Then send emails
-        await emailPromise;
+        } else {
+            logger.log("No users with push tokens found for this alert.");
+        }
+
+        // --- Step 2: Send Email Notifications ---
+        if (emailsToSend.length > 0) {
+            logger.log(`Attempting to send email notification to ${emailsToSend.length} subscribed users.`);
+            try {
+                await resend.emails.send({
+                    from: `Silver Lake Portal <${fromEmail}>`,
+                    to: fromEmail,
+                    bcc: emailsToSend,
+                    subject: `New Alert: ${alertTitle}`,
+                    html: `
+                        <h1>A new neighborhood alert has been published.</h1>
+                        <p><strong>${alertTitle}</strong></p>
+                        <p>${alertDescription}</p>
+                        <br/>
+                        <a href="${appUrl}/alerts/${alertId}">View the alert</a>
+                    `
+                });
+                logger.log("Successfully sent alert emails.");
+            } catch (error) {
+                logger.error("Error sending alert emails:", error);
+            }
+        } else {
+            logger.log("No users with email enabled for this alert.");
+        }
     }
   });
     
