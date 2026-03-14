@@ -1,1 +1,1 @@
-// This file has been moved to /app/firebase-push-sw.js/route.ts to avoid a routing conflict.
+// This file has been deprecated and its logic moved to /api/firebase-messaging-sw/route.ts

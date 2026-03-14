@@ -25,9 +25,9 @@ export function FirebaseClientProvider({ children }: FirebaseClientProviderProps
       });
       
       // Register the new service worker from our API route
-      navigator.serviceWorker.register('/firebase-push-sw.js', { scope: '/', type: 'module' })
+      navigator.serviceWorker.register('/api/firebase-messaging-sw', { scope: '/', type: 'module' })
         .then((registration) => {
-            console.log('[App] Service Worker registered successfully from /firebase-push-sw.js with scope: ', registration.scope);
+            console.log('[App] Service Worker registered successfully from /api/firebase-messaging-sw with scope: ', registration.scope);
         }).catch((err) => {
             console.error('[App] Service Worker registration failed: ', err);
         });
