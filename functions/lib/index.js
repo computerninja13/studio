@@ -1,12 +1,43 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.sendAlertNotification = void 0;
+exports.sendAlertNotification = exports.sendTestPush = void 0;
 const firestore_1 = require("firebase-functions/v2/firestore");
+const https_1 = require("firebase-functions/v2/https");
 const logger = require("firebase-functions/logger");
 const admin = require("firebase-admin");
 admin.initializeApp();
 const db = admin.firestore();
 const messaging = admin.messaging();
+exports.sendTestPush = (0, https_1.onCall)({ cors: true }, async (request) => {
+    const token = request.data.token;
+    if (!token) {
+        logger.error("No token provided in the request.");
+        // Use HttpsError to send a structured error back to the client. This is the correct way.
+        throw new https_1.HttpsError('invalid-argument', "The function must be called with a 'token' argument.");
+    }
+    logger.log(`Received request to send test push to token: ${token}`);
+    const message = {
+        token: token,
+        notification: {
+            title: "Test Notification",
+            body: "This is a test push notification from your application.",
+        },
+        webpush: {
+            notification: { icon: "/logo.svg" },
+        },
+    };
+    try {
+        const response = await messaging.send(message);
+        logger.log("Successfully sent test message:", response);
+        return { success: true, response: response };
+    }
+    catch (error) {
+        logger.error("Error sending test message:", error);
+        // Throw a structured HttpsError. The client SDK will catch this and expose it in the catch block.
+        // This prevents the function from crashing and causing a CORS error.
+        throw new https_1.HttpsError('unknown', error.message, { code: error.code });
+    }
+});
 exports.sendAlertNotification = (0, firestore_1.onDocumentUpdated)("alerts/{alertId}", async (event) => {
     var _a, _b;
     const beforeData = (_a = event.data) === null || _a === void 0 ? void 0 : _a.before.data();
@@ -19,29 +50,45 @@ exports.sendAlertNotification = (0, firestore_1.onDocumentUpdated)("alerts/{aler
     if (beforeData.approved === false && afterData.approved === true) {
         const alertTitle = afterData.title;
         const alertDescription = afterData.description;
-        // 1. Get all ADMIN users and their tokens for testing
-        const usersSnapshot = await db.collection("users").where("role", "==", "admin").get();
+        logger.log(`Alert "${alertTitle}" approved. Querying for subscribed users.`);
+        // 1. Get all approved users who have notifications enabled.
+        const usersSnapshot = await db.collection("users")
+            .where('approved', '==', true)
+            .get();
         if (usersSnapshot.empty) {
-            logger.log("No admin users found to send notifications to.");
+            logger.log("No approved users found to send notifications to.");
             return;
         }
-        const tokenOwnerMap = new Map(); // Map token to userId
-        const allTokens = [];
+        const tokensToSend = [];
+        const tokenOwnerMap = new Map(); // Map token to userId for cleanup
+        // 2. Filter users in code
         usersSnapshot.forEach((userDoc) => {
+            var _a;
             const user = userDoc.data();
-            if (user.fcmTokens && Array.isArray(user.fcmTokens) && user.fcmTokens.length > 0) {
+            const userId = userDoc.id;
+            const isSubscribedToAlerts = ((_a = user.subscriptions) === null || _a === void 0 ? void 0 : _a.alerts) === true;
+            const hasPushTokens = user.fcmTokens && Array.isArray(user.fcmTokens) && user.fcmTokens.length > 0;
+            if (isSubscribedToAlerts && hasPushTokens) {
+                logger.log(`-> User ${userId} is subscribed and has tokens. Adding to send list.`);
                 user.fcmTokens.forEach((token) => {
-                    allTokens.push(token);
-                    tokenOwnerMap.set(token, userDoc.id);
+                    tokensToSend.push(token);
+                    tokenOwnerMap.set(token, userId);
                 });
             }
+            else {
+                if (!isSubscribedToAlerts) {
+                    logger.log(`-> Skipping user ${userId}: Not subscribed to alerts.`);
+                }
+                if (!hasPushTokens) {
+                    logger.log(`-> Skipping user ${userId}: No push tokens found.`);
+                }
+            }
         });
-        if (allTokens.length === 0) {
-            logger.log("No push notification tokens found among admin users.");
+        if (tokensToSend.length === 0) {
+            logger.log("Finished processing. No users with both alert subscriptions and push tokens were found.");
             return;
         }
-        const uniqueTokens = [...new Set(allTokens)];
-        // 2. Construct the notification payload
+        const uniqueTokens = [...new Set(tokensToSend)];
         const projectId = process.env.GCP_PROJECT || "studio-2619566836-c0e28";
         const appUrl = `https://${projectId}.web.app`;
         const message = {
@@ -51,43 +98,39 @@ exports.sendAlertNotification = (0, firestore_1.onDocumentUpdated)("alerts/{aler
                 body: alertDescription,
             },
             webpush: {
-                notification: {
-                    icon: "/logo.svg",
-                },
-                fcmOptions: {
-                    link: `${appUrl}/alerts`,
-                },
+                notification: { icon: "/logo.svg" },
+                fcmOptions: { link: `${appUrl}/alerts` },
             },
         };
-        logger.log(`Sending notification to ${uniqueTokens.length} admin tokens.`);
-        // 3. Send the notification
-        const response = await messaging.sendMulticast(message);
-        // 4. Clean up invalid tokens
-        const tokensToRemove = [];
-        response.responses.forEach((result, index) => {
-            if (!result.success) {
-                const error = result.error;
-                if (error) {
-                    logger.error("Failure sending notification to", uniqueTokens[index], error);
-                    // Check for specific error codes indicating an invalid or unregistered token
-                    if (error.code === "messaging/invalid-registration-token" ||
-                        error.code === "messaging/registration-token-not-registered") {
-                        const staleToken = uniqueTokens[index];
-                        const userId = tokenOwnerMap.get(staleToken);
-                        if (userId) {
-                            const userRef = db.collection("users").doc(userId);
-                            // Add the update operation to a list of promises to run in parallel
-                            tokensToRemove.push(userRef.update({
-                                fcmTokens: admin.firestore.FieldValue.arrayRemove(staleToken),
-                            }));
-                            logger.log(`Queued stale token for removal: ${staleToken} from user ${userId}`);
+        logger.log(`Attempting to send push notification to ${uniqueTokens.length} unique tokens.`);
+        try {
+            const response = await messaging.sendMulticast(message);
+            logger.log(`FCM response received: ${response.successCount} successes, ${response.failureCount} failures.`);
+            if (response.failureCount > 0) {
+                const tokensToRemove = [];
+                response.responses.forEach((result, index) => {
+                    if (!result.success) {
+                        const error = result.error;
+                        logger.error(`Failed to send to token ${uniqueTokens[index]}:`, error);
+                        if (error && (error.code === "messaging/invalid-registration-token" || error.code === "messaging/registration-token-not-registered")) {
+                            const staleToken = uniqueTokens[index];
+                            const ownerId = tokenOwnerMap.get(staleToken);
+                            if (ownerId) {
+                                logger.log(`Queuing stale token for removal: ${staleToken} from user ${ownerId}`);
+                                tokensToRemove.push(db.collection("users").doc(ownerId).update({
+                                    fcmTokens: admin.firestore.FieldValue.arrayRemove(staleToken),
+                                }));
+                            }
                         }
                     }
-                }
+                });
+                await Promise.all(tokensToRemove);
+                logger.log(`${tokensToRemove.length} stale tokens have been processed for removal.`);
             }
-        });
-        // Execute all token removal updates in parallel
-        await Promise.all(tokensToRemove);
+        }
+        catch (error) {
+            logger.error("A critical error occurred while trying to send multicast message:", error);
+        }
     }
 });
 //# sourceMappingURL=index.js.map
