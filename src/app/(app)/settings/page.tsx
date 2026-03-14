@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Bell, Trash2, Newspaper, Calendar, Megaphone, Loader2, Info, Mail } from "lucide-react";
 import { useFirebase } from "@/firebase";
-import { getMessaging, getToken, deleteToken, onMessage, isSupported } from 'firebase/messaging';
+import { getMessaging, getToken, deleteToken, isSupported } from 'firebase/messaging';
 import { doc, updateDoc, arrayUnion, arrayRemove } from 'firebase/firestore';
 
 
@@ -54,6 +54,7 @@ export default function SettingsPage() {
   const { user, isLoading } = useUser();
   const { firebaseApp, firestore } = useFirebase();
   const { updateNotificationSettings, updateSubscriptionSettings } = useUserDispatch();
+  
   const [permission, setPermission] = useState<NotificationPermission | null>(null);
   const [currentToken, setCurrentToken] = useState<string | null>(null);
   const [isToggling, setIsToggling] = useState(false);
@@ -81,7 +82,8 @@ export default function SettingsPage() {
     }
   }, [firebaseApp, isClientSupported, toast]);
 
-   useEffect(() => {
+  // Set initial permission state and client support
+  useEffect(() => {
     isSupported().then(setIsClientSupported);
     if ('Notification' in window) {
       navigator.permissions.query({name:'notifications'}).then(status => {
@@ -93,62 +95,68 @@ export default function SettingsPage() {
     }
   }, []);
 
-  // This effect will run on page load and ensure the token state is correct.
+  // Get the token for the current device if permission is granted
   useEffect(() => {
-    const syncToken = async () => {
-      if (user && isClientSupported && permission === 'granted') {
+    const initializeToken = async () => {
+      if (isClientSupported && permission === 'granted' && !currentToken) {
         setIsToggling(true);
         const token = await getFCMToken();
-        if (token) {
-          // Proactively add the token to the DB. arrayUnion prevents duplicates.
-          const userDocRef = doc(firestore, "users", user.id);
-          await updateDoc(userDocRef, { fcmTokens: arrayUnion(token) });
-          setCurrentToken(token);
-        } else {
-          setCurrentToken(null);
-        }
+        setCurrentToken(token);
         setIsToggling(false);
-      } else if (permission !== 'granted') {
-        // If permission is not granted, ensure we don't think we have a token.
-        setCurrentToken(null);
       }
     };
-    syncToken();
-  }, [user, isClientSupported, permission, firestore, getFCMToken]);
+    initializeToken();
+  }, [isClientSupported, permission, getFCMToken, currentToken]);
   
   const handlePushToggle = async (checked: boolean) => {
-    if (!firebaseApp || !user || !isClientSupported) return;
     setIsToggling(true);
-    
-    const messaging = getMessaging(firebaseApp);
-
-    if (checked) { // User wants to enable notifications
-      try {
-        const newPermission = await Notification.requestPermission();
-        // The permission state change will trigger the useEffect above to sync the token.
-        setPermission(newPermission);
-        if (newPermission !== 'granted') {
-          toast({ title: "Permission Denied", description: "You have blocked notifications.", variant: "destructive"});
-        }
-      } catch (error) {
-        console.error("Error requesting permission:", error);
-        toast({ title: "Error", description: "Could not request notification permission.", variant: "destructive" });
-      }
-    } else { // User wants to disable notifications
-      try {
-        const tokenToDelete = await getFCMToken();
-        if (tokenToDelete) {
-          await deleteToken(messaging); // Delete from FCM and browser
-          const userDocRef = doc(firestore, "users", user.id);
-          await updateDoc(userDocRef, { fcmTokens: arrayRemove(tokenToDelete) });
-          setCurrentToken(null);
-          toast({ title: "Push notifications disabled for this device." });
-        }
-      } catch (error) {
-        console.error("Error disabling push notifications:", error);
-        toast({ title: "Error", description: "Could not disable push notifications.", variant: "destructive" });
-      }
+    if (!firebaseApp || !user || !firestore || !isClientSupported) {
+        toast({ title: "Error", description: "Firebase services not available.", variant: "destructive"});
+        setIsToggling(false);
+        return;
     }
+
+    const messaging = getMessaging(firebaseApp);
+    const userDocRef = doc(firestore, "users", user.id);
+
+    if (checked) { // Logic to ENABLE notifications
+        try {
+            const currentPermission = await Notification.requestPermission();
+            setPermission(currentPermission);
+            if (currentPermission !== 'granted') {
+                toast({ title: "Permission Denied", description: "You have blocked notifications for this site.", variant: "destructive"});
+                setIsToggling(false);
+                return;
+            }
+
+            const token = await getFCMToken();
+            if (token) {
+                setCurrentToken(token);
+                await updateDoc(userDocRef, { fcmTokens: arrayUnion(token) });
+                toast({ title: "Push notifications enabled for this device." });
+            } else {
+                toast({ title: "Could not get notification token.", description: "Please try again.", variant: "destructive" });
+            }
+        } catch (error) {
+            console.error("Error enabling notifications:", error);
+            toast({ title: "Error", description: "An error occurred while enabling notifications.", variant: "destructive" });
+        }
+    } else { // Logic to DISABLE notifications
+        try {
+            if (currentToken) {
+                await updateDoc(userDocRef, { fcmTokens: arrayRemove(currentToken) });
+                await deleteToken(messaging); // Invalidate the token
+                setCurrentToken(null); // Clear local token state
+                toast({ title: "Push notifications disabled for this device." });
+            } else {
+                 toast({ title: "No active token on this device to disable.", variant: "destructive" });
+            }
+        } catch (error) {
+            console.error("Error disabling notifications:", error);
+            toast({ title: "Error", description: "Could not disable push notifications.", variant: "destructive" });
+        }
+    }
+
     setIsToggling(false);
   };
   
@@ -204,7 +212,8 @@ export default function SettingsPage() {
     )
   }
   
-  const isPushEnabled = !!currentToken && permission === 'granted';
+  // The switch is considered 'on' if we have a token for this device AND it's included in the user's DB record.
+  const isPushEnabled = !!currentToken && !!user.fcmTokens?.includes(currentToken);
 
   return (
     <>
@@ -243,7 +252,9 @@ export default function SettingsPage() {
               )}
             </div>
              {permission === 'denied' && (
-              <Info className="text-sm text-muted-foreground">You have blocked notifications. To enable them, you'll need to go into your browser's site settings.</Info>
+              <div className="px-4 pb-2">
+                <p className="text-sm text-muted-foreground">You have blocked notifications. To enable them, you must go into your browser's site settings and grant permission.</p>
+              </div>
             )}
             <div className="flex items-center justify-between p-4 rounded-lg border">
               <div className="flex items-center gap-3">
