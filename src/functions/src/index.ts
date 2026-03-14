@@ -45,6 +45,7 @@ export const sendTestPush = onCall({ cors: true }, async (request) => {
 
 
 export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async (event) => {
+    logger.log("sendAlertNotification triggered for alert ID:", event.params.alertId);
     const beforeData = event.data?.before.data();
     const afterData = event.data?.after.data();
 
@@ -52,6 +53,9 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
         logger.log("Event data is missing, exiting function.");
         return;
     }
+    
+    logger.log("Data before:", { beforeData });
+    logger.log("Data after:", { afterData });
 
     // Check if the alert was just approved
     if (beforeData.approved === false && afterData.approved === true) {
@@ -77,6 +81,8 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
         usersSnapshot.forEach((userDoc) => {
             const user = userDoc.data();
             const userId = userDoc.id;
+            
+            logger.log("Processing user:", { userId, user });
 
             const isSubscribedToAlerts = user.subscriptions?.alerts === true;
             const hasPushTokens = user.fcmTokens && Array.isArray(user.fcmTokens) && user.fcmTokens.length > 0;
