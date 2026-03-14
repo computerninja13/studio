@@ -40,12 +40,15 @@ exports.sendTestPush = (0, https_1.onCall)({ cors: true }, async (request) => {
 });
 exports.sendAlertNotification = (0, firestore_1.onDocumentUpdated)("alerts/{alertId}", async (event) => {
     var _a, _b;
+    logger.log("sendAlertNotification triggered for alert ID:", event.params.alertId);
     const beforeData = (_a = event.data) === null || _a === void 0 ? void 0 : _a.before.data();
     const afterData = (_b = event.data) === null || _b === void 0 ? void 0 : _b.after.data();
     if (!beforeData || !afterData) {
         logger.log("Event data is missing, exiting function.");
         return;
     }
+    logger.log("Data before:", { beforeData });
+    logger.log("Data after:", { afterData });
     // Check if the alert was just approved
     if (beforeData.approved === false && afterData.approved === true) {
         const alertTitle = afterData.title;
@@ -66,6 +69,7 @@ exports.sendAlertNotification = (0, firestore_1.onDocumentUpdated)("alerts/{aler
             var _a;
             const user = userDoc.data();
             const userId = userDoc.id;
+            logger.log("Processing user:", { userId, user });
             const isSubscribedToAlerts = ((_a = user.subscriptions) === null || _a === void 0 ? void 0 : _a.alerts) === true;
             const hasPushTokens = user.fcmTokens && Array.isArray(user.fcmTokens) && user.fcmTokens.length > 0;
             if (isSubscribedToAlerts && hasPushTokens) {
@@ -91,45 +95,56 @@ exports.sendAlertNotification = (0, firestore_1.onDocumentUpdated)("alerts/{aler
         const uniqueTokens = [...new Set(tokensToSend)];
         const projectId = process.env.GCP_PROJECT || "studio-2619566836-c0e28";
         const appUrl = `https://${projectId}.web.app`;
-        const message = {
-            tokens: uniqueTokens,
-            notification: {
-                title: `New Alert: ${alertTitle}`,
-                body: alertDescription,
-            },
-            webpush: {
-                notification: { icon: "/logo.svg" },
-                fcmOptions: { link: `${appUrl}/alerts` },
-            },
-        };
-        logger.log(`Attempting to send push notification to ${uniqueTokens.length} unique tokens.`);
+        logger.log(`Attempting to send push notification to ${uniqueTokens.length} unique tokens individually.`);
+        const sendPromises = uniqueTokens.map(token => {
+            const message = {
+                token: token,
+                notification: {
+                    title: `New Alert: ${alertTitle}`,
+                    body: alertDescription,
+                },
+                webpush: {
+                    notification: { icon: "/logo.svg" },
+                    fcmOptions: { link: `${appUrl}/alerts` },
+                },
+            };
+            // Return the promise from messaging.send()
+            return messaging.send(message);
+        });
         try {
-            const response = await messaging.sendMulticast(message);
-            logger.log(`FCM response received: ${response.successCount} successes, ${response.failureCount} failures.`);
-            if (response.failureCount > 0) {
-                const tokensToRemove = [];
-                response.responses.forEach((result, index) => {
-                    if (!result.success) {
-                        const error = result.error;
-                        logger.error(`Failed to send to token ${uniqueTokens[index]}:`, error);
-                        if (error && (error.code === "messaging/invalid-registration-token" || error.code === "messaging/registration-token-not-registered")) {
-                            const staleToken = uniqueTokens[index];
-                            const ownerId = tokenOwnerMap.get(staleToken);
-                            if (ownerId) {
-                                logger.log(`Queuing stale token for removal: ${staleToken} from user ${ownerId}`);
-                                tokensToRemove.push(db.collection("users").doc(ownerId).update({
-                                    fcmTokens: admin.firestore.FieldValue.arrayRemove(staleToken),
-                                }));
-                            }
+            // Use Promise.allSettled to wait for all sends to complete, regardless of success or failure
+            const results = await Promise.allSettled(sendPromises);
+            let successCount = 0;
+            const tokensToRemove = [];
+            results.forEach((result, index) => {
+                const token = uniqueTokens[index];
+                if (result.status === 'fulfilled') {
+                    successCount++;
+                    logger.log(`Successfully sent message to token: ${token.substring(0, 20)}...`);
+                }
+                else {
+                    // result.status is 'rejected'
+                    const error = result.reason;
+                    logger.error(`Failed to send to token ${token.substring(0, 20)}...:`, error);
+                    if (error && (error.code === "messaging/invalid-registration-token" || error.code === "messaging/registration-token-not-registered")) {
+                        const ownerId = tokenOwnerMap.get(token);
+                        if (ownerId) {
+                            logger.log(`Queuing stale token for removal: ${token.substring(0, 20)}... from user ${ownerId}`);
+                            tokensToRemove.push(db.collection("users").doc(ownerId).update({
+                                fcmTokens: admin.firestore.FieldValue.arrayRemove(token),
+                            }));
                         }
                     }
-                });
+                }
+            });
+            logger.log(`FCM send operation complete: ${successCount} successes, ${results.length - successCount} failures.`);
+            if (tokensToRemove.length > 0) {
                 await Promise.all(tokensToRemove);
                 logger.log(`${tokensToRemove.length} stale tokens have been processed for removal.`);
             }
         }
         catch (error) {
-            logger.error("A critical error occurred while trying to send multicast message:", error);
+            logger.error("A critical error occurred that was not caught by Promise.allSettled:", error);
         }
     }
 });

@@ -63,15 +63,6 @@ export default function SettingsPage() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
-   useEffect(() => {
-    if ('Notification' in window) {
-      setPermission(Notification.permission);
-    }
-     isSupported().then(supported => {
-      setIsClientSupported(supported);
-    });
-  }, []);
-
   const getFCMToken = useCallback(async () => {
     if (!firebaseApp || !isClientSupported) return null;
     const vapidKey = process.env.NEXT_PUBLIC_VAPID_KEY;
@@ -90,53 +81,66 @@ export default function SettingsPage() {
     }
   }, [firebaseApp, isClientSupported, toast]);
 
+   useEffect(() => {
+    isSupported().then(setIsClientSupported);
+    if ('Notification' in window) {
+      navigator.permissions.query({name:'notifications'}).then(status => {
+        setPermission(status.state);
+        status.onchange = () => {
+          setPermission(status.state);
+        };
+      });
+    }
+  }, []);
 
+  // This effect will run on page load and ensure the token state is correct.
   useEffect(() => {
-    const checkToken = async () => {
-      if(user && isClientSupported) {
+    const syncToken = async () => {
+      if (user && isClientSupported && permission === 'granted') {
+        setIsToggling(true);
         const token = await getFCMToken();
-        if(token && user.fcmTokens?.includes(token)) {
+        if (token) {
+          // Proactively add the token to the DB. arrayUnion prevents duplicates.
+          const userDocRef = doc(firestore, "users", user.id);
+          await updateDoc(userDocRef, { fcmTokens: arrayUnion(token) });
           setCurrentToken(token);
         } else {
           setCurrentToken(null);
         }
+        setIsToggling(false);
+      } else if (permission !== 'granted') {
+        // If permission is not granted, ensure we don't think we have a token.
+        setCurrentToken(null);
       }
     };
-    checkToken();
-  }, [user, getFCMToken, isClientSupported]);
+    syncToken();
+  }, [user, isClientSupported, permission, firestore, getFCMToken]);
   
   const handlePushToggle = async (checked: boolean) => {
     if (!firebaseApp || !user || !isClientSupported) return;
     setIsToggling(true);
     
+    const messaging = getMessaging(firebaseApp);
+
     if (checked) { // User wants to enable notifications
       try {
         const newPermission = await Notification.requestPermission();
+        // The permission state change will trigger the useEffect above to sync the token.
         setPermission(newPermission);
-        if (newPermission === 'granted') {
-          const token = await getFCMToken();
-          if (token) {
-            const userDocRef = doc(firestore, "users", user.id);
-            await updateDoc(userDocRef, { fcmTokens: arrayUnion(token) });
-            setCurrentToken(token);
-            toast({ title: "Push notifications enabled for this device." });
-          } else {
-             toast({ title: "Could not get token", description: "Failed to retrieve push token.", variant: "destructive" });
-          }
-        } else {
+        if (newPermission !== 'granted') {
           toast({ title: "Permission Denied", description: "You have blocked notifications.", variant: "destructive"});
         }
       } catch (error) {
-        console.error("Error enabling push notifications:", error);
-        toast({ title: "Error", description: "Could not enable push notifications.", variant: "destructive" });
+        console.error("Error requesting permission:", error);
+        toast({ title: "Error", description: "Could not request notification permission.", variant: "destructive" });
       }
     } else { // User wants to disable notifications
       try {
-        if (currentToken) {
-          const messaging = getMessaging(firebaseApp);
-          await deleteToken(messaging);
+        const tokenToDelete = await getFCMToken();
+        if (tokenToDelete) {
+          await deleteToken(messaging); // Delete from FCM and browser
           const userDocRef = doc(firestore, "users", user.id);
-          await updateDoc(userDocRef, { fcmTokens: arrayRemove(currentToken) });
+          await updateDoc(userDocRef, { fcmTokens: arrayRemove(tokenToDelete) });
           setCurrentToken(null);
           toast({ title: "Push notifications disabled for this device." });
         }
