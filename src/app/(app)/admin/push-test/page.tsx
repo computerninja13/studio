@@ -10,8 +10,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Send, Loader2, AlertCircle, TestTube } from 'lucide-react';
+import { Send, Loader2, TestTube } from 'lucide-react';
 import { useFirebase } from '@/firebase';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { getMessaging, getToken } from 'firebase/messaging';
@@ -40,30 +39,22 @@ export default function AdminPushTestPage() {
     addLog("Starting push notification test...");
 
     try {
+      addLog("Getting messaging service...");
       const messaging = getMessaging(firebaseApp);
       addLog("Messaging service obtained.");
       
       const VAPID_KEY = process.env.NEXT_PUBLIC_VAPID_KEY;
       if (!VAPID_KEY) {
         addLog("VAPID key is missing. Cannot get token.");
-        throw new Error("VAPID key is not configured.");
+        throw new Error("VAPID key is not configured in environment variables (NEXT_PUBLIC_VAPID_KEY).");
       }
 
-      addLog("Requesting notification permission...");
-      const permission = await Notification.requestPermission();
-      
-      if (permission !== 'granted') {
-        addLog(`Permission status: ${permission}. Test stopped.`);
-        throw new Error("Notification permission not granted.");
-      }
-      addLog("Permission granted.");
-      
-      addLog("Getting FCM token...");
+      addLog("Getting FCM token (this will request permission if needed)...");
       const currentToken = await getToken(messaging, { vapidKey: VAPID_KEY });
 
       if (!currentToken) {
-        addLog("Failed to get FCM token. The service worker may not be registered correctly.");
-        throw new Error("No registration token available. Check service worker.");
+        addLog("Failed to get FCM token. The user may have denied permission, or the service worker is not registered correctly.");
+        throw new Error("No registration token available. Request a token from the user first.");
       }
       addLog(`FCM Token obtained: ...${currentToken.slice(-10)}`);
 
@@ -73,7 +64,7 @@ export default function AdminPushTestPage() {
 
       const result = await sendTestPush({ token: currentToken });
       
-      addLog(`Cloud Function executed. Result: ${JSON.stringify(result.data)}`);
+      addLog(`Cloud Function executed successfully. Result: ${JSON.stringify(result.data)}`);
       toast({ title: "Push Sent", description: "Test notification sent successfully." });
 
     } catch (error: any) {
