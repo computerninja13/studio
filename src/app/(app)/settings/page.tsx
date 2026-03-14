@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import {
   Card,
   CardContent,
@@ -9,24 +9,19 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
-import { Switch } from "@/components/ui/switch";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Bell, Trash2, Newspaper, Calendar, Megaphone, Loader2, Info, Mail } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
+import { Button } from "@/components/ui/button";
+import { User as UserIcon, Mail, Phone } from "lucide-react";
 import { useUser, useUserDispatch, type User } from "@/context/user-context";
+import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useFirebase } from "@/firebase";
-import { enablePushNotifications, disablePushNotifications } from "@/firebase/fcm";
+import { doc, setDoc } from "firebase/firestore";
+import { Separator } from "@/components/ui/separator";
+import { Switch } from "@/components/ui/switch";
+import { Bell, Trash2, Newspaper, Calendar, Megaphone, Loader2, Info } from "lucide-react";
 
 
 function SettingsSkeleton() {
@@ -59,102 +54,15 @@ function SettingsSkeleton() {
 }
 
 function PushNotificationManager() {
-    const { user } = useUser();
-    const { firebaseApp, firestore } = useFirebase();
-    const { toast } = useToast();
-    
-    const [permission, setPermission] = useState<NotificationPermission>('default');
-    const [isProcessing, setIsProcessing] = useState(false);
-
-    useEffect(() => {
-        if ('Notification' in window) {
-            setPermission(Notification.permission);
-        }
-    }, []);
-
-    const handleEnablePush = async () => {
-        if (!user || !firebaseApp || !firestore) return;
-        setIsProcessing(true);
-        try {
-            await enablePushNotifications(firebaseApp, firestore, user);
-            toast({ title: "Push Notifications Enabled", description: "You will now receive notifications on this device."});
-            setPermission('granted');
-        } catch (err: any) {
-            console.error("[PUSH NOTIFICATION ERROR]", err);
-            if (err.code === 'messaging/token-subscribe-failed') {
-                toast({
-                    title: "Action Required: Enable API",
-                    description: "A one-time setup is required. Please enable the 'FCM Registration API' in your Google Cloud project and try again.",
-                    variant: "destructive",
-                    duration: 10000,
-                });
-            } else if (err.code === 'messaging/permission-blocked' || err.message === 'Permission not granted.') {
-                toast({ 
-                    title: "Permission Denied", 
-                    description: "You have blocked push notifications. To enable them, please update your browser settings.", 
-                    variant: "destructive"
-                });
-                setPermission('denied');
-            } else {
-                toast({
-                    title: "Error Enabling Notifications",
-                    description: err.message || "An unexpected error occurred.",
-                    variant: "destructive",
-                });
-            }
-        } finally {
-            setIsProcessing(false);
-        }
-    };
-
-    const handleDisablePush = async () => {
-        if (!user || !firebaseApp || !firestore) return;
-        setIsProcessing(true);
-        const success = await disablePushNotifications(firebaseApp, firestore, user);
-         if (success) {
-            toast({ title: "Push Notifications Disabled", description: "You will no longer receive notifications on this device.", variant: "destructive" });
-            setPermission('default');
-        } else {
-            toast({ title: "Could Not Disable", description: "An error occurred while disabling notifications.", variant: "destructive"});
-        }
-        setIsProcessing(false);
-    }
-    
-    if (permission === 'granted') {
-        return (
-             <div className="flex items-center justify-between p-4 rounded-lg border">
-              <div className="flex items-center gap-3">
-                <Bell className="w-5 h-5 text-green-500" />
-                <div>
-                  <p className="font-medium">Push Notifications Enabled</p>
-                  <p className="text-sm text-muted-foreground">
-                    You are set to receive push notifications on this device.
-                  </p>
-                </div>
-              </div>
-              <Button onClick={handleDisablePush} variant="destructive" size="sm" disabled={isProcessing}>
-                {isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}
-                Disable
-              </Button>
-            </div>
-        )
-    }
-
     return (
-        <div className="flex items-center justify-between p-4 rounded-lg border">
-            <div className="flex items-center gap-3">
-                <Bell className="w-5 h-5 text-muted-foreground" />
-                <div>
-                  <p className="font-medium">Enable Push Notifications</p>
-                  <p className="text-sm text-muted-foreground">
-                    {permission === 'denied' ? 'You have blocked notifications. Please enable them in your browser settings.' : 'Receive alerts and updates directly on your device.'}
-                  </p>
-                </div>
+        <div className="flex items-start gap-3 p-4 rounded-lg border bg-amber-50 border-amber-200">
+            <Info className="w-5 h-5 mt-1 text-amber-600 shrink-0" />
+            <div>
+              <p className="font-medium text-amber-800">Push Notifications Unavailable</p>
+              <p className="text-sm text-amber-700">
+                This feature is currently under maintenance and has been temporarily disabled to ensure application stability.
+              </p>
             </div>
-            <Button onClick={handleEnablePush} disabled={permission === 'denied' || isProcessing}>
-              {isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}
-              Enable
-            </Button>
         </div>
     )
 }
@@ -224,9 +132,6 @@ export default function SettingsPage() {
     )
   }
 
-  const isProduction = process.env.NODE_ENV === 'production';
-
-
   return (
     <>
       <div className="flex items-center">
@@ -243,20 +148,7 @@ export default function SettingsPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            {isProduction ? (
-              <PushNotificationManager />
-            ) : (
-               <div className="flex items-start gap-3 p-4 rounded-lg border bg-amber-50 border-amber-200">
-                <Info className="w-5 h-5 mt-1 text-amber-600 shrink-0" />
-                <div>
-                  <p className="font-medium text-amber-800">Push Notifications Disabled in Preview</p>
-                  <p className="text-sm text-amber-700">
-                    This feature is only available on the live, published version of the application and is disabled in this development preview.
-                  </p>
-                </div>
-              </div>
-            )}
-
+            <PushNotificationManager />
             <div className="flex items-center justify-between p-4 rounded-lg border">
               <div className="flex items-center gap-3">
                 <Mail className="w-5 h-5 text-muted-foreground" />
@@ -401,7 +293,3 @@ export default function SettingsPage() {
     </>
   );
 }
-
-    
-
-    

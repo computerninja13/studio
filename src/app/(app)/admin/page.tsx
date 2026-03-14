@@ -799,20 +799,6 @@ export default function AdminPage() {
           <h1 className="text-lg font-semibold md:text-2xl font-headline">Admin Panel</h1>
       </div>
       <div className="flex-1 space-y-6">
-            <Card>
-                <CardHeader>
-                    <CardTitle>Push Notification Test</CardTitle>
-                    <CardDescription>
-                        Use this page to send a test push notification to your current browser to verify FCM configuration.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <Button asChild>
-                        <Link href="/admin/push-test">Go to Test Page</Link>
-                    </Button>
-                </CardContent>
-            </Card>
-
           <Card>
             <Collapsible>
               <CardHeader className="flex flex-row items-center justify-between">
