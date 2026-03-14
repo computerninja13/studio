@@ -181,7 +181,10 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
             }
         })();
 
-        await Promise.all([pushPromise, emailPromise]);
+        // Wait for push notifications to complete first
+        await pushPromise;
+        // Then send emails
+        await emailPromise;
     }
   });
     
