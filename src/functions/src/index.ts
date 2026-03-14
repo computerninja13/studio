@@ -9,6 +9,7 @@ admin.initializeApp();
 
 const db = admin.firestore();
 const messaging = admin.messaging();
+// Resend is kept here in case it's needed for other functions, but not used in sendAlertNotification.
 const resend = new Resend(process.env.RESEND_API_KEY);
 const fromEmail = process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev';
 
@@ -43,7 +44,7 @@ export const sendTestPush = onCall({ cors: true }, async (request) => {
 
 
 export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async (event) => {
-    logger.log("sendAlertNotification triggered for alert ID:", event.params.alertId);
+    logger.log("sendAlertNotification (Push Only) triggered for alert ID:", event.params.alertId);
     const beforeData = event.data?.before.data();
     const afterData = event.data?.after.data();
 
@@ -52,62 +53,41 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
         return;
     }
     
-    logger.log("Data before:", { beforeData });
-    logger.log("Data after:", { afterData });
-
     // Check if the alert was just approved
     if (beforeData.approved === false && afterData.approved === true) {
         const alertTitle = afterData.title;
         const alertDescription = afterData.description;
         const alertId = event.params.alertId;
 
-        logger.log(`Alert "${alertTitle}" approved. Querying for subscribed users.`);
+        logger.log(`Alert "${alertTitle}" approved. Querying for users for PUSH notifications.`);
         
         const usersSnapshot = await db.collection("users")
             .where('approved', '==', true)
             .get();
         
         if (usersSnapshot.empty) {
-            logger.log("No approved users found to send notifications to.");
+            logger.log("No approved users found to send push notifications to.");
             return;
         }
 
         const tokensToSend: string[] = [];
         const tokenOwnerMap = new Map<string, string>();
-        const emailsToSend: string[] = [];
 
         usersSnapshot.forEach((userDoc) => {
             const user = userDoc.data();
             const userId = userDoc.id;
             
-            const isSubscribedToAlerts = user.subscriptions?.alerts === true;
-
-            if (isSubscribedToAlerts) {
-                // Check for push notifications
-                const hasPushTokens = user.fcmTokens && Array.isArray(user.fcmTokens) && user.fcmTokens.length > 0;
-                if (hasPushTokens) {
-                    logger.log(`User ${userId} wants PUSH alerts. Adding tokens.`);
-                    user.fcmTokens.forEach((token: string) => {
-                        tokensToSend.push(token);
-                        tokenOwnerMap.set(token, userId);
-                    });
-                }
-
-                // Check for email notifications
-                const wantsEmail = user.notifications?.emailNotifications === true;
-                if (wantsEmail && user.email) {
-                    logger.log(`User ${userId} wants EMAIL alerts. Adding email.`);
-                    emailsToSend.push(user.email);
-                }
-
-            } else {
-                 logger.log(`Skipping user ${userId}: Not subscribed to alerts.`);
+            const hasPushTokens = user.fcmTokens && Array.isArray(user.fcmTokens) && user.fcmTokens.length > 0;
+            if (hasPushTokens) {
+                logger.log(`User ${userId} has PUSH tokens. Adding them.`);
+                user.fcmTokens.forEach((token: string) => {
+                    tokensToSend.push(token);
+                    tokenOwnerMap.set(token, userId);
+                });
             }
         });
         
-        const appUrl = `https://${process.env.GCP_PROJECT || "studio-2619566836-c0e28"}.web.app`;
-
-        // --- Step 1: Send Push Notifications ---
+        // --- Send Push Notifications ---
         if (tokensToSend.length > 0) {
             const uniqueTokens = [...new Set(tokensToSend)];
             logger.log(`Attempting to send push notification to ${uniqueTokens.length} unique tokens.`);
@@ -151,31 +131,6 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
 
         } else {
             logger.log("No users with push tokens found for this alert.");
-        }
-
-        // --- Step 2: Send Email Notifications ---
-        if (emailsToSend.length > 0) {
-            logger.log(`Attempting to send email notification to ${emailsToSend.length} subscribed users.`);
-            try {
-                await resend.emails.send({
-                    from: `Silver Lake Portal <${fromEmail}>`,
-                    to: fromEmail,
-                    bcc: emailsToSend,
-                    subject: `New Alert: ${alertTitle}`,
-                    html: `
-                        <h1>A new neighborhood alert has been published.</h1>
-                        <p><strong>${alertTitle}</strong></p>
-                        <p>${alertDescription}</p>
-                        <br/>
-                        <a href="${appUrl}/alerts/${alertId}">View the alert</a>
-                    `
-                });
-                logger.log("Successfully sent alert emails.");
-            } catch (error) {
-                logger.error("Error sending alert emails:", error);
-            }
-        } else {
-            logger.log("No users with email enabled for this alert.");
         }
     }
   });

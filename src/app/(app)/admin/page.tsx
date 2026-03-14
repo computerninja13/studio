@@ -271,13 +271,54 @@ export default function AdminPage() {
     const alertToApprove = pendingAlerts?.find(a => a.id === id);
     if (!alertToApprove) return;
 
+    // Approve the alert in Firestore, which will trigger the push notification Cloud Function
+    const alertRef = doc(firestore, 'alerts', id);
+    await setDoc(alertRef, { approved: true, timestamp: serverTimestamp() }, { merge: true });
+
     toast({
       title: "Alert Approved",
-      description: "The alert has been published to the neighborhood.",
+      description: "The alert has been published. Sending notifications now.",
     });
 
-    const alertRef = doc(firestore, 'alerts', id);
-    setDoc(alertRef, { approved: true, timestamp: serverTimestamp() }, { merge: true });
+    // Handle sending emails from the client-side via the API route
+    if (!liveUsers) {
+      toast({
+        title: "Could not send emails",
+        description: "User data is not available to send email notifications.",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    const subscribedUsers = liveUsers.filter(u => 
+        u.approved && 
+        u.notifications?.emailNotifications && 
+        u.subscriptions?.alerts
+    );
+    const recipientEmails = subscribedUsers.map(u => u.email).filter(Boolean) as string[];
+    
+    if (recipientEmails.length > 0) {
+        await handleSendEmail({
+            to: recipientEmails,
+            subject: `New Alert: ${alertToApprove.title}`,
+            html: `
+                <h1>A new neighborhood alert has been published.</h1>
+                <p><strong>${alertToApprove.title}</strong></p>
+                <p>${alertToApprove.description}</p>
+                <br/>
+                <a href="{{APP_BASE_URL}}/alerts/${id}">View the alert</a>
+            `
+        });
+        toast({
+            title: "Email Notifications Sent",
+            description: `Sent emails to ${recipientEmails.length} subscribed residents.`,
+        });
+    } else {
+         toast({
+            title: "No Email Subscribers",
+            description: "No users are subscribed to receive email alerts.",
+        });
+    }
   };
 
   const handleDenyAlert = (id: string) => {
