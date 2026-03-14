@@ -15,23 +15,39 @@ export function FirebaseClientProvider({ children }: FirebaseClientProviderProps
   }, []); 
 
   useEffect(() => {
-    if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-      // Unregister any existing service workers to ensure a clean state
-      navigator.serviceWorker.getRegistrations().then(function(registrations) {
-        for(let registration of registrations) {
-          registration.unregister();
-          console.log('[App] Unregistered old service worker:', registration);
+    const registerServiceWorker = async () => {
+      if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+        try {
+          // First, unregister any existing service workers
+          const registrations = await navigator.serviceWorker.getRegistrations();
+          for (const registration of registrations) {
+            await registration.unregister();
+            console.log('[App] Unregistered old service worker:', registration.scope);
+          }
+
+          const serviceWorkerUrl = '/api/firebase-messaging-sw';
+          console.log(`[App] Attempting to fetch service worker from: ${serviceWorkerUrl}`);
+
+          // Fetch the script to resolve any redirects, as suggested
+          const response = await fetch(serviceWorkerUrl);
+          const finalUrl = response.url;
+          console.log(`[App] Resolved service worker URL after redirects: ${finalUrl}`);
+          
+          if (!response.ok) {
+            throw new Error(`Failed to fetch service worker script: ${response.status} ${response.statusText}`);
+          }
+
+          // Register the service worker using the final, redirected URL
+          const registration = await navigator.serviceWorker.register(finalUrl, { scope: '/', type: 'module' });
+          console.log('[App] Service Worker registered successfully with scope:', registration.scope);
+
+        } catch (err) {
+          console.error('[App] Service Worker registration failed:', err);
         }
-      });
-      
-      // Register the new service worker from our API route
-      navigator.serviceWorker.register('/api/firebase-messaging-sw', { scope: '/', type: 'module' })
-        .then((registration) => {
-            console.log('[App] Service Worker registered successfully from /api/firebase-messaging-sw with scope: ', registration.scope);
-        }).catch((err) => {
-            console.error('[App] Service Worker registration failed: ', err);
-        });
-    }
+      }
+    };
+
+    registerServiceWorker();
   }, []);
 
   return (
