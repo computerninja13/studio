@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useMemo, type ReactNode, useEffect } from 'react';
@@ -13,29 +14,8 @@ export function FirebaseClientProvider({ children }: FirebaseClientProviderProps
     return initializeFirebase();
   }, []); 
 
-  useEffect(() => {
-    // This effect runs on the client to register the Firebase messaging service worker.
-    const registerServiceWorker = async () => {
-      if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-        try {
-          // Register the service worker as an ES Module.
-          // 'updateViaCache: 'none'' tells the browser to always check the network for a new version.
-          const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js', {
-            type: 'module',
-            updateViaCache: 'none', // Aggressively check for new worker versions.
-          });
-          console.log('[App] Service Worker registered successfully with scope: ', registration.scope);
-        } catch (error) {
-          // Log the error but don't crash the app. The site should function without push notifications.
-          console.error('[App] Service Worker registration failed: ', error);
-        }
-      }
-    };
-    
-    registerServiceWorker();
-
-  }, []);
-
+  // The service worker registration has been temporarily removed to resolve a critical site error.
+  // This will be revisited once the application is stable.
 
   return (
     <FirebaseProvider
