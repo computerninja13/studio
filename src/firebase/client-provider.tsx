@@ -15,45 +15,34 @@ export function FirebaseClientProvider({ children }: FirebaseClientProviderProps
 
   useEffect(() => {
     // This effect runs once on the client after the component mounts.
-    // It's a more aggressive approach to ensure only one service worker is active.
+    // It registers the primary service worker for push notifications.
     if ('serviceWorker' in navigator) {
-      // Use the standard 'load' event to register the service worker
-      // after the page has finished loading.
       window.addEventListener('load', () => {
-        // First, unregister any existing service workers to ensure a clean slate.
-        navigator.serviceWorker.getRegistrations().then((registrations) => {
-          if (registrations.length) {
-            console.log(`Found ${registrations.length} existing service worker(s). Unregistering all...`);
-            const unregisterPromises = registrations.map(registration => registration.unregister());
-            
-            Promise.all(unregisterPromises).then(() => {
-              console.log('All old service workers unregistered. Now registering the new one...');
-              // After unregistering, register the single correct service worker.
-              navigator.serviceWorker
-                .register('/firebase-messaging-sw.js')
-                .then((registration) => {
-                  console.log('New service worker registered successfully:', registration.scope);
-                })
-                .catch((error) => {
-                  console.error('New service worker registration failed after cleanup:', error);
-                });
-            }).catch(err => {
-              console.error('Failed to unregister old service workers:', err);
-            });
-
-          } else {
-            console.log('No existing service workers found. Registering new worker...');
-            // If no workers exist, just register the new one.
-            navigator.serviceWorker
-              .register('/firebase-messaging-sw.js')
-              .then((registration) => {
-                console.log('Service worker registered successfully:', registration.scope);
-              })
-              .catch((error) => {
-                console.error('Service worker registration failed:', error);
-              });
-          }
-        });
+        navigator.serviceWorker
+          .register('/firebase-messaging-sw.js')
+          .then((registration) => {
+            console.log('Service Worker registered successfully with scope: ', registration.scope);
+            // Optional: Check for updates to the service worker.
+            registration.onupdatefound = () => {
+              const installingWorker = registration.installing;
+              if (installingWorker) {
+                installingWorker.onstatechange = () => {
+                  if (installingWorker.state === 'installed') {
+                    if (navigator.serviceWorker.controller) {
+                      // New content is available and will be used when all tabs for this page are closed.
+                      console.log('New or updated service worker is installed.');
+                    } else {
+                      // Content is cached for offline use.
+                      console.log('Content is cached for offline use.');
+                    }
+                  }
+                };
+              }
+            };
+          })
+          .catch((error) => {
+            console.error('Service Worker registration failed: ', error);
+          });
       });
     }
   }, []);
