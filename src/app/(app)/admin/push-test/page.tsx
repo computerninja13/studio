@@ -7,8 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Loader2, Send } from 'lucide-react';
 import { useFirebase } from '@/firebase';
 import { getMessaging, getToken } from 'firebase/messaging';
-import { httpsCallable } from 'firebase/functions';
-import { getFunctions } from 'firebase/functions';
+import { getFunctions, httpsCallable } from 'firebase/functions';
 
 export default function AdminPushTestPage() {
   const { firebaseApp } = useFirebase();
@@ -25,6 +24,12 @@ export default function AdminPushTestPage() {
     setLog([]);
     appendLog('Starting push notification test...');
 
+    if (!firebaseApp) {
+        appendLog('Error: Firebase App not available.');
+        setIsTesting(false);
+        return;
+    }
+
     try {
       appendLog('Getting messaging service...');
       const messaging = getMessaging(firebaseApp);
@@ -32,7 +37,6 @@ export default function AdminPushTestPage() {
 
       appendLog('Getting FCM token (this will request permission if needed)...');
       
-      // Request permission and get token
       const VAPID_KEY = process.env.NEXT_PUBLIC_VAPID_KEY;
       if (!VAPID_KEY) {
         throw new Error("VAPID key is not configured.");
@@ -51,16 +55,9 @@ export default function AdminPushTestPage() {
         appendLog(`Cloud function executed successfully. Response: ${JSON.stringify(result.data)}`);
       } else {
         appendLog('No registration token available. Permission may have been denied.');
-        throw new Error('Permission denied.');
       }
     } catch (error: any) {
-      let errorMessage = error.message;
-      if (error.code === 'messaging/permission-blocked') {
-        errorMessage = 'Notification permission is blocked. Please enable it in your browser settings for this site.';
-      } else if (error.code === 'messaging/permission-default') {
-        errorMessage = 'Notification permission was dismissed.';
-      }
-      appendLog(`Error encountered: ${errorMessage}`);
+      appendLog(`Error encountered: ${error.message}`);
       console.error("Error sending test push:", error);
     } finally {
       appendLog('Test finished.');
@@ -79,7 +76,7 @@ export default function AdminPushTestPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <Button onClick={handleSendTestPush} disabled={isTesting}>
+          <Button onClick={handleSendTestPush} disabled={isTesting || !firebaseApp}>
             {isTesting ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             ) : (
