@@ -84,8 +84,8 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
 
             if (isSubscribedToAlerts) {
                 // Check for push notifications
-                const hasPushTokens = user.fcmTokens && Array.isArray(user.fcmTokens) && user.fcmTokens.length > 0;
-                if (hasPushTokens) {
+                const wantsPush = user.fcmTokens && Array.isArray(user.fcmTokens) && user.fcmTokens.length > 0;
+                if (wantsPush) {
                     logger.log(`User ${userId} wants PUSH alerts. Adding tokens.`);
                     user.fcmTokens.forEach((token: string) => {
                         tokensToSend.push(token);
@@ -107,7 +107,7 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
         
         const appUrl = `https://${process.env.GCP_PROJECT || "studio-2619566836-c0e28"}.web.app`;
 
-        // --- Send Push Notifications ---
+        // --- Step 1: Send Push Notifications ---
         if (tokensToSend.length > 0) {
             const uniqueTokens = [...new Set(tokensToSend)];
             logger.log(`Attempting to send push notification to ${uniqueTokens.length} unique tokens.`);
@@ -153,7 +153,7 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
             logger.log("No users with push tokens found for this alert.");
         }
 
-        // --- Send Email Notifications ---
+        // --- Step 2: Send Email Notifications ---
         if (emailsToSend.length > 0) {
             logger.log(`Attempting to send email notification to ${emailsToSend.length} subscribed users.`);
             try {
@@ -179,5 +179,4 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
         }
     }
   });
-
     
