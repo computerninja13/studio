@@ -5,7 +5,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Bell, Loader2, Send } from 'lucide-react';
+import { Bell, BellOff, Loader2, Send } from 'lucide-react';
 import { useFirebase } from '@/firebase';
 import { getMessaging, getToken, isSupported } from 'firebase/messaging';
 import { httpsCallable } from 'firebase/functions';
@@ -28,9 +28,20 @@ export default function AdminPushTestPage() {
   const [log, setLog] = useState<string[]>([]);
   const [isTesting, setIsTesting] = useState(false);
   const [isClientSupported, setIsClientSupported] = useState(false);
+  const [permissionStatus, setPermissionStatus] = useState<NotificationPermission | null>(null);
 
   useEffect(() => {
-    isSupported().then(supported => setIsClientSupported(supported));
+    isSupported().then(supported => {
+        setIsClientSupported(supported);
+        if (supported && 'permissions' in navigator) {
+            navigator.permissions.query({name: 'notifications'}).then(status => {
+                setPermissionStatus(status.state);
+                status.onchange = () => {
+                    setPermissionStatus(status.state);
+                };
+            });
+        }
+    });
   }, []);
 
   const addLog = (message: string) => {
@@ -45,6 +56,13 @@ export default function AdminPushTestPage() {
 
     if (!isClientSupported) {
         addLog("Error encountered: Push notifications are not supported in this browser.");
+        addLog("Test finished.");
+        setIsTesting(false);
+        return;
+    }
+    
+    if (permissionStatus === 'denied') {
+        addLog("Error encountered: Notification permission is blocked by the browser.");
         addLog("Test finished.");
         setIsTesting(false);
         return;
@@ -117,10 +135,30 @@ export default function AdminPushTestPage() {
       
       {!isClientSupported && (
           <Alert variant="destructive">
-            <Bell className="h-4 w-4" />
+            <BellOff className="h-4 w-4" />
             <AlertTitle>Browser Not Supported</AlertTitle>
             <AlertDescription>
                 This browser does not support push notifications. Please try a different browser like Chrome, Firefox, or Edge.
+            </AlertDescription>
+        </Alert>
+      )}
+
+      {isClientSupported && permissionStatus === 'denied' && (
+          <Alert variant="destructive">
+            <BellOff className="h-4 w-4" />
+            <AlertTitle>Permission Denied</AlertTitle>
+            <AlertDescription>
+                You have blocked notifications for this site. To test push notifications, you must enable them in your browser's site settings, then reload this page.
+            </AlertDescription>
+        </Alert>
+      )}
+
+       {isClientSupported && permissionStatus === 'granted' && (
+          <Alert>
+            <Bell className="h-4 w-4" />
+            <AlertTitle>Permission Granted</AlertTitle>
+            <AlertDescription>
+                Push notifications are enabled for this device. You're ready to send a test.
             </AlertDescription>
         </Alert>
       )}
@@ -133,7 +171,7 @@ export default function AdminPushTestPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <Button onClick={handleSendTestPush} disabled={isTesting || !isClientSupported}>
+          <Button onClick={handleSendTestPush} disabled={isTesting || !isClientSupported || permissionStatus === 'denied'}>
             {isTesting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Send className="mr-2 h-4 w-4" />}
             {isTesting ? 'Running Test...' : 'Send Test Notification'}
           </Button>
