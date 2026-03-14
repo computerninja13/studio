@@ -16,29 +16,24 @@ export function FirebaseClientProvider({ children }: FirebaseClientProviderProps
 
   useEffect(() => {
     const registerServiceWorker = async () => {
-      if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+      if ('serviceWorker' in navigator) {
         try {
-          // First, unregister any existing service workers
+          const serviceWorkerUrl = '/firebase-messaging-sw.js';
+          console.log(`[App] Attempting to register service worker from: ${serviceWorkerUrl}`);
+
+          // Unregister any old service workers to ensure a clean state from previous attempts.
           const registrations = await navigator.serviceWorker.getRegistrations();
           for (const registration of registrations) {
             await registration.unregister();
             console.log('[App] Unregistered old service worker:', registration.scope);
           }
-
-          const serviceWorkerUrl = '/api/firebase-messaging-sw';
-          console.log(`[App] Attempting to fetch service worker from: ${serviceWorkerUrl}`);
-
-          // Fetch the script to resolve any redirects, as suggested
-          const response = await fetch(serviceWorkerUrl);
-          const finalUrl = response.url;
-          console.log(`[App] Resolved service worker URL after redirects: ${finalUrl}`);
           
-          if (!response.ok) {
-            throw new Error(`Failed to fetch service worker script: ${response.status} ${response.statusText}`);
-          }
-
-          // Register the service worker using the final, redirected URL
-          const registration = await navigator.serviceWorker.register(finalUrl, { scope: '/', type: 'module' });
+          // Register the new service worker directly from the public folder.
+          const registration = await navigator.serviceWorker.register(serviceWorkerUrl, {
+            scope: '/', // The scope must match the location of the SW file.
+            type: 'module',
+          });
+          
           console.log('[App] Service Worker registered successfully with scope:', registration.scope);
 
         } catch (err) {
