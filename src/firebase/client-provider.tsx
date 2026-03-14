@@ -14,6 +14,18 @@ export function FirebaseClientProvider({ children }: FirebaseClientProviderProps
     return initializeFirebase();
   }, []); 
 
+  useEffect(() => {
+    if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/firebase-messaging-sw.js')
+        .then(registration => {
+          console.log('[App] Service Worker registered successfully with scope: ', registration.scope);
+        })
+        .catch(err => {
+          console.error('[App] Service Worker registration failed: ', err);
+        });
+    }
+  }, []);
+
   return (
     <FirebaseProvider
       firebaseApp={firebaseServices.firebaseApp}
