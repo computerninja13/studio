@@ -1674,6 +1674,15 @@ export default function AdminPage() {
                                 These tools are for resolving persistent browser-related issues.
                                 </AlertDescription>
                             </Alert>
+                            <div className="mt-4 flex items-center justify-between rounded-lg border p-4">
+                                <div>
+                                    <h3 className="font-medium">Push Notification Test</h3>
+                                    <p className="text-sm text-muted-foreground">Verify that your client and server are configured correctly to send and receive push notifications.</p>
+                                </div>
+                                <Button asChild>
+                                    <Link href="/admin/push-test">Run Test</Link>
+                                </Button>
+                            </div>
                              <div className="mt-4 flex items-center justify-between p-4 border rounded-lg">
                                 <div>
                                     <h3 className="font-medium">Clear Stale Service Workers</h3>

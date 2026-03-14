@@ -27,10 +27,10 @@ export default function AdminPushTestPage() {
   const { toast } = useToast();
   const [log, setLog] = useState<string[]>([]);
   const [isTesting, setIsTesting] = useState(false);
-  const [isSupportedState, setIsSupportedState] = useState(false);
+  const [isClientSupported, setIsClientSupported] = useState(false);
 
   useEffect(() => {
-    isSupported().then(supported => setIsSupportedState(supported));
+    isSupported().then(supported => setIsClientSupported(supported));
   }, []);
 
   const addLog = (message: string) => {
@@ -43,7 +43,7 @@ export default function AdminPushTestPage() {
     setLog([]);
     addLog("Starting push notification test...");
 
-    if (!isSupportedState) {
+    if (!isClientSupported) {
         addLog("Error encountered: Push notifications are not supported in this browser.");
         addLog("Test finished.");
         setIsTesting(false);
@@ -106,7 +106,7 @@ export default function AdminPushTestPage() {
     <div className="max-w-4xl mx-auto space-y-6">
       <h1 className="text-lg font-semibold md:text-2xl font-headline mb-4">Push Notification Test</h1>
       
-      {!isSupportedState && (
+      {!isClientSupported && (
           <Alert variant="destructive">
             <Bell className="h-4 w-4" />
             <AlertTitle>Browser Not Supported</AlertTitle>
@@ -124,7 +124,7 @@ export default function AdminPushTestPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <Button onClick={handleSendTestPush} disabled={isTesting || !isSupportedState}>
+          <Button onClick={handleSendTestPush} disabled={isTesting || !isClientSupported}>
             {isTesting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Send className="mr-2 h-4 w-4" />}
             {isTesting ? 'Running Test...' : 'Send Test Notification'}
           </Button>

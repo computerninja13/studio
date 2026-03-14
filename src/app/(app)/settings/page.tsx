@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Bell, Trash2, Newspaper, Calendar, Megaphone, Loader2, Info, Mail } from "lucide-react";
 import { useFirebase } from "@/firebase";
-import { getMessaging, getToken, deleteToken, onMessage } from 'firebase/messaging';
+import { getMessaging, getToken, deleteToken, onMessage, isSupported } from 'firebase/messaging';
 import { doc, updateDoc, arrayUnion, arrayRemove } from 'firebase/firestore';
 
 
@@ -57,7 +57,7 @@ export default function SettingsPage() {
   const [permission, setPermission] = useState<NotificationPermission | null>(null);
   const [currentToken, setCurrentToken] = useState<string | null>(null);
   const [isToggling, setIsToggling] = useState(false);
-  const [isSupported, setIsSupportedState] = useState(false);
+  const [isClientSupported, setIsClientSupported] = useState(false);
   
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -67,15 +67,13 @@ export default function SettingsPage() {
     if ('Notification' in window) {
       setPermission(Notification.permission);
     }
-     import('firebase/messaging').then(messagingModule => {
-      messagingModule.isSupported().then(supported => {
-        setIsSupportedState(supported);
-      });
+     isSupported().then(supported => {
+      setIsClientSupported(supported);
     });
   }, []);
 
   const getFCMToken = useCallback(async () => {
-    if (!firebaseApp || !isSupported) return null;
+    if (!firebaseApp || !isClientSupported) return null;
     try {
       const messaging = getMessaging(firebaseApp);
       // NOTE: You need to provide your VAPID key here
@@ -85,19 +83,25 @@ export default function SettingsPage() {
       console.error('An error occurred while retrieving token. ', error);
       return null;
     }
-  }, [firebaseApp, isSupported]);
+  }, [firebaseApp, isClientSupported]);
 
 
   useEffect(() => {
     const checkToken = async () => {
-      const token = await getFCMToken();
-      setCurrentToken(token);
+      if(user && isClientSupported) {
+        const token = await getFCMToken();
+        if(token && user.fcmTokens?.includes(token)) {
+          setCurrentToken(token);
+        } else {
+          setCurrentToken(null);
+        }
+      }
     };
     checkToken();
-  }, [user, getFCMToken]);
+  }, [user, getFCMToken, isClientSupported]);
   
   const handlePushToggle = async (checked: boolean) => {
-    if (!firebaseApp || !user || !isSupported) return;
+    if (!firebaseApp || !user || !isClientSupported) return;
     setIsToggling(true);
     
     if (checked) { // User wants to enable notifications
@@ -219,7 +223,7 @@ export default function SettingsPage() {
                   </p>
                 </div>
               </div>
-              {isSupported ? (
+              {isClientSupported ? (
                 <Switch
                   checked={isPushEnabled}
                   disabled={isToggling || permission === 'denied'}
