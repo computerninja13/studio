@@ -21,10 +21,10 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown, Copy, Newspaper, CalendarDays, Loader2, ExternalLink, Download, ArrowUp, ArrowDown, Send, HardDrive, AlertTriangle } from "lucide-react";
+import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown, Copy, Newspaper, CalendarDays, Loader2, ExternalLink, Download, ArrowUp, ArrowDown, Send, HardDrive, AlertTriangle, Bell, BellOff } from "lucide-react";
 import type { Newsletter, Event, ClientError } from "@/context/residents-context";
 import { Separator } from "@/components/ui/separator";
-import { useState, useRef, useMemo } from "react";
+import { useState, useRef, useMemo, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -41,6 +41,8 @@ import { format } from "date-fns";
 import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
 import { collection, query, where, doc, getDocs, orderBy, writeBatch, setDoc, deleteDoc, serverTimestamp, addDoc, getDoc, limit } from "firebase/firestore";
 import { getStorage, ref as storageRef, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
+import { getFunctions, httpsCallable } from "firebase/functions";
+import { getMessaging, getToken, isSupported } from "firebase/messaging";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { User } from "@/context/user-context";
 import dynamic from 'next/dynamic';
@@ -56,6 +58,7 @@ export default function AdminPage() {
   const { toast } = useToast();
   const { firestore, firebaseApp } = useFirebase();
   const storage = useMemo(() => firebaseApp ? getStorage(firebaseApp) : null, [firebaseApp]);
+  const functions = useMemo(() => firebaseApp ? getFunctions(firebaseApp) : null, [firebaseApp]);
   const { user } = useUser();
   const router = useRouter();
   
@@ -115,6 +118,12 @@ export default function AdminPage() {
   const [newEvent, setNewEvent] = useState<Omit<Event, 'id'>>(initialNewEventState);
   const [itemToNotify, setItemToNotify] = useState<{ type: 'newsletter' | 'event', data: any } | null>(null);
 
+  // Push notification test state
+  const [log, setLog] = useState<string[]>([]);
+  const [isTesting, setIsTesting] = useState(false);
+  const [isClientSupported, setIsClientSupported] = useState(false);
+  const [permissionStatus, setPermissionStatus] = useState<NotificationPermission | null>(null);
+
   // Firestore Queries
   const clientErrorsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, "client_errors"), orderBy("timestamp", "desc"), limit(20)) : null, [firestore]);
   const { data: clientErrors, isLoading: clientErrorsLoading } = useCollection<ClientError>(clientErrorsQuery);
@@ -171,6 +180,110 @@ export default function AdminPage() {
         };
     });
   }, [liveBoardMembers, liveUsers]);
+
+  useEffect(() => {
+    isSupported().then(supported => {
+        setIsClientSupported(supported);
+        if (supported && 'permissions' in navigator) {
+            navigator.permissions.query({name: 'notifications'}).then(status => {
+                setPermissionStatus(status.state);
+                status.onchange = () => {
+                    setPermissionStatus(status.state);
+                };
+            });
+        }
+    });
+  }, []);
+
+  const addLog = (message: string) => {
+    console.log(message);
+    setLog(prev => [...prev, message]);
+  };
+
+  const handleSendTestPush = async () => {
+    setIsTesting(true);
+    setLog([]);
+    addLog("Starting push notification test...");
+
+    if (!isClientSupported) {
+        addLog("Error encountered: Push notifications are not supported in this browser.");
+        addLog("Test finished.");
+        setIsTesting(false);
+        return;
+    }
+    
+    if (permissionStatus === 'denied') {
+        addLog("Error encountered: Notification permission is blocked by the browser.");
+        addLog("Test finished.");
+        setIsTesting(false);
+        return;
+    }
+
+    if (!firebaseApp || !functions) {
+      addLog("Error encountered: Firebase not initialized.");
+      addLog("Test finished.");
+      setIsTesting(false);
+      return;
+    }
+
+    const vapidKey = process.env.NEXT_PUBLIC_VAPID_KEY;
+    if (!vapidKey || vapidKey === 'YOUR_VAPID_KEY_HERE') {
+        addLog("Error encountered: VAPID key not configured in .env file.");
+        addLog("Please add NEXT_PUBLIC_VAPID_KEY to your .env file.");
+        setIsTesting(false);
+        toast({ title: "Configuration Error", description: "VAPID key is missing.", variant: "destructive" });
+        return;
+    }
+
+    try {
+      addLog("Getting messaging service...");
+      const messaging = getMessaging(firebaseApp);
+      addLog("Messaging service obtained.");
+      
+      addLog("Getting FCM token (this will request permission if needed)...");
+      const currentToken = await getToken(messaging, { vapidKey });
+
+      if (currentToken) {
+        addLog(`FCM Token obtained: ${currentToken.substring(0, 20)}...`);
+        addLog("Sending token to backend function for test push...");
+        
+        const sendTestPush = httpsCallable(functions, 'sendTestPush');
+        const result = await sendTestPush({ token: currentToken });
+        
+        addLog("Backend function returned successfully.");
+        console.log("Backend response:", result.data);
+        
+        toast({
+          title: "Test Push Sent",
+          description: "Check your device for a notification. It may take a moment to arrive.",
+        });
+
+      } else {
+        addLog("No registration token available. Request permission to generate one.");
+        toast({
+          title: "Permission Required",
+          description: "Notification permission is needed to get a token.",
+          variant: "destructive"
+        });
+      }
+    } catch (err: any) {
+      let errorMessage = err.message;
+      if (err.code === 'functions/internal' && err.message.includes('CORS')) {
+          errorMessage = "CORS Error: The request to the Cloud Function was blocked. Make sure the function is deployed with the correct CORS settings.";
+      }
+      addLog(`Error encountered: ${errorMessage}`);
+      console.error("Error sending test push:", err);
+      toast({
+        title: "Test Failed",
+        description: errorMessage,
+        variant: "destructive",
+      });
+    } finally {
+      addLog("Test finished.");
+      setIsTesting(false);
+    }
+  };
+
 
     const handleForceClearServiceWorkers = async () => {
     if ('serviceWorker' in navigator) {
@@ -1781,14 +1894,62 @@ export default function AdminPage() {
                                 These tools are for resolving persistent browser-related issues.
                                 </AlertDescription>
                             </Alert>
-                            <div className="mt-4 flex items-center justify-between rounded-lg border p-4">
+                             <div className="mt-4 rounded-lg border p-4 space-y-4">
                                 <div>
                                     <h3 className="font-medium">Push Notification Test</h3>
                                     <p className="text-sm text-muted-foreground">Verify that your client and server are configured correctly to send and receive push notifications.</p>
                                 </div>
-                                <Button asChild>
-                                    <Link href="/admin/push-test">Run Test</Link>
+                                
+                                {!isClientSupported && (
+                                    <Alert variant="destructive">
+                                    <BellOff className="h-4 w-4" />
+                                    <AlertTitle>Browser Not Supported</AlertTitle>
+                                    <AlertDescription>
+                                        This browser does not support push notifications. Please try a different browser like Chrome, Firefox, or Edge.
+                                    </AlertDescription>
+                                </Alert>
+                                )}
+
+                                {isClientSupported && permissionStatus === 'denied' && (
+                                    <Alert variant="destructive">
+                                    <BellOff className="h-4 w-4" />
+                                    <AlertTitle>Permission Denied</AlertTitle>
+                                    <AlertDescription>
+                                        You have blocked notifications for this site. To test push notifications, you must enable them in your browser's site settings, then reload this page.
+                                    </AlertDescription>
+                                </Alert>
+                                )}
+
+                                {isClientSupported && permissionStatus === 'granted' && (
+                                    <Alert>
+                                    <Bell className="h-4 w-4" />
+                                    <AlertTitle>Permission Granted</AlertTitle>
+                                    <AlertDescription>
+                                        Push notifications are enabled for this device. You're ready to send a test.
+                                    </AlertDescription>
+                                </Alert>
+                                )}
+
+                                <Button onClick={handleSendTestPush} disabled={isTesting || !isClientSupported || permissionStatus === 'denied'}>
+                                    {isTesting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Send className="mr-2 h-4 w-4" />}
+                                    {isTesting ? 'Running Test...' : 'Send Test Notification'}
                                 </Button>
+                                
+                                <div>
+                                    <h4 className="font-medium text-sm">Diagnostic Log</h4>
+                                    <div className="bg-muted rounded-lg p-4 h-64 overflow-y-auto font-mono text-xs mt-2">
+                                        <Table>
+                                            <TableBody>
+                                                {log.map((entry, index) => (
+                                                <TableRow key={index}>
+                                                    <TableCell className="p-1">{new Date().toLocaleTimeString()}</TableCell>
+                                                    <TableCell className="p-1">{entry}</TableCell>
+                                                </TableRow>
+                                                ))}
+                                            </TableBody>
+                                        </Table>
+                                    </div>
+                                </div>
                             </div>
                              <div className="mt-4 flex items-center justify-between p-4 border rounded-lg">
                                 <div>
