@@ -8,6 +8,7 @@ import {
   BookUser,
   CalendarDays,
   Newspaper,
+  AlertTriangle,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -47,6 +48,7 @@ function DashboardSkeleton() {
             </div>
             <div className="grid gap-4 md:gap-8 lg:grid-cols-2 xl:grid-cols-3">
                 <Skeleton className="xl:col-span-2 h-80 rounded-lg" />
+                 <Skeleton className="h-80 rounded-lg" />
             </div>
         </div>
       </div>
@@ -198,6 +200,22 @@ function FullDashboardView({ stats, recentAlerts }: { stats: { residents: number
                     )}
                     </TableBody>
                 </Table>
+                </CardContent>
+            </Card>
+            <Card>
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2"><AlertTriangle className="text-destructive"/> Test Error Logging</CardTitle>
+                    <CardDescription>Click the button below to generate a test error. This will test the client-side error boundary and logging system.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <Button
+                        variant="destructive"
+                        onClick={() => {
+                            throw new Error("This is a test error from the dashboard.");
+                        }}
+                    >
+                        Generate Test Error
+                    </Button>
                 </CardContent>
             </Card>
             </div>
