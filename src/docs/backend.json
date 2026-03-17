@@ -157,6 +157,22 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["name", "type", "path", "createdAt"]
+    },
+    "ClientError": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ClientError",
+      "type": "object",
+      "description": "Represents a client-side JavaScript error that occurred in the browser.",
+      "properties": {
+        "message": { "type": "string" },
+        "stack": { "type": "string" },
+        "componentStack": { "type": "string" },
+        "userId": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "pathname": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["message", "pathname", "timestamp"]
     }
   },
   "auth": {
@@ -247,6 +263,16 @@
           "entityName": "LegacyDocument",
           "schema": { "$ref": "#/backend/entities/LegacyDocument" },
           "description": "Stores the file and folder structure for the legacy archive."
+        }
+      },
+      {
+        "path": "/client_errors/{errorId}",
+        "definition": {
+          "entityName": "ClientError",
+          "schema": {
+            "$ref": "#/backend/entities/ClientError"
+          },
+          "description": "Stores client-side errors for debugging purposes."
         }
       }
     ]

@@ -1,4 +1,3 @@
-
 // This file contains shared data type definitions for the application.
 // It was previously a React Context provider but has been deprecated
 // in favor of direct Firebase queries in components.
@@ -17,6 +16,17 @@ export type Alert = {
     image?: string | null;
     imageHint?: string;
     approved: boolean;
+};
+
+export type ClientError = {
+    id: string;
+    message: string;
+    stack: string;
+    componentStack?: string;
+    userId: string;
+    userEmail: string;
+    pathname: string;
+    timestamp: any;
 };
 
 export type ManualMember = {
