@@ -995,69 +995,6 @@ export default function AdminPage() {
           <h1 className="text-lg font-semibold md:text-2xl font-headline">Admin Panel</h1>
       </div>
       <div className="flex-1 space-y-6">
-           <Card>
-            <Collapsible>
-              <CardHeader className="flex flex-row items-center justify-between">
-                  <div className="flex items-center gap-3">
-                      <AlertTriangle className="w-6 h-6 text-destructive" />
-                      <div>
-                          <CardTitle className="text-xl font-bold font-headline">Recent Client Errors</CardTitle>
-                          <CardDescription>Errors logged from user browsers. This list shows the 20 most recent errors.</CardDescription>
-                      </div>
-                  </div>
-                  <CollapsibleTrigger asChild>
-                      <Button variant="ghost" size="icon">
-                          <ChevronsUpDown className="h-5 w-5" />
-                          <span className="sr-only">Toggle</span>
-                      </Button>
-                  </CollapsibleTrigger>
-              </CardHeader>
-              <CollapsibleContent>
-                <CardContent>
-                    <ScrollArea className="h-64">
-                        <Table>
-                        <TableHeader>
-                            <TableRow>
-                            <TableHead>User</TableHead>
-                            <TableHead>Path</TableHead>
-                            <TableHead>Error</TableHead>
-                            <TableHead className="text-right">Time</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {clientErrorsLoading && (
-                                <TableRow>
-                                    <TableCell colSpan={4} className="h-24 text-center">
-                                        <p className="text-muted-foreground">Loading errors...</p>
-                                    </TableCell>
-                                </TableRow>
-                            )}
-                            {!clientErrorsLoading && clientErrors && clientErrors.length > 0 ? (
-                            clientErrors.map((error) => (
-                                <TableRow key={error.id}>
-                                <TableCell className="font-medium">{error.userEmail || 'anonymous'}</TableCell>
-                                <TableCell>{error.pathname}</TableCell>
-                                <TableCell className="text-sm text-destructive max-w-xs truncate" title={error.message}>{error.message}</TableCell>
-                                <TableCell className="text-right">{error.timestamp ? format(error.timestamp.toDate(), 'Pp') : 'N/A'}</TableCell>
-                                </TableRow>
-                            ))
-                            ) : (
-                            !clientErrorsLoading && (
-                                <TableRow>
-                                    <TableCell colSpan={4} className="h-24 text-center">
-                                    No client errors have been logged.
-                                    </TableCell>
-                                </TableRow>
-                            )
-                            )}
-                        </TableBody>
-                        </Table>
-                    </ScrollArea>
-                </CardContent>
-              </CollapsibleContent>
-            </Collapsible>
-          </Card>
-
           <Card>
             <Collapsible>
               <CardHeader className="flex flex-row items-center justify-between">
@@ -1894,6 +1831,51 @@ export default function AdminPage() {
                                 These tools are for resolving persistent browser-related issues.
                                 </AlertDescription>
                             </Alert>
+                             <div className="mt-4 rounded-lg border p-4 space-y-4">
+                                <div>
+                                    <h3 className="font-medium">Recent Client Errors</h3>
+                                    <p className="text-sm text-muted-foreground">This list shows the 20 most recent errors logged from user browsers.</p>
+                                </div>
+                                <ScrollArea className="h-64">
+                                    <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                        <TableHead>User</TableHead>
+                                        <TableHead>Path</TableHead>
+                                        <TableHead>Error</TableHead>
+                                        <TableHead className="text-right">Time</TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {clientErrorsLoading && (
+                                            <TableRow>
+                                                <TableCell colSpan={4} className="h-24 text-center">
+                                                    <p className="text-muted-foreground">Loading errors...</p>
+                                                </TableCell>
+                                            </TableRow>
+                                        )}
+                                        {!clientErrorsLoading && clientErrors && clientErrors.length > 0 ? (
+                                        clientErrors.map((error) => (
+                                            <TableRow key={error.id}>
+                                            <TableCell className="font-medium">{error.userEmail || 'anonymous'}</TableCell>
+                                            <TableCell>{error.pathname}</TableCell>
+                                            <TableCell className="text-sm text-destructive max-w-xs truncate" title={error.message}>{error.message}</TableCell>
+                                            <TableCell className="text-right">{error.timestamp ? format(error.timestamp.toDate(), 'Pp') : 'N/A'}</TableCell>
+                                            </TableRow>
+                                        ))
+                                        ) : (
+                                        !clientErrorsLoading && (
+                                            <TableRow>
+                                                <TableCell colSpan={4} className="h-24 text-center">
+                                                No client errors have been logged.
+                                                </TableCell>
+                                            </TableRow>
+                                        )
+                                        )}
+                                    </TableBody>
+                                    </Table>
+                                </ScrollArea>
+                            </div>
                              <div className="mt-4 rounded-lg border p-4 space-y-4">
                                 <div>
                                     <h3 className="font-medium">Push Notification Test</h3>
