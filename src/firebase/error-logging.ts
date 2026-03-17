@@ -10,12 +10,12 @@ export interface LogErrorOptions {
   pathname: string;
 }
 
-export async function logClientError(options: LogErrorOptions) {
+export async function logClientError(options: LogErrorOptions): Promise<boolean> {
   try {
     const { firestore } = initializeFirebase();
     if (!firestore) {
         console.error("Firestore not available to log client error.");
-        return;
+        return false;
     };
 
     await addDoc(collection(firestore, 'client_errors'), {
@@ -27,9 +27,11 @@ export async function logClientError(options: LogErrorOptions) {
       pathname: options.pathname,
       timestamp: serverTimestamp(),
     });
+    return true;
   } catch (loggingError) {
     // If logging to Firestore fails, log to console as a last resort.
     console.error("Failed to log client error to Firestore:", loggingError);
     console.error("Original error:", options.error);
+    return false;
   }
 }
