@@ -35,8 +35,6 @@ import { useMemo } from 'react';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
 import { collection, query, where, orderBy, limit, Timestamp } from 'firebase/firestore';
 import type { User } from '@/context/user-context';
-import { useToast } from '@/hooks/use-toast';
-import { logClientError } from '@/firebase/error-logging';
 
 function DashboardSkeleton() {
     return (
@@ -57,31 +55,7 @@ function DashboardSkeleton() {
     );
 }
 
-function FullDashboardView({ stats, recentAlerts, user }: { stats: { residents: number; events: number; newsletters: number; alerts: number; }; recentAlerts: Alert[] | null; user: User | null; }) {
-  const { toast } = useToast();
-
-  const handleTestError = async () => {
-    const testError = new Error("This is a direct test of the error logging system.");
-    const success = await logClientError({
-        error: testError,
-        componentStack: "Directly triggered from Dashboard test button.",
-        user: user,
-        pathname: "/dashboard",
-    });
-
-    if (success) {
-        toast({
-            title: "Success: Error Logged",
-            description: "The test error was successfully written to the database. Check the Admin panel.",
-        });
-    } else {
-        toast({
-            variant: "destructive",
-            title: "Failure: Error Not Logged",
-            description: "The write to the 'client_errors' collection was blocked. This is a Firestore security rules issue.",
-        });
-    }
-  };
+function FullDashboardView({ stats, recentAlerts }: { stats: { residents: number; events: number; newsletters: number; alerts: number; }; recentAlerts: Alert[] | null; }) {
 
   const getAlertDate = (timestamp: any): string => {
     if (!timestamp) {
@@ -175,8 +149,8 @@ function FullDashboardView({ stats, recentAlerts, user }: { stats: { residents: 
               </Card>
             </Link>
             </div>
-            <div className="grid gap-4 md:gap-8 lg:grid-cols-2 xl:grid-cols-3">
-            <Card className="xl:col-span-2">
+            <div className="grid gap-4 md:gap-8">
+            <Card>
                 <CardHeader className="flex flex-row items-center">
                 <div className="grid gap-2">
                     <CardTitle>Recent Alerts</CardTitle>
@@ -227,20 +201,6 @@ function FullDashboardView({ stats, recentAlerts, user }: { stats: { residents: 
                     )}
                     </TableBody>
                 </Table>
-                </CardContent>
-            </Card>
-            <Card>
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2"><AlertTriangle className="text-destructive"/> Test Error Logging</CardTitle>
-                    <CardDescription>Click the button below to test the client-side error logging system directly.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <Button
-                        variant="destructive"
-                        onClick={handleTestError}
-                    >
-                        Generate Test Error
-                    </Button>
                 </CardContent>
             </Card>
             </div>
@@ -300,7 +260,7 @@ function DashboardContents() {
       return <DashboardSkeleton />;
     }
 
-    return <FullDashboardView stats={stats} recentAlerts={recentAlerts} user={user} />;
+    return <FullDashboardView stats={stats} recentAlerts={recentAlerts} />;
 }
 
 
@@ -327,3 +287,5 @@ export default function Dashboard() {
         </>
     );
 }
+
+    
