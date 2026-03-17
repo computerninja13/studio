@@ -35,6 +35,8 @@ import { useMemo } from 'react';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
 import { collection, query, where, orderBy, limit, Timestamp } from 'firebase/firestore';
 import type { User } from '@/context/user-context';
+import { useToast } from '@/hooks/use-toast';
+import { logClientError } from '@/firebase/error-logging';
 
 function DashboardSkeleton() {
     return (
@@ -55,7 +57,32 @@ function DashboardSkeleton() {
     );
 }
 
-function FullDashboardView({ stats, recentAlerts }: { stats: { residents: number; events: number; newsletters: number; alerts: number; }; recentAlerts: Alert[] | null; }) {
+function FullDashboardView({ stats, recentAlerts, user }: { stats: { residents: number; events: number; newsletters: number; alerts: number; }; recentAlerts: Alert[] | null; user: User | null; }) {
+  const { toast } = useToast();
+
+  const handleTestError = async () => {
+    const testError = new Error("This is a direct test of the error logging system.");
+    const success = await logClientError({
+        error: testError,
+        componentStack: "Directly triggered from Dashboard test button.",
+        user: user,
+        pathname: "/dashboard",
+    });
+
+    if (success) {
+        toast({
+            title: "Success: Error Logged",
+            description: "The test error was successfully written to the database. Check the Admin panel.",
+        });
+    } else {
+        toast({
+            variant: "destructive",
+            title: "Failure: Error Not Logged",
+            description: "The write to the 'client_errors' collection was blocked. This is a Firestore security rules issue.",
+        });
+    }
+  };
+
   const getAlertDate = (timestamp: any): string => {
     if (!timestamp) {
       return "Pending...";
@@ -205,14 +232,12 @@ function FullDashboardView({ stats, recentAlerts }: { stats: { residents: number
             <Card>
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2"><AlertTriangle className="text-destructive"/> Test Error Logging</CardTitle>
-                    <CardDescription>Click the button below to generate a test error. This will test the client-side error boundary and logging system.</CardDescription>
+                    <CardDescription>Click the button below to test the client-side error logging system directly.</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <Button
                         variant="destructive"
-                        onClick={() => {
-                            throw new Error("This is a test error from the dashboard.");
-                        }}
+                        onClick={handleTestError}
                     >
                         Generate Test Error
                     </Button>
@@ -226,6 +251,7 @@ function FullDashboardView({ stats, recentAlerts }: { stats: { residents: number
 
 function DashboardContents() {
     const { firestore } = useFirebase();
+    const { user, isLoading: isUserLoadingHook } = useUser();
 
     const residentsQuery = useMemoFirebase(() => 
         firestore ? query(collection(firestore, 'users'), where('approved', '==', true)) : null, 
@@ -268,13 +294,13 @@ function DashboardContents() {
         };
     }, [approvedUsers, events, newsletters, allAlerts]);
     
-    const isDataLoading = usersLoading || eventsLoading || newslettersLoading || recentAlertsLoading || allAlertsLoading;
+    const isDataLoading = usersLoading || eventsLoading || newslettersLoading || recentAlertsLoading || allAlertsLoading || isUserLoadingHook;
 
     if (isDataLoading) {
       return <DashboardSkeleton />;
     }
 
-    return <FullDashboardView stats={stats} recentAlerts={recentAlerts} />;
+    return <FullDashboardView stats={stats} recentAlerts={recentAlerts} user={user} />;
 }
 
 
