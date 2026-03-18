@@ -123,6 +123,8 @@ export default function AdminPage() {
   const [isTesting, setIsTesting] = useState(false);
   const [isClientSupported, setIsClientSupported] = useState(false);
   const [permissionStatus, setPermissionStatus] = useState<NotificationPermission | null>(null);
+  const [testEmail, setTestEmail] = useState("");
+  const [isSendingTestEmail, setIsSendingTestEmail] = useState(false);
 
   // Firestore Queries
   const clientErrorsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, "client_errors"), orderBy("timestamp", "desc"), limit(20)) : null, [firestore]);
@@ -323,7 +325,7 @@ export default function AdminPage() {
     }
   };
 
-  const handleSendEmail = async ({ to, subject, html, fromName }: { to: string[], subject: string, html: string, fromName?: string }) => {
+  const handleSendEmail = async ({ to, subject, html, fromName }: { to: string[], subject: string, html: string, fromName?: string }): Promise<boolean> => {
     try {
       const response = await fetch('/api/send-email', {
         method: 'POST',
@@ -334,6 +336,7 @@ export default function AdminPage() {
         const errorData = await response.json().catch(() => ({}));
         throw new Error(errorData.error || `Server error: ${response.statusText}`);
       }
+      return true;
     } catch (error) {
       console.error('Failed to send email:', error);
       toast({
@@ -341,7 +344,39 @@ export default function AdminPage() {
         description: error instanceof Error ? error.message : "Could not send notification emails.",
         variant: "destructive"
       });
+      return false;
     }
+  };
+
+  const handleSendTestEmail = async () => {
+    if (!testEmail) {
+      toast({
+        title: "Recipient Missing",
+        description: "Please enter an email address to send the test to.",
+        variant: "destructive"
+      });
+      return;
+    }
+    
+    if (!/\S+@\S+\.\S+/.test(testEmail)) {
+        toast({ title: "Invalid Email", description: "Please enter a valid email address.", variant: "destructive" });
+        return;
+    }
+
+    setIsSendingTestEmail(true);
+    const success = await handleSendEmail({
+        to: [testEmail],
+        subject: "Test Email from Silver Lake Portal",
+        html: `<h1>This is a test email.</h1><p>If you have received this, your email configuration is working correctly.</p><p>This email was sent from the Troubleshooting section of the Admin Panel.</p>`,
+        fromName: "Portal Diagnostics"
+    });
+
+    if (success) {
+        toast({ title: "Test Email Sent", description: `An email has been sent to ${testEmail}. Please check your inbox.` });
+    }
+    // Failure toast is already handled by handleSendEmail
+    
+    setIsSendingTestEmail(false);
   };
   
   const handleApprove = async (approval: User) => {
@@ -1835,6 +1870,25 @@ export default function AdminPage() {
                             </Alert>
                              <div className="mt-4 rounded-lg border p-4 space-y-4">
                                 <div>
+                                    <h3 className="font-medium">Send Test Email</h3>
+                                    <p className="text-sm text-muted-foreground">Verify that your email provider (Resend) is configured correctly by sending a test email to a single recipient.</p>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <Input 
+                                        placeholder="recipient@example.com" 
+                                        value={testEmail}
+                                        onChange={(e) => setTestEmail(e.target.value)}
+                                        type="email"
+                                        disabled={isSendingTestEmail}
+                                    />
+                                    <Button onClick={handleSendTestEmail} disabled={isSendingTestEmail || !testEmail}>
+                                        {isSendingTestEmail ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Send className="mr-2 h-4 w-4" />}
+                                        {isSendingTestEmail ? 'Sending...' : 'Send Test'}
+                                    </Button>
+                                </div>
+                            </div>
+                             <div className="mt-4 rounded-lg border p-4 space-y-4">
+                                <div>
                                     <h3 className="font-medium">Recent Client Errors</h3>
                                     <p className="text-sm text-muted-foreground">This list shows the 20 most recent errors logged from user browsers.</p>
                                 </div>
@@ -1950,3 +2004,4 @@ export default function AdminPage() {
     </div>
   );
 }
+
