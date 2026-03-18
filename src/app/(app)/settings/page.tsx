@@ -15,6 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
 import { Bell, Trash2, Newspaper, Calendar, Megaphone, Loader2, Info, Mail } from "lucide-react";
 import { useFirebase } from "@/firebase";
 import { getMessaging, getToken, deleteToken, isSupported } from 'firebase/messaging';
@@ -400,5 +401,3 @@ export default function SettingsPage() {
     </>
   );
 }
-
-    
