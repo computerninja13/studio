@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import Image from "next/image";
@@ -137,7 +138,7 @@ function AlertsPageContents() {
         
         if (allUsers) {
             const admins = allUsers.filter(u => u.role === 'admin');
-            const adminEmails = admins.map(a => a.email);
+            const adminEmails = admins.map(a => a.email).filter(Boolean) as string[];
 
             if (adminEmails.length > 0) {
                  await fetch('/api/send-email', {
@@ -151,7 +152,8 @@ function AlertsPageContents() {
                             <p>A new alert titled "<strong>${newAlert.title}</strong>" has been submitted by <strong>${user.name}</strong> and is waiting for approval.</p>
                             <p>Please visit the admin panel to review and publish it.</p>
                             <a href="{{APP_BASE_URL}}/admin">Go to Admin Panel</a>
-                        `
+                        `,
+                        fromName: 'Silver Lake Admin'
                     })
                 });
             }

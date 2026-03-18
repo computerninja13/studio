@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -130,7 +131,7 @@ export function PendingApprovalForm() {
 
             if (allUsers) {
                 const admins = allUsers.filter(u => u.role === 'admin');
-                const adminEmails = admins.map(a => a.email);
+                const adminEmails = admins.map(a => a.email).filter(Boolean) as string[];
 
                 if (adminEmails.length > 0) {
                     await fetch('/api/send-email', {
@@ -144,7 +145,8 @@ export function PendingApprovalForm() {
                                 <p>A new resident, <strong>${newUserData.name}</strong> (${newUserData.email}), has requested to join the portal.</p>
                                 <p>Please visit the admin panel to approve or deny their request.</p>
                                 <a href="{{APP_BASE_URL}}/admin">Go to Admin Panel</a>
-                            `
+                            `,
+                            fromName: "Silver Lake Admin"
                         })
                     });
                 }

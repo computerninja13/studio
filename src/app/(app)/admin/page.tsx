@@ -138,7 +138,7 @@ export default function AdminPage() {
   const { data: liveUsers, isLoading: usersLoading } = useCollection<User>(liveUsersQuery);
   
   const liveBoardMembersQuery = useMemoFirebase(() => firestore ? collection(firestore, 'boardMembers') : null, [firestore]);
-  const { data: liveBoardMembers, isLoading: boardMembersLoading } = useCollection<BoardMember>(liveBoardMembersQuery);
+  const { data: liveBoardMembers, isLoading: boardMembersLoading } = useCollection<BoardMemberType>(liveBoardMembersQuery);
 
   const rulesQuery = useMemoFirebase(() => firestore ? collection(firestore, "rules") : null, [firestore]);
   const { data: rawRulesAndTips, isLoading: rulesLoading } = useCollection<RuleAndTip>(rulesQuery);
@@ -323,16 +323,12 @@ export default function AdminPage() {
     }
   };
 
-  const handleSendEmail = async ({ to, subject, html }: { to: string[], subject: string, html: string }) => {
+  const handleSendEmail = async ({ to, subject, html, fromName }: { to: string[], subject: string, html: string, fromName?: string }) => {
     try {
       const response = await fetch('/api/send-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          to,
-          subject,
-          html,
-        }),
+        body: JSON.stringify({ to, subject, html, fromName }),
       });
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
@@ -367,6 +363,7 @@ export default function AdminPage() {
             <p>Your account has been approved by an administrator. You can now log in and access all the features of the neighborhood portal.</p>
             <a href="{{APP_BASE_URL}}">Click here to log in</a>
         `,
+        fromName: 'Silver Lake Admin'
     });
   };
 
@@ -423,7 +420,8 @@ export default function AdminPage() {
                 <p>${alertToApprove.description}</p>
                 <br/>
                 <a href="{{APP_BASE_URL}}/alerts/${id}">View the alert</a>
-            `
+            `,
+            fromName: "Silver Lake Alerts"
         });
         toast({
             title: "Email Notifications Sent",
@@ -926,24 +924,28 @@ export default function AdminPage() {
     let subject = '';
     let html = '';
     let userList: User[] = [];
+    let fromName = '';
 
     if (type === 'newsletter') {
       subject = `New Newsletter Published: ${data.name}`;
       html = `<h1>A new newsletter has been published!</h1><p>The "${data.name}" newsletter is now available. <a href="{{APP_BASE_URL}}/newsletters/${data.id}">Click here to view it.</a></p>`;
       userList = liveUsers.filter(u => u.subscriptions.newsletters);
+      fromName = 'Silver Lake News';
     } else if (type === 'event') {
       subject = `New Event: ${data.title}`;
       html = `<h1>A new event has been scheduled!</h1><p>Join us for "${data.title}" on ${data.date} at ${data.time}. <a href="{{APP_BASE_URL}}/events/${data.id}">Click here for details.</a></p>`;
       userList = liveUsers.filter(u => u.subscriptions.events);
+      fromName = 'Silver Lake Events';
     }
 
-    const recipientEmails = userList.map(u => u.email);
+    const recipientEmails = userList.map(u => u.email).filter(Boolean) as string[];
 
     if (recipientEmails.length > 0) {
         await handleSendEmail({
             to: recipientEmails,
             subject,
             html,
+            fromName
         });
         toast({
             title: "Notifications Sent",

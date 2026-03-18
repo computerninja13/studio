@@ -3,24 +3,34 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Resend } from 'resend';
 
 const resend = new Resend(process.env.RESEND_API_KEY);
-const fromEmail = process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev';
 const appBaseUrl = process.env.APP_BASE_URL || 'http://localhost:3000';
 
 export async function POST(req: NextRequest) {
   try {
-    const { to, subject, html } = await req.json();
+    const { to, subject, html, fromName } = await req.json();
 
     if (!to || !subject || !html) {
       return NextResponse.json({ error: 'Missing required fields: to, subject, html' }, { status: 400 });
     }
 
+    const fromEmail = process.env.RESEND_FROM_EMAIL;
+    if (!fromEmail) {
+        console.error("CRITICAL: RESEND_FROM_EMAIL environment variable is not set.");
+        return NextResponse.json({ error: 'Server is not configured for sending emails. Missing sender email.' }, { status: 500 });
+    }
+
+    // This log will appear in your deployment's server logs (e.g., Vercel or Firebase App Hosting logs)
+    console.log(`Attempting to send email from: ${fromEmail} with display name: ${fromName || 'Silver Lake Portal'}`);
+
     // Replace placeholder with actual base URL
     const processedHtml = html.replace(/{{APP_BASE_URL}}/g, appBaseUrl);
+    const senderDisplayName = fromName || 'Silver Lake Portal';
+
 
     const { data, error } = await resend.emails.send({
-      from: `Silver Lake Portal <${fromEmail}>`,
-      to: fromEmail, // Send the primary email to the sender.
-      bcc: to, // Put all subscribers in the BCC field to send one email.
+      from: `${senderDisplayName} <${fromEmail}>`,
+      to: fromEmail, // Send a copy to the main from address for records.
+      bcc: to, // Put all subscribers in the BCC field.
       subject,
       html: processedHtml,
     });
@@ -32,7 +42,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(data);
   } catch (error) {
-    console.error('Server Error:', error);
+    console.error('Server Error in send-email route:', error);
     if (error instanceof Error) {
         return NextResponse.json({ error: error.message }, { status: 500 });
     }
