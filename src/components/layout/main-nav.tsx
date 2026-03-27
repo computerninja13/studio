@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -74,7 +73,7 @@ export function MainNav({ className, ...props }: React.HTMLAttributes<HTMLElemen
           )}
         >
           <Archive className="h-4 w-4" />
-          Legacy
+          File Cabinet
         </Link>
         {user && user.role === 'admin' && (
           <Link
