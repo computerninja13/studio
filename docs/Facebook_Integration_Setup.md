@@ -54,6 +54,15 @@ The Graph API Explorer is a tool that lets you manually test API calls and, most
     *   Go back to the **Graph API Explorer** tab.
     *   On the right side of the screen, you will see a section for "Access Token".
     *   Click the dropdown menu next to "User Token" and select **"Get Page Access Token"**.
+
+    > **Troubleshooting: "Feature Unavailable" Error**
+    > If you see an error at this stage that says "Feature Unavailable... we are updating additional details for this app," it is almost always because you need to add a Privacy Policy URL to your app's settings.
+    > 1.  In the left-hand menu of your Facebook App dashboard, go to **"App Settings"** -> **"Basic"**.
+    > 2.  Scroll down to find the **"Privacy Policy URL"** field.
+    > 3.  In this field, enter the URL to your portal's privacy policy. For your site, this URL is: `https://studio-2619566836-c0e28.web.app/privacy-policy`
+    > 4.  Save the changes at the bottom of the page.
+    > 5.  Go back to the Graph API Explorer and try generating the Page Access Token again. The error should now be resolved.
+
     *   A dialog will appear. Find your neighborhood's Facebook Page in the list and select it.
     *   You will be asked to grant permissions. Make sure you grant the permission `pages_manage_posts`. This is essential for allowing the portal to create new posts.
     *   After you grant permission, the token in the "Access Token" field will change. It will now be a **Page Access Token**. **Copy this entire long string of letters and numbers and save it.** This is the second and most important piece of information.
