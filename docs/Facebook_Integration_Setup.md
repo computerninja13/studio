@@ -22,7 +22,7 @@ Follow these steps carefully. You will need to be an administrator of your neigh
 
 1.  Once you are logged in and registered, click on the **"My Apps"** button in the top right corner.
 2.  Click the green **"Create App"** button.
-3.  You will be asked to select an app type. Choose **"Business"**. This type is best suited for managing assets like a Facebook Page. Click **"Next"**.
+3.  You will be asked to select an **"App Type"** or **"Use Case"**. Choose **"Business"**. This is the correct choice because it is designed for integrations that manage business assets like a Facebook Page. Click **"Next"**.
 4.  On the next screen, provide some basic details:
     *   **App Display Name:** Give it a clear name, like "Silver Lake Portal Connector".
     *   **App Contact Email:** Your email address will be pre-filled.
