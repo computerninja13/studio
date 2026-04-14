@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Briefcase, Map as MapIcon, Mail, Phone } from 'lucide-react';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
 import { collection, query, where } from 'firebase/firestore';
-import type { BoardMember as BoardMemberType } from '@/context/residents-context';
+import type { BoardMember as BoardMemberType, ManualMember } from '@/context/residents-context';
 import type { User } from '@/context/user-context';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -60,25 +60,29 @@ export default function BoardPage() {
 
   const usersQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'users'), where('approved', '==', true)) : null, [firestore]);
   const { data: userData, isLoading: usersLoading } = useCollection<User>(usersQuery);
+  
+  const manualMembersQuery = useMemoFirebase(() => firestore ? collection(firestore, 'manualMembers') : null, [firestore]);
+  const { data: manualMemberData, isLoading: manualMembersLoading } = useCollection<ManualMember>(manualMembersQuery);
 
   const boardMembers = useMemo(() => {
-    if (!boardMemberData || !userData) return [];
+    if (!boardMemberData || !userData || !manualMemberData) return [];
 
     const usersMap = new Map(userData.map(u => [u.id, u]));
+    const manualMembersMap = new Map(manualMemberData.map(m => [m.id, m]));
 
     return boardMemberData.map(boardMember => {
-      const user = usersMap.get(boardMember.userId);
-      if (!user) return null;
+      const resident = usersMap.get(boardMember.userId) || manualMembersMap.get(boardMember.userId);
+      if (!resident) return null;
 
       return {
         ...boardMember,
-        address: user.address,
-        user,
+        address: resident.address,
+        user: resident,
       };
     }).filter((member): member is NonNullable<typeof member> => member !== null);
-  }, [boardMemberData, userData]);
+  }, [boardMemberData, userData, manualMemberData]);
 
-  const isLoading = boardMembersLoading || usersLoading;
+  const isLoading = boardMembersLoading || usersLoading || manualMembersLoading;
 
   return (
     <>
@@ -91,7 +95,7 @@ export default function BoardPage() {
           <Card key={member.userId} className="flex flex-col">
             <CardHeader className="flex flex-row items-center gap-4 pb-4">
               <Avatar className="h-20 w-20">
-                <AvatarImage src={member.user.avatar || undefined} data-ai-hint="person portrait" />
+                <AvatarImage src={('avatar' in member.user && member.user.avatar) ? member.user.avatar : undefined} data-ai-hint="person portrait" />
                 <AvatarFallback>{member.user.name.charAt(0)}</AvatarFallback>
               </Avatar>
               <div>
@@ -118,13 +122,15 @@ export default function BoardPage() {
                     </div>
                   </div>
                </div>
-                 <div className="flex items-start gap-3 text-sm">
-                    <Mail className="h-4 w-4 mt-0.5 text-muted-foreground" />
-                    <div>
-                        <p className="font-medium">Email</p>
-                        <a href={`mailto:${member.user.email}`} className="text-primary hover:underline">{member.user.email}</a>
+                {member.user.email && (
+                    <div className="flex items-start gap-3 text-sm">
+                        <Mail className="h-4 w-4 mt-0.5 text-muted-foreground" />
+                        <div>
+                            <p className="font-medium">Email</p>
+                            <a href={`mailto:${member.user.email}`} className="text-primary hover:underline">{member.user.email}</a>
+                        </div>
                     </div>
-                </div>
+                )}
                 {member.user.phone && (
                   <div className="flex items-start gap-3 text-sm">
                       <Phone className="h-4 w-4 mt-0.5 text-muted-foreground" />
