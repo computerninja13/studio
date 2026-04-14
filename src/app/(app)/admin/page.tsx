@@ -1015,7 +1015,10 @@ export default function AdminPage() {
   const isEditingBoardMember = !!editingBoardMember;
   const boardMemberData = isEditingBoardMember ? editingBoardMember : newBoardMember;
   const setBoardMemberData = isEditingBoardMember ? setEditingBoardMember : setNewBoardMember as any;
-  const getUserAddress = (userId: string) => allResidentsForDropdown.find(u => u.id === userId)?.address || 'Unknown Address';
+  const getResidentDisplay = (userId: string) => {
+    const resident = allResidentsForDropdown.find(u => u.id === userId);
+    return resident ? `${resident.address} (${resident.name})` : "Select a resident...";
+  }
   
   return (
     <div className="flex flex-col flex-1">
@@ -1664,7 +1667,7 @@ export default function AdminPage() {
                                         <Popover open={openResidentSelect} onOpenChange={setOpenResidentSelect}>
                                             <PopoverTrigger asChild>
                                                 <Button variant="outline" role="combobox" className="w-full justify-between" disabled={isEditingBoardMember}>
-                                                    {boardMemberData.userId ? getUserAddress(boardMemberData.userId) : "Select a resident..."}
+                                                    {boardMemberData.userId ? getResidentDisplay(boardMemberData.userId) : "Select a resident..."}
                                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                 </Button>
                                             </PopoverTrigger>
@@ -1677,9 +1680,9 @@ export default function AdminPage() {
                                                         {allResidentsForDropdown.map((user) => (
                                                             <CommandItem
                                                                 key={user.id}
-                                                                value={user.id}
-                                                                onSelect={(currentValue) => {
-                                                                    setBoardMemberData({ ...boardMemberData, userId: currentValue });
+                                                                value={`${user.name} ${user.address}`}
+                                                                onSelect={() => {
+                                                                    setBoardMemberData({ ...boardMemberData, userId: user.id });
                                                                     setOpenResidentSelect(false);
                                                                 }}
                                                             >
@@ -2011,3 +2014,6 @@ export default function AdminPage() {
   );
 }
 
+
+
+    
