@@ -24,8 +24,6 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { AppLogo } from "@/components/icons";
-import { useFirebase } from "@/firebase";
-import { getFunctions, httpsCallable } from "firebase/functions";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
@@ -35,8 +33,6 @@ const formSchema = z.object({
 });
 
 export default function ForgotPasswordPage() {
-  const { firebaseApp } = useFirebase();
-  const functions = firebaseApp ? getFunctions(firebaseApp) : null;
   const { toast } = useToast();
   const [emailSent, setEmailSent] = useState(false);
 
@@ -48,23 +44,26 @@ export default function ForgotPasswordPage() {
   });
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
-    if (!functions) {
-        toast({
-            title: "Error",
-            description: "Cannot connect to the server. Please try again later.",
-            variant: "destructive",
-        });
-        return;
-    }
     try {
-      const requestPasswordReset = httpsCallable(functions, 'requestPasswordReset');
-      await requestPasswordReset({ email: values.email });
+      const response = await fetch('/api/request-password-reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: values.email }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Server error occurred while sending reset email.');
+      }
+      
+      // We show success even if the email doesn't exist in the system
+      // to prevent email enumeration attacks.
       setEmailSent(true);
+
     } catch (error: any) {
       console.error("Password Reset Error:", error);
       toast({
-        title: "Password Reset Failed",
-        description: "Could not send password reset email. Please ensure the email address is correct.",
+        title: "Request Failed",
+        description: "An unexpected error occurred. Please try again later.",
         variant: "destructive",
       });
     }
@@ -83,7 +82,7 @@ export default function ForgotPasswordPage() {
             </div>
             {emailSent ? (
                 <CardDescription>
-                    A password reset link has been sent to your email address. Please check your inbox.
+                    If an account exists for that email, a reset link has been sent. Please check your inbox.
                 </CardDescription>
             ) : (
                 <CardDescription>
