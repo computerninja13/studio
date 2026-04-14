@@ -32,7 +32,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import Image from "next/image";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import type { RuleAndTip, BoardMember, Alert as PendingAlertType } from "@/context/residents-context";
+import type { RuleAndTip, BoardMember, Alert as PendingAlertType, ManualMember } from "@/context/residents-context";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
@@ -138,9 +138,12 @@ export default function AdminPage() {
 
   const liveUsersQuery = useMemoFirebase(() => firestore ? collection(firestore, 'users') : null, [firestore]);
   const { data: liveUsers, isLoading: usersLoading } = useCollection<User>(liveUsersQuery);
+
+  const manualMembersQuery = useMemoFirebase(() => firestore ? collection(firestore, 'manualMembers') : null, [firestore]);
+  const { data: manualMembers, isLoading: manualMembersLoading } = useCollection<ManualMember>(manualMembersQuery);
   
   const liveBoardMembersQuery = useMemoFirebase(() => firestore ? collection(firestore, 'boardMembers') : null, [firestore]);
-  const { data: liveBoardMembers, isLoading: boardMembersLoading } = useCollection<BoardMemberType>(liveBoardMembersQuery);
+  const { data: liveBoardMembers, isLoading: boardMembersLoading } = useCollection<BoardMember>(liveBoardMembersQuery);
 
   const rulesQuery = useMemoFirebase(() => firestore ? collection(firestore, "rules") : null, [firestore]);
   const { data: rawRulesAndTips, isLoading: rulesLoading } = useCollection<RuleAndTip>(rulesQuery);
@@ -164,24 +167,27 @@ export default function AdminPage() {
   const { data: addressDocs, isLoading: addressesLoading } = useCollection(addressesQuery);
   const addresses = useMemo(() => addressDocs?.map(doc => doc.id).sort() || [], [addressDocs]);
 
-  const approvedUsersForDropdown = useMemo(() => {
-    if (!liveUsers) return [];
-    return liveUsers.filter(user => user.approved);
-  }, [liveUsers]);
+  const allResidentsForDropdown = useMemo(() => {
+    const approvedLoginUsers = (liveUsers || []).filter(user => user.approved);
+    const manual = manualMembers || [];
+    const combined = [...approvedLoginUsers, ...manual].sort((a, b) => a.name.localeCompare(b.name));
+    return combined;
+  }, [liveUsers, manualMembers]);
 
   const boardMembersForDisplay = useMemo(() => {
-    if (!liveBoardMembers || !liveUsers) return [];
+    if (!liveBoardMembers || !liveUsers || !manualMembers) return [];
     const usersMap = new Map(liveUsers.map(u => [u.id, u]));
+    const manualMembersMap = new Map(manualMembers.map(m => [m.id, m]));
 
     return liveBoardMembers.map(member => {
-        const user = usersMap.get(member.userId);
+        const user = usersMap.get(member.userId) || manualMembersMap.get(member.userId);
         return {
             ...member,
             primaryMember: user?.name || member.primaryMember,
             address: user?.address || "Unknown Address",
         };
     });
-  }, [liveBoardMembers, liveUsers]);
+  }, [liveBoardMembers, liveUsers, manualMembers]);
 
   useEffect(() => {
     isSupported().then(supported => {
@@ -703,7 +709,7 @@ export default function AdminPage() {
           return;
       }
   
-      const user = approvedUsersForDropdown.find(u => u.id === userId);
+      const user = allResidentsForDropdown.find(u => u.id === userId);
       if (!user) {
         toast({ title: "Invalid User", description: "The selected user could not be found.", variant: "destructive" });
         return;
@@ -1009,7 +1015,7 @@ export default function AdminPage() {
   const isEditingBoardMember = !!editingBoardMember;
   const boardMemberData = isEditingBoardMember ? editingBoardMember : newBoardMember;
   const setBoardMemberData = isEditingBoardMember ? setEditingBoardMember : setNewBoardMember as any;
-  const getUserAddress = (userId: string) => approvedUsersForDropdown.find(u => u.id === userId)?.address || 'Unknown Address';
+  const getUserAddress = (userId: string) => allResidentsForDropdown.find(u => u.id === userId)?.address || 'Unknown Address';
   
   return (
     <div className="flex flex-col flex-1">
@@ -1668,7 +1674,7 @@ export default function AdminPage() {
                                                     <CommandList>
                                                     <CommandEmpty>No residents found.</CommandEmpty>
                                                     <CommandGroup>
-                                                        {approvedUsersForDropdown.map((user) => (
+                                                        {allResidentsForDropdown.map((user) => (
                                                             <CommandItem
                                                                 key={user.id}
                                                                 value={user.id}
@@ -1713,10 +1719,10 @@ export default function AdminPage() {
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {(boardMembersLoading || usersLoading) && (
+                                {(boardMembersLoading || usersLoading || manualMembersLoading) && (
                                     <TableRow><TableCell colSpan={4} className="h-24 text-center">Loading board members...</TableCell></TableRow>
                                 )}
-                                {!(boardMembersLoading || usersLoading) && boardMembersForDisplay.length > 0 ? (
+                                {!(boardMembersLoading || usersLoading || manualMembersLoading) && boardMembersForDisplay.length > 0 ? (
                                     boardMembersForDisplay.map((member) => (
                                         <TableRow key={member.userId}>
                                             <TableCell className="font-medium">{member.primaryMember} ({member.address})</TableCell>
@@ -1751,7 +1757,7 @@ export default function AdminPage() {
                                         </TableRow>
                                     ))
                                 ) : (
-                                    !(boardMembersLoading || usersLoading) && (
+                                    !(boardMembersLoading || usersLoading || manualMembersLoading) && (
                                         <TableRow>
                                             <TableCell colSpan={4} className="h-24 text-center">No board members assigned.</TableCell>
                                         </TableRow>
