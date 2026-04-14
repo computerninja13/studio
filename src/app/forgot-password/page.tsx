@@ -24,8 +24,8 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { AppLogo } from "@/components/icons";
-import { useAuth } from "@/firebase";
-import { sendPasswordResetEmail } from "firebase/auth";
+import { useFirebase } from "@/firebase";
+import { getFunctions, httpsCallable } from "firebase/functions";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
@@ -35,7 +35,8 @@ const formSchema = z.object({
 });
 
 export default function ForgotPasswordPage() {
-  const auth = useAuth();
+  const { firebaseApp } = useFirebase();
+  const functions = firebaseApp ? getFunctions(firebaseApp) : null;
   const { toast } = useToast();
   const [emailSent, setEmailSent] = useState(false);
 
@@ -47,8 +48,17 @@ export default function ForgotPasswordPage() {
   });
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
+    if (!functions) {
+        toast({
+            title: "Error",
+            description: "Cannot connect to the server. Please try again later.",
+            variant: "destructive",
+        });
+        return;
+    }
     try {
-      await sendPasswordResetEmail(auth, values.email);
+      const requestPasswordReset = httpsCallable(functions, 'requestPasswordReset');
+      await requestPasswordReset({ email: values.email });
       setEmailSent(true);
     } catch (error: any) {
       console.error("Password Reset Error:", error);
