@@ -23,8 +23,8 @@ export async function POST(req: NextRequest) {
   const appUrl = process.env.APP_BASE_URL || `https://${process.env.GCP_PROJECT || 'studio-2619566836-c0e28'}.web.app`;
 
   const actionCodeSettings = {
-    url: `${appUrl}/reset-password`,
-    handleCodeInApp: true,
+    url: `${appUrl}/`, // Redirect to the login page after a successful reset
+    handleCodeInApp: false, // Use Firebase's default UI for password reset
   };
 
   try {
