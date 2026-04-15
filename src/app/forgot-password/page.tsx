@@ -27,6 +27,8 @@ import { AppLogo } from "@/components/icons";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
+import { useAuth } from "@/firebase";
+import { sendPasswordResetEmail } from "firebase/auth";
 
 const formSchema = z.object({
   email: z.string().email({ message: "Please enter a valid email." }),
@@ -35,6 +37,7 @@ const formSchema = z.object({
 export default function ForgotPasswordPage() {
   const { toast } = useToast();
   const [emailSent, setEmailSent] = useState(false);
+  const auth = useAuth();
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -46,15 +49,13 @@ export default function ForgotPasswordPage() {
   async function onSubmit(values: z.infer<typeof formSchema>) {
     form.clearErrors();
     try {
-      const response = await fetch('/api/request-password-reset', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: values.email }),
-      });
+      const appUrl = window.location.origin;
+      const actionCodeSettings = {
+        url: `${appUrl}/reset-password`,
+        handleCodeInApp: true,
+      };
 
-      if (!response.ok) {
-        throw new Error('Server error');
-      }
+      await sendPasswordResetEmail(auth, values.email, actionCodeSettings);
 
       // We show success even if the email doesn't exist in the system
       // to prevent email enumeration attacks.
@@ -62,6 +63,8 @@ export default function ForgotPasswordPage() {
 
     } catch (error: any) {
       console.error("Password Reset Error:", error);
+      // In a real app, you might want to log this error to a service
+      // but always show a generic message to the user for security.
       toast({
         title: "Request Failed",
         description: "An unexpected error occurred. Please try again later.",
@@ -83,7 +86,7 @@ export default function ForgotPasswordPage() {
             </div>
             {emailSent ? (
                 <CardDescription>
-                    If an account exists for that email, a reset link has been sent. Please check your inbox.
+                    If an account exists for that email, a reset link has been sent. Please check your inbox (and spam folder).
                 </CardDescription>
             ) : (
                 <CardDescription>
