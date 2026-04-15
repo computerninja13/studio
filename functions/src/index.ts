@@ -179,4 +179,66 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
         }
     }
   });
+
+// Helper function to check if a user is an admin
+const isUserAdmin = async (uid: string | undefined): Promise<boolean> => {
+    if (!uid) {
+        return false;
+    }
+    try {
+        const userDoc = await db.collection('users').doc(uid).get();
+        return userDoc.exists && userDoc.data()?.role === 'admin';
+    } catch (error) {
+        logger.error(`Error checking admin status for UID: ${uid}`, error);
+        return false;
+    }
+};
+
+export const deleteUser = onCall({ cors: true }, async (request) => {
+    if (!request.auth || !(await isUserAdmin(request.auth.uid))) {
+        logger.error('Permission denied for deleteUser call.', { auth: request.auth });
+        throw new HttpsError('permission-denied', 'You must be an admin to perform this action.');
+    }
+
+    const uidToDelete = request.data.uid;
+    if (!uidToDelete || typeof uidToDelete !== 'string') {
+        throw new HttpsError('invalid-argument', 'The function must be called with a "uid" string argument.');
+    }
+
+    try {
+        // Delete from Auth
+        await admin.auth().deleteUser(uidToDelete);
+        logger.log(`Successfully deleted auth record for user: ${uidToDelete}`);
+        
+        // Delete from Firestore 'users' collection
+        const userDocRef = db.collection('users').doc(uidToDelete);
+        await userDocRef.delete();
+        logger.log(`Successfully deleted firestore record for user: ${uidToDelete}`);
+
+        // Also attempt to delete from 'boardMembers' collection, in case they were a board member
+        const boardMemberDocRef = db.collection('boardMembers').doc(uidToDelete);
+        await boardMemberDocRef.delete();
+        logger.log(`Attempted to delete from boardMembers for user: ${uidToDelete} (this is not an error if they were not on the board)`);
+
+        return { success: true, message: `User ${uidToDelete} has been fully deleted.` };
+    } catch (error: any) {
+        logger.error(`Failed to delete user ${uidToDelete}`, error);
+        
+        // Handle case where auth user might already be deleted
+        if (error.code === 'auth/user-not-found') {
+            try {
+                // Still try to clean up firestore docs
+                await db.collection('users').doc(uidToDelete).delete();
+                await db.collection('boardMembers').doc(uidToDelete).delete();
+                logger.log(`Auth user not found for ${uidToDelete}, but cleaned up Firestore records.`);
+                return { success: true, message: 'User already deleted from auth, cleaned up database records.' };
+            } catch (cleanupError) {
+                 logger.error(`Failed to cleanup firestore docs for already-deleted auth user ${uidToDelete}`, cleanupError);
+                 throw new HttpsError('unknown', 'Failed to delete user. The user may be in an inconsistent state.');
+            }
+        }
+        
+        throw new HttpsError('unknown', error.message || 'An unknown error occurred while deleting the user.');
+    }
+});
     

@@ -16,6 +16,7 @@ import { useUser, type User } from '@/context/user-context';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
 import { collection, doc, deleteDoc, setDoc, query, where } from 'firebase/firestore';
+import { getFunctions, httpsCallable } from 'firebase/functions';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
 import { AddMemberDialog } from './AddMemberDialog';
@@ -131,7 +132,8 @@ function DirectoryPageContents() {
     const [isAddMemberDialogOpen, setIsAddMemberDialogOpen] = useState(false);
     const [selectedImage, setSelectedImage] = useState<string | null>(null);
     
-    const { firestore } = useFirebase();
+    const { firestore, firebaseApp } = useFirebase();
+    const functions = useMemo(() => firebaseApp ? getFunctions(firebaseApp) : null, [firebaseApp]);
     const { user, isLoading: isUserLoading } = useUser();
     const { toast } = useToast();
 
@@ -245,26 +247,40 @@ function DirectoryPageContents() {
     };
 
     const confirmDelete = async () => {
-        if (!userToDelete || !firestore) return;
+        if (!userToDelete || !firestore || !functions) return;
         
-        const collectionName = userToDelete.providerId === 'manual' ? 'manualMembers' : 'users';
-        const docRef = doc(firestore, collectionName, userToDelete.id);
+        const isManualMember = userToDelete.providerId === 'manual';
 
         try {
-            await deleteDoc(docRef);
-            toast({
-                title: "Resident Deleted",
-                description: `${userToDelete.name} has been removed from the directory.`,
-                variant: "destructive"
-            });
+            if (isManualMember) {
+                // Manual members only exist in Firestore, no Auth account.
+                const docRef = doc(firestore, 'manualMembers', userToDelete.id);
+                await deleteDoc(docRef);
+                toast({
+                    title: "Resident Deleted",
+                    description: `${userToDelete.name} has been removed from the directory.`,
+                    variant: "destructive"
+                });
+            } else {
+                // Users with logins need to be deleted via the Cloud Function
+                const deleteUserFunction = httpsCallable(functions, 'deleteUser');
+                await deleteUserFunction({ uid: userToDelete.id });
+                toast({
+                    title: "User Deleted",
+                    description: `${userToDelete.name} and their login account have been permanently deleted.`,
+                    variant: "destructive"
+                });
+            }
+
             if (selectedHousehold) {
                 setSelectedHousehold(prev => prev ? prev.filter(r => r.id !== userToDelete.id) : null);
             }
+
         } catch (error: any) {
             console.error("Error deleting resident:", error);
             toast({
                 title: "Deletion Failed",
-                description: "Could not remove the resident. " + error.message,
+                description: error.message || "Could not remove the resident.",
                 variant: "destructive"
             });
         } finally {
