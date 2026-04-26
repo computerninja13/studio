@@ -91,7 +91,7 @@ export default function ProfilePage() {
 
   const handleSaveChanges = () => {
     if (dispatch) {
-        dispatch.update_profile({
+        dispatch.updateProfile({
             name,
             email,
             phone,
