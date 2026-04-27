@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import {
   Card,
   CardContent,
@@ -13,13 +13,12 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { User as UserIcon, Mail, Phone } from "lucide-react";
+import { User as UserIcon, Mail, Phone, Loader2 } from "lucide-react";
 import { useUser, useUserDispatch } from "@/context/user-context";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useFirebase } from "@/firebase";
-import { doc, setDoc } from "firebase/firestore";
-import { Separator } from "@/components/ui/separator";
+import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from "firebase/storage";
 
 
 function ProfileSkeleton() {
@@ -58,12 +57,15 @@ export default function ProfilePage() {
   const dispatch = useUserDispatch();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
-  const { firestore } = useFirebase();
+  const { firebaseApp } = useFirebase();
+  const storage = useMemo(() => firebaseApp ? getStorage(firebaseApp) : null, [firebaseApp]);
 
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     if (user && user.id !== 'anonymous') {
@@ -77,6 +79,7 @@ export default function ProfilePage() {
   const handlePhotoChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
+      setAvatarFile(file);
       const reader = new FileReader();
       reader.onloadend = () => {
         setAvatarPreview(reader.result as string);
@@ -89,18 +92,43 @@ export default function ProfilePage() {
     fileInputRef.current?.click();
   };
 
-  const handleSaveChanges = () => {
-    if (dispatch) {
+  const handleSaveChanges = async () => {
+    if (!dispatch || !user || !storage) {
+        toast({ title: "Error", description: "Could not save changes. Service not ready.", variant: "destructive"});
+        return;
+    }
+
+    setIsSaving(true);
+    let newAvatarUrl = user.avatar; // Start with the existing avatar URL
+
+    try {
+        // If a new file was selected, upload it to Storage
+        if (avatarFile) {
+            const avatarStoragePath = `avatars/${user.id}/${avatarFile.name}`;
+            const avatarStorageReference = storageRef(storage, avatarStoragePath);
+            await uploadBytes(avatarStorageReference, avatarFile);
+            newAvatarUrl = await getDownloadURL(avatarStorageReference);
+        }
+
+        // Dispatch the update with the new URL (or the old one if no file was changed)
         dispatch.updateProfile({
             name,
             email,
             phone,
-            avatar: avatarPreview,
+            avatar: newAvatarUrl,
         });
+
         toast({
             title: "Changes Saved",
             description: "Your profile has been updated successfully.",
         });
+
+    } catch(error) {
+        console.error("Error saving profile:", error);
+        toast({ title: "Save Failed", description: "There was an error saving your profile.", variant: "destructive" });
+    } finally {
+        setIsSaving(false);
+        setAvatarFile(null); // Reset the file state
     }
   };
 
@@ -169,7 +197,10 @@ export default function ProfilePage() {
               <Input id="phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="pl-10" placeholder="Phone number not set" />
             </div>
           </div>
-          <Button onClick={handleSaveChanges}>Save Changes</Button>
+          <Button onClick={handleSaveChanges} disabled={isSaving}>
+            {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+            {isSaving ? "Saving..." : "Save Changes"}
+          </Button>
         </CardContent>
       </Card>
     </>
