@@ -1,5 +1,4 @@
 
-
 "use client"
 
 import Link from "next/link";
@@ -21,9 +20,8 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Shield, ArrowLeft, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown, Copy, Newspaper, CalendarDays, Loader2, ExternalLink, Download, ArrowUp, ArrowDown, Send, HardDrive, AlertTriangle, Bell, BellOff } from "lucide-react";
+import { Shield, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown, Newspaper, CalendarDays, Loader2, ExternalLink, Download, ArrowUp, ArrowDown, Send, HardDrive, AlertTriangle, Bell, BellOff } from "lucide-react";
 import type { Newsletter, Event, ClientError } from "@/context/residents-context";
-import { Separator } from "@/components/ui/separator";
 import { useState, useRef, useMemo, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -39,11 +37,10 @@ import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, Command
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
-import { collection, query, where, doc, getDocs, orderBy, writeBatch, setDoc, deleteDoc, serverTimestamp, addDoc, getDoc, limit } from "firebase/firestore";
+import { collection, query, where, doc, orderBy, writeBatch, setDoc, deleteDoc, serverTimestamp, addDoc, limit } from "firebase/firestore";
 import { getStorage, ref as storageRef, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
 import { getFunctions, httpsCallable } from "firebase/functions";
 import { getMessaging, getToken, isSupported } from "firebase/messaging";
-import { Skeleton } from "@/components/ui/skeleton";
 import type { User } from "@/context/user-context";
 import dynamic from 'next/dynamic';
 import { useUser } from "@/context/user-context";
@@ -380,7 +377,6 @@ export default function AdminPage() {
     if (success) {
         toast({ title: "Test Email Sent", description: `An email has been sent to ${testEmail}. Please check your inbox.` });
     }
-    // Failure toast is already handled by handleSendEmail
     
     setIsSendingTestEmail(false);
   };
@@ -425,20 +421,15 @@ export default function AdminPage() {
     const alertToApprove = pendingAlerts?.find(a => a.id === id);
     if (!alertToApprove) return;
 
-    // This triggers the Cloud Function for push notifications
+    // This triggers the Cloud Function for PUSH notifications only
     const alertRef = doc(firestore, 'alerts', id);
     await setDoc(alertRef, { approved: true, timestamp: serverTimestamp() }, { merge: true });
 
-    toast({
-      title: "Alert Approved",
-      description: "The alert has been published. Sending notifications now.",
-    });
-
-    // Handle sending emails from the client-side via the API route
+    // Handle sending emails from the client-side via the API route for reliability
     if (!liveUsers) {
       toast({
-        title: "Could not send emails",
-        description: "User data is not available to send email notifications.",
+        title: "Database Error",
+        description: "User list not loaded. Could not send email notifications.",
         variant: "destructive"
       });
       return;
@@ -446,13 +437,13 @@ export default function AdminPage() {
 
     const subscribedUsers = liveUsers.filter(u => 
         u.approved && 
-        u.notifications?.emailNotifications && 
-        u.subscriptions?.alerts
+        (u.notifications?.emailNotifications !== false) && // Default to true
+        (u.subscriptions?.alerts !== false) // Default to true
     );
     const recipientEmails = subscribedUsers.map(u => u.email).filter(Boolean) as string[];
     
     if (recipientEmails.length > 0) {
-        await handleSendEmail({
+        const emailSent = await handleSendEmail({
             to: recipientEmails,
             subject: `New Alert: ${alertToApprove.title}`,
             html: `
@@ -464,14 +455,17 @@ export default function AdminPage() {
             `,
             fromName: "Silver Lake Alerts"
         });
-        toast({
-            title: "Email Notifications Sent",
-            description: `Sent emails to ${recipientEmails.length} subscribed residents.`,
-        });
+
+        if (emailSent) {
+          toast({
+              title: "Alert Approved & Notifications Sent",
+              description: `Alert is published. Sent emails to ${recipientEmails.length} residents.`,
+          });
+        }
     } else {
          toast({
-            title: "No Email Subscribers",
-            description: "No users are subscribed to receive email alerts.",
+            title: "Alert Approved",
+            description: "The alert has been published. No email subscribers were found.",
         });
     }
   };
@@ -970,28 +964,30 @@ export default function AdminPage() {
     if (type === 'newsletter') {
       subject = `New Newsletter Published: ${data.name}`;
       html = `<h1>A new newsletter has been published!</h1><p>The "${data.name}" newsletter is now available. <a href="{{APP_BASE_URL}}/newsletters/${data.id}">Click here to view it.</a></p>`;
-      userList = liveUsers.filter(u => u.subscriptions.newsletters);
+      userList = liveUsers.filter(u => u.subscriptions?.newsletters !== false);
       fromName = 'Silver Lake News';
     } else if (type === 'event') {
       subject = `New Event: ${data.title}`;
       html = `<h1>A new event has been scheduled!</h1><p>Join us for "${data.title}" on ${data.date} at ${data.time}. <a href="{{APP_BASE_URL}}/events/${data.id}">Click here for details.</a></p>`;
-      userList = liveUsers.filter(u => u.subscriptions.events);
+      userList = liveUsers.filter(u => u.subscriptions?.events !== false);
       fromName = 'Silver Lake Events';
     }
 
     const recipientEmails = userList.map(u => u.email).filter(Boolean) as string[];
 
     if (recipientEmails.length > 0) {
-        await handleSendEmail({
+        const emailSent = await handleSendEmail({
             to: recipientEmails,
             subject,
             html,
             fromName
         });
-        toast({
-            title: "Notifications Sent",
-            description: `Sent notifications to ${recipientEmails.length} subscribed residents.`,
-        });
+        if (emailSent) {
+          toast({
+              title: "Notifications Sent",
+              description: `Sent notifications to ${recipientEmails.length} subscribed residents.`,
+          });
+        }
     } else {
         toast({
             title: "No Subscribers",
@@ -2013,7 +2009,3 @@ export default function AdminPage() {
     </div>
   );
 }
-
-
-
-    
