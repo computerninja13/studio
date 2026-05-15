@@ -18,7 +18,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/badge";
 import { useToast } from "@/hooks/use-toast";
 import { Shield, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown, Newspaper, CalendarDays, Loader2, ExternalLink, Download, ArrowUp, ArrowDown, Send, HardDrive, AlertTriangle, Bell, BellOff } from "lucide-react";
 import type { Newsletter, Event, ClientError } from "@/context/residents-context";
@@ -435,12 +435,19 @@ export default function AdminPage() {
       return;
     }
 
-    const subscribedUsers = liveUsers.filter(u => 
+    // Combine approved registered users and manual members who have emails
+    const registeredSubscribers = liveUsers.filter(u => 
         u.approved && 
-        (u.notifications?.emailNotifications !== false) && // Default to true
-        (u.subscriptions?.alerts !== false) // Default to true
+        (u.notifications?.emailNotifications !== false) && 
+        (u.subscriptions?.alerts !== false)
     );
-    const recipientEmails = subscribedUsers.map(u => u.email).filter(Boolean) as string[];
+    
+    const manualSubscribers = (manualMembers || []).filter(m => !!m.email);
+    
+    const recipientEmails = [
+        ...registeredSubscribers.map(u => u.email),
+        ...manualSubscribers.map(m => m.email!)
+    ].filter(Boolean) as string[];
     
     if (recipientEmails.length > 0) {
         const emailSent = await handleSendEmail({
@@ -703,15 +710,15 @@ export default function AdminPage() {
           return;
       }
   
-      const user = allResidentsForDropdown.find(u => u.id === userId);
-      if (!user) {
+      const resident = allResidentsForDropdown.find(u => u.id === userId);
+      if (!resident) {
         toast({ title: "Invalid User", description: "The selected user could not be found.", variant: "destructive" });
         return;
       }
 
       const payload: BoardMember = {
           userId,
-          primaryMember: user.name,
+          primaryMember: resident.name,
           district,
           responsibilities: responsibilitiesInput.split(',').map(r => r.trim()).filter(Boolean),
       };
@@ -958,26 +965,35 @@ export default function AdminPage() {
     const { type, data } = itemToNotify;
     let subject = '';
     let html = '';
-    let userList: User[] = [];
     let fromName = '';
+    
+    // Gathering eligible recipients from both live users and manual members
+    let recipientEmails: string[] = [];
 
     if (type === 'newsletter') {
       subject = `New Newsletter Published: ${data.name}`;
       html = `<h1>A new newsletter has been published!</h1><p>The "${data.name}" newsletter is now available. <a href="{{APP_BASE_URL}}/newsletters/${data.id}">Click here to view it.</a></p>`;
-      userList = liveUsers.filter(u => u.subscriptions?.newsletters !== false);
       fromName = 'Silver Lake News';
+      
+      const registeredRecipients = liveUsers.filter(u => u.approved && u.subscriptions?.newsletters !== false).map(u => u.email);
+      const manualRecipients = (manualMembers || []).filter(m => !!m.email).map(m => m.email!);
+      recipientEmails = [...registeredRecipients, ...manualRecipients];
+
     } else if (type === 'event') {
       subject = `New Event: ${data.title}`;
       html = `<h1>A new event has been scheduled!</h1><p>Join us for "${data.title}" on ${data.date} at ${data.time}. <a href="{{APP_BASE_URL}}/events/${data.id}">Click here for details.</a></p>`;
-      userList = liveUsers.filter(u => u.subscriptions?.events !== false);
       fromName = 'Silver Lake Events';
+
+      const registeredRecipients = liveUsers.filter(u => u.approved && u.subscriptions?.events !== false).map(u => u.email);
+      const manualRecipients = (manualMembers || []).filter(m => !!m.email).map(m => m.email!);
+      recipientEmails = [...registeredRecipients, ...manualRecipients];
     }
 
-    const recipientEmails = userList.map(u => u.email).filter(Boolean) as string[];
+    const filteredRecipients = recipientEmails.filter(Boolean);
 
-    if (recipientEmails.length > 0) {
+    if (filteredRecipients.length > 0) {
         const emailSent = await handleSendEmail({
-            to: recipientEmails,
+            to: filteredRecipients,
             subject,
             html,
             fromName
@@ -985,7 +1001,7 @@ export default function AdminPage() {
         if (emailSent) {
           toast({
               title: "Notifications Sent",
-              description: `Sent notifications to ${recipientEmails.length} subscribed residents.`,
+              description: `Sent notifications to ${filteredRecipients.length} residents.`,
           });
         }
     } else {
@@ -1011,6 +1027,7 @@ export default function AdminPage() {
   const isEditingBoardMember = !!editingBoardMember;
   const boardMemberData = isEditingBoardMember ? editingBoardMember : newBoardMember;
   const setBoardMemberData = isEditingBoardMember ? setEditingBoardMember : setNewBoardMember as any;
+  
   const getResidentDisplay = (userId: string) => {
     const resident = allResidentsForDropdown.find(u => u.id === userId);
     return resident ? `${resident.address} (${resident.name})` : "Select a resident...";
@@ -1673,17 +1690,17 @@ export default function AdminPage() {
                                                     <CommandList>
                                                     <CommandEmpty>No residents found.</CommandEmpty>
                                                     <CommandGroup>
-                                                        {allResidentsForDropdown.map((user) => (
+                                                        {allResidentsForDropdown.map((res) => (
                                                             <CommandItem
-                                                                key={user.id}
-                                                                value={`${user.name} ${user.address}`}
+                                                                key={res.id}
+                                                                value={`${res.name} ${res.address}`}
                                                                 onSelect={() => {
-                                                                    setBoardMemberData({ ...boardMemberData, userId: user.id });
+                                                                    setBoardMemberData({ ...boardMemberData, userId: res.id });
                                                                     setOpenResidentSelect(false);
                                                                 }}
                                                             >
-                                                                <Check className={cn("mr-2 h-4 w-4", boardMemberData.userId === user.id ? "opacity-100" : "opacity-0")} />
-                                                                {user.address} ({user.name})
+                                                                <Check className={cn("mr-2 h-4 w-4", boardMemberData.userId === res.id ? "opacity-100" : "opacity-0")} />
+                                                                {res.address} ({res.name})
                                                             </CommandItem>
                                                         ))}
                                                     </CommandGroup>

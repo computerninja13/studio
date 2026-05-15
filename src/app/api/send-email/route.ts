@@ -9,6 +9,7 @@ const appBaseUrl = process.env.APP_BASE_URL || 'http://localhost:3000';
  * API route to send transactional emails via Resend.
  * Automatically handles batching/chunking of recipients to stay within
  * Resend's limit of 50 BCC recipients per message.
+ * Sends batches sequentially to ensure reliability and avoid rate limits.
  */
 export async function POST(req: NextRequest) {
   try {
@@ -38,35 +39,55 @@ export async function POST(req: NextRequest) {
 
     console.log(`Email request received for ${to.length} recipients. Splitting into ${batches.length} batch(es).`);
 
-    // Send each batch as a separate request to Resend.
-    // We use Promise.all to send them in parallel for speed.
-    const batchPromises = batches.map((batch, index) => {
-      console.log(`Sending batch ${index + 1} with ${batch.length} recipients.`);
-      return resend.emails.send({
-        from: `${senderDisplayName} <${fromEmail}>`,
-        to: fromEmail, // The "To" is the community address for administrative tracking
-        bcc: batch,    // The residents are in BCC
-        subject,
-        html: processedHtml,
-      });
-    });
+    const results = [];
+    const errors = [];
 
-    const results = await Promise.all(batchPromises);
+    // Send each batch sequentially.
+    // Sequential sending is more reliable than Promise.all for large lists 
+    // as it avoids hitting burst rate limits.
+    for (let i = 0; i < batches.length; i++) {
+        const batch = batches[i];
+        console.log(`Sending batch ${i + 1}/${batches.length} with ${batch.length} recipients.`);
+        
+        try {
+            const { data, error } = await resend.emails.send({
+                from: `${senderDisplayName} <${fromEmail}>`,
+                to: fromEmail, // The "To" is the community address for administrative tracking
+                bcc: batch,    // The residents are in BCC
+                subject,
+                html: processedHtml,
+            });
 
-    // Check for any errors in the individual batch results
-    const errors = results.filter(r => r.error);
+            if (error) {
+                console.error(`Batch ${i + 1} failed:`, error);
+                errors.push({ batch: i + 1, error });
+            } else {
+                results.push(data);
+            }
+
+            // Small delay between batches to respect transactional API limits
+            if (batches.length > 1 && i < batches.length - 1) {
+                await new Promise(resolve => setTimeout(resolve, 250));
+            }
+        } catch (batchError: any) {
+            console.error(`Exception in batch ${i + 1}:`, batchError);
+            errors.push({ batch: i + 1, error: batchError.message });
+        }
+    }
+
     if (errors.length > 0) {
-      console.error('Some email batches failed:', errors);
-      // If all failed, return an error. If some succeeded, we return success with a warning log.
-      if (errors.length === results.length) {
-          return NextResponse.json({ error: 'All email batches failed to send.' }, { status: 500 });
+      console.error(`${errors.length} out of ${batches.length} batches failed.`);
+      // If all failed, return an error. If some succeeded, return success with warnings.
+      if (errors.length === batches.length) {
+          return NextResponse.json({ error: 'All email batches failed to send.', details: errors }, { status: 500 });
       }
     }
 
     return NextResponse.json({ 
         success: true, 
         message: `Successfully processed ${batches.length} batches.`,
-        recipientCount: to.length 
+        recipientCount: to.length,
+        failedBatches: errors.length
     });
 
   } catch (error) {
