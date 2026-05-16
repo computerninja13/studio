@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Shield, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown, Newspaper, CalendarDays, Loader2, ExternalLink, Download, ArrowUp, ArrowDown, Send, HardDrive, AlertTriangle, Bell, BellOff } from "lucide-react";
+import { Shield, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown, Newspaper, CalendarDays, Loader2, ExternalLink, Download, ArrowUp, ArrowDown, Send, HardDrive, AlertTriangle, Bell, BellOff, Layers } from "lucide-react";
 import type { Newsletter, Event, ClientError } from "@/context/residents-context";
 import { useState, useRef, useMemo, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -303,6 +303,36 @@ export default function AdminPage() {
 
     if (success) {
         toast({ title: "Test Email Sent", description: `A test email has been sent to ${testEmail}.` });
+    }
+    setIsSendingTestEmail(false);
+  };
+
+  const handleBatchTestEmail = async () => {
+    if (!testEmail || !testEmail.includes('@')) {
+        toast({ title: "Invalid Email", description: "Please enter a valid email address to use as a template.", variant: "destructive" });
+        return;
+    }
+
+    setIsSendingTestEmail(true);
+    setLog([]);
+    const [userPart, domainPart] = testEmail.split('@');
+    
+    // Generate 100 variations using plus-addressing
+    const dummyRecipients = Array.from({ length: 100 }, (_, i) => `${userPart}+test${i + 1}@${domainPart}`);
+
+    addDiagnosticLog(`Starting batch test with 100 generated recipients...`);
+    addDiagnosticLog(`This will verify chunking into groups of 49.`);
+
+    const success = await handleSendEmail({
+        to: dummyRecipients,
+        subject: "Batch Sending Diagnostic Test (100 Recipients)",
+        html: `<h1>Batch Test Successful</h1><p>This email was part of a large batch test to verify recipient chunking logic.</p><p>If you see multiple batches in your Resend Dashboard, the system is working correctly.</p>`,
+        fromName: "Batch Diagnostics"
+    });
+
+    if (success) {
+        toast({ title: "Batch Test Triggered", description: `100 test emails sent in 3 chunks. Verify in your Resend Dashboard.` });
+        addDiagnosticLog("Success! Batch test request accepted by API.");
     }
     setIsSendingTestEmail(false);
   };
@@ -762,22 +792,31 @@ export default function AdminPage() {
                             {/* Email Testing */}
                              <div className="rounded-lg border p-4 space-y-4 bg-card shadow-sm">
                                 <div>
-                                    <h3 className="font-semibold flex items-center gap-2"><Send className="h-4 w-4" /> Send Test Email</h3>
-                                    <p className="text-sm text-muted-foreground mt-1">Verify your Resend configuration. Enter an email address to send a direct test message.</p>
+                                    <h3 className="font-semibold flex items-center gap-2"><Send className="h-4 w-4" /> Email Delivery Tests</h3>
+                                    <p className="text-sm text-muted-foreground mt-1">Verify your Resend configuration. You can send a single message or a 100-recipient batch to test chunking.</p>
                                 </div>
-                                <div className="flex items-center gap-2">
-                                    <Input 
-                                        placeholder="your-email@example.com" 
-                                        value={testEmail}
-                                        onChange={(e) => setTestEmail(e.target.value)}
-                                        type="email"
-                                        className="max-w-sm"
-                                        disabled={isSendingTestEmail}
-                                    />
-                                    <Button onClick={handleSendTestEmail} disabled={isSendingTestEmail || !testEmail}>
-                                        {isSendingTestEmail ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Send className="mr-2 h-4 w-4" />}
-                                        {isSendingTestEmail ? 'Sending...' : 'Send Test'}
-                                    </Button>
+                                <div className="flex flex-col gap-4">
+                                    <div className="flex items-center gap-2">
+                                        <Input 
+                                            placeholder="your-email@example.com" 
+                                            value={testEmail}
+                                            onChange={(e) => setTestEmail(e.target.value)}
+                                            type="email"
+                                            className="max-w-sm"
+                                            disabled={isSendingTestEmail}
+                                        />
+                                        <Button variant="outline" onClick={handleSendTestEmail} disabled={isSendingTestEmail || !testEmail}>
+                                            {isSendingTestEmail ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Send className="mr-2 h-4 w-4" />}
+                                            {isSendingTestEmail ? 'Sending...' : 'Single Test'}
+                                        </Button>
+                                        <Button variant="secondary" onClick={handleBatchTestEmail} disabled={isSendingTestEmail || !testEmail}>
+                                            {isSendingTestEmail ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Layers className="mr-2 h-4 w-4" />}
+                                            {isSendingTestEmail ? 'Processing...' : 'Run 100-Email Batch Test'}
+                                        </Button>
+                                    </div>
+                                    <p className="text-[10px] text-muted-foreground italic">
+                                        Note: The Batch Test generates 100 aliases of your email (e.g. you+test1@domain.com) to verify the 49-recipient chunking logic without bothering neighbors.
+                                    </p>
                                 </div>
                             </div>
 
