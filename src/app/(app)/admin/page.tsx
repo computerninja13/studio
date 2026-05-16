@@ -113,7 +113,9 @@ export default function AdminPage() {
     imageHint: "event photo",
   };
   const [newEvent, setNewEvent] = useState<Omit<Event, 'id'>>(initialNewEventState);
-  const [itemToNotify, setItemToNotify] = useState<{ type: 'newsletter' | 'event', data: any } | null>(null);
+  
+  // Unified state for broadcasting notifications
+  const [itemToNotify, setItemToNotify] = useState<{ type: 'newsletter' | 'event' | 'alert', data: any } | null>(null);
 
   // Diagnostics state
   const [log, setLog] = useState<string[]>([]);
@@ -339,33 +341,10 @@ export default function AdminPage() {
     const alertRef = doc(firestore, 'alerts', id);
     await setDoc(alertRef, { approved: true, timestamp: serverTimestamp() }, { merge: true });
 
-    if (!liveUsers) return;
-
-    // Gather recipients: Registered + Manual
-    const registered = liveUsers.filter(u => u.approved && u.subscriptions?.alerts !== false).map(u => u.email);
-    const manual = (manualMembers || []).filter(m => !!m.email).map(m => m.email!);
-    const recipients = [...new Set([...registered, ...manual])].filter(Boolean) as string[];
+    toast({ title: "Alert Approved", description: "The alert is now live." });
     
-    if (recipients.length > 0) {
-        const success = await handleSendEmail({
-            to: recipients,
-            subject: `New Alert: ${alertToApprove.title}`,
-            html: `
-                <h1>A new neighborhood alert has been published.</h1>
-                <p><strong>${alertToApprove.title}</strong></p>
-                <p>${alertToApprove.description}</p>
-                <br/>
-                <a href="{{APP_BASE_URL}}/alerts/${id}">View the alert</a>
-            `,
-            fromName: "Silver Lake Alerts"
-        });
-
-        if (success) {
-          toast({ title: "Alert Approved", description: `Alert is published. Sent to ${recipients.length} residents.` });
-        }
-    } else {
-         toast({ title: "Alert Approved", description: "Published. No email subscribers found." });
-    }
+    // Set for confirmation dialog
+    setItemToNotify({ type: 'alert', data: { ...alertToApprove, id } });
   };
 
   const handleDenyAlert = (id: string) => {
@@ -519,14 +498,16 @@ export default function AdminPage() {
     const isEditing = !!editingEvent;
     try {
       const payload: Omit<Event, 'id'> = { ...newEvent };
+      let finalId = "";
       if (isEditing && editingEvent) {
         await setDoc(doc(firestore, 'events', editingEvent.id), payload, { merge: true });
-        setItemToNotify({ type: 'event', data: { ...payload, id: editingEvent.id } });
+        finalId = editingEvent.id;
       } else {
         const docRef = await addDoc(collection(firestore, 'events'), payload);
-        setItemToNotify({ type: 'event', data: { ...payload, id: docRef.id } });
+        finalId = docRef.id;
       }
       setIsEventDialogOpen(false);
+      setItemToNotify({ type: 'event', data: { ...payload, id: finalId } });
     } catch (e) {
       toast({ title: "Failed", variant: "destructive" });
     }
@@ -537,18 +518,35 @@ export default function AdminPage() {
     const { type, data } = itemToNotify;
     
     // Gather recipients
-    const registered = liveUsers.filter(u => u.approved && u.subscriptions?.[type === 'newsletter' ? 'newsletters' : 'events'] !== false).map(u => u.email);
+    const subKey = type === 'newsletter' ? 'newsletters' : type === 'event' ? 'events' : 'alerts';
+    const registered = liveUsers.filter(u => u.approved && u.subscriptions?.[subKey as 'newsletters' | 'events' | 'alerts'] !== false).map(u => u.email);
     const manual = (manualMembers || []).filter(m => !!m.email).map(m => m.email!);
     const recipients = [...new Set([...registered, ...manual])].filter(Boolean) as string[];
 
     if (recipients.length > 0) {
-        await handleSendEmail({
+        let subject = "";
+        let html = "";
+        
+        if (type === 'alert') {
+            subject = `New Alert: ${data.title}`;
+            html = `<h1>A new neighborhood alert has been published.</h1><p><strong>${data.title}</strong></p><p>${data.description}</p><br/><a href="{{APP_BASE_URL}}/alerts">View the alert</a>`;
+        } else {
+            subject = type === 'newsletter' ? `New Newsletter: ${data.name}` : `New Event: ${data.title}`;
+            html = `<h1>A new ${type} is available!</h1><p><a href="{{APP_BASE_URL}}/${type}s/${data.id}">Click here to view details.</a></p>`;
+        }
+
+        const success = await handleSendEmail({
             to: recipients,
-            subject: type === 'newsletter' ? `New Newsletter: ${data.name}` : `New Event: ${data.title}`,
-            html: `<h1>A new ${type} is available!</h1><p><a href="{{APP_BASE_URL}}/${type}s/${data.id}">Click here to view details.</a></p>`,
+            subject: subject,
+            html: html,
             fromName: "Silver Lake Portal"
         });
-        toast({ title: "Notifications Sent" });
+
+        if (success) {
+            toast({ title: "Notifications Sent", description: `Messages queued for ${recipients.length} residents.` });
+        }
+    } else {
+        toast({ title: "No Recipients", description: "No residents are subscribed to these notifications." });
     }
     setItemToNotify(null);
   };
@@ -573,8 +571,8 @@ export default function AdminPage() {
     <div className="flex flex-col flex-1">
       <AlertDialog open={!!itemToNotify} onOpenChange={() => setItemToNotify(null)}>
         <AlertDialogContent>
-            <AlertDialogHeader><AlertDialogTitle>Notify Subscribers?</AlertDialogTitle><AlertDialogDescription>Do you want to send an email notification to all subscribed residents?</AlertDialogDescription></AlertDialogHeader>
-            <AlertDialogFooter><AlertDialogCancel>No</AlertDialogCancel><AlertDialogAction onClick={handleConfirmNotification}>Yes, Send</AlertDialogAction></AlertDialogFooter>
+            <AlertDialogHeader><AlertDialogTitle>Notify Subscribers?</AlertDialogTitle><AlertDialogDescription>Do you want to send an email notification to all subscribed residents for this {itemToNotify?.type}?</AlertDialogDescription></AlertDialogHeader>
+            <AlertDialogFooter><AlertDialogCancel>No</AlertDialogCancel><AlertDialogAction onClick={handleConfirmNotification}>Yes, Send Emails</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
 

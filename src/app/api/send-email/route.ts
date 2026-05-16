@@ -8,8 +8,8 @@ const appBaseUrl = process.env.APP_BASE_URL || 'http://localhost:3000';
 /**
  * API route to send transactional emails via Resend.
  * Automatically handles batching/chunking of recipients to stay within
- * Resend's limit of 50 BCC recipients per message.
- * Sends batches sequentially with a delay to ensure reliability.
+ * Resend's strict limit of 50 total recipients per request.
+ * We use a BATCH_SIZE of 49 to account for the single 'To' recipient.
  */
 export async function POST(req: NextRequest) {
   try {
@@ -29,22 +29,23 @@ export async function POST(req: NextRequest) {
     const processedHtml = html.replace(/{{APP_BASE_URL}}/g, appBaseUrl);
     const senderDisplayName = fromName || 'Silver Lake Portal';
 
-    // Batching logic: Resend limit is 50 BCC recipients
-    const BATCH_SIZE = 50;
+    // Batching logic: Total limit is 50. We use 49 BCCs + 1 'To' address.
+    const BATCH_SIZE = 49;
     const batches: string[][] = [];
     for (let i = 0; i < to.length; i += BATCH_SIZE) {
       batches.push(to.slice(i, i + BATCH_SIZE));
     }
 
-    console.log(`Sending email to ${to.length} recipients in ${batches.length} batch(es).`);
+    console.log(`[Email API] Processing ${to.length} recipients in ${batches.length} batch(es).`);
 
     const results = [];
     const errors = [];
 
-    // Send batches sequentially with a small delay for maximum reliability
+    // Send batches sequentially with a 1s delay to prevent burst/rate issues
     for (let i = 0; i < batches.length; i++) {
         const batch = batches[i];
         try {
+            console.log(`[Email API] Sending Batch ${i + 1}/${batches.length} (${batch.length} recipients)`);
             const { data, error } = await resend.emails.send({
                 from: `${senderDisplayName} <${fromEmail}>`,
                 to: fromEmail, 
@@ -54,18 +55,18 @@ export async function POST(req: NextRequest) {
             });
 
             if (error) {
-                console.error(`Batch ${i + 1} send failed:`, error);
+                console.error(`[Email API] Batch ${i + 1} rejected by Resend:`, error);
                 errors.push({ batch: i + 1, error });
             } else {
                 results.push(data);
             }
 
-            // Pause between batches to avoid burst limits
+            // Pause between batches
             if (batches.length > 1 && i < batches.length - 1) {
-                await new Promise(resolve => setTimeout(resolve, 500));
+                await new Promise(resolve => setTimeout(resolve, 1000));
             }
         } catch (batchError: any) {
-            console.error(`Batch ${i + 1} exception:`, batchError);
+            console.error(`[Email API] Batch ${i + 1} execution error:`, batchError);
             errors.push({ batch: i + 1, error: batchError.message });
         }
     }
@@ -82,7 +83,7 @@ export async function POST(req: NextRequest) {
     });
 
   } catch (error) {
-    console.error('API Error in send-email:', error);
+    console.error('[Email API] Unhandled route error:', error);
     return NextResponse.json({ error: 'An unknown server error occurred' }, { status: 500 });
   }
 }
