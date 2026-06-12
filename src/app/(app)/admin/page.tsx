@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Shield, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown, Newspaper, CalendarDays, Loader2, ExternalLink, Download, ArrowUp, ArrowDown, Send, HardDrive, AlertTriangle, Bell, BellOff, Layers } from "lucide-react";
+import { Shield, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown, Newspaper, CalendarDays, Loader2, ExternalLink, Download, ArrowUp, ArrowDown, Send, HardDrive, AlertTriangle, Bell, BellOff, Layers, Eye } from "lucide-react";
 import type { Newsletter, Event, ClientError } from "@/context/residents-context";
 import { useState, useRef, useMemo, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -46,6 +46,7 @@ import dynamic from 'next/dynamic';
 import { useUser } from "@/context/user-context";
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "@/components/ui/collapsible";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Separator } from "@/components/ui/separator";
 
 const SunEditor = dynamic(() => import("suneditor-react"), {
   ssr: false,
@@ -116,6 +117,9 @@ export default function AdminPage() {
   
   // Unified state for broadcasting notifications
   const [itemToNotify, setItemToNotify] = useState<{ type: 'newsletter' | 'event' | 'alert', data: any } | null>(null);
+
+  // Preview state
+  const [previewingAlert, setPreviewingAlert] = useState<PendingAlertType | null>(null);
 
   // Diagnostics state
   const [log, setLog] = useState<string[]>([]);
@@ -606,6 +610,43 @@ export default function AdminPage() {
         </AlertDialogContent>
       </AlertDialog>
 
+      {/* Alert Preview Dialog */}
+      <Dialog open={!!previewingAlert} onOpenChange={() => setPreviewingAlert(null)}>
+        <DialogContent className="sm:max-w-2xl">
+            <DialogHeader>
+                <DialogTitle>Preview Neighborhood Alert</DialogTitle>
+                <DialogDescription>Review full details before approval.</DialogDescription>
+            </DialogHeader>
+            {previewingAlert && (
+                <div className="space-y-4 py-4">
+                    {previewingAlert.image && (
+                        <div className="relative aspect-video w-full rounded-md overflow-hidden bg-muted">
+                            <Image src={previewingAlert.image} alt={previewingAlert.title} fill className="object-cover" />
+                        </div>
+                    )}
+                    <div>
+                        <h3 className="text-xl font-bold font-headline">{previewingAlert.title}</h3>
+                        <Badge variant="secondary" className="mt-1">{previewingAlert.category}</Badge>
+                    </div>
+                    <div className="text-xs text-muted-foreground space-y-1">
+                        <p><strong>Submitted By:</strong> {previewingAlert.author}</p>
+                        <p><strong>Date:</strong> {previewingAlert.timestamp ? format(previewingAlert.timestamp.toDate(), 'PPpp') : 'N/A'}</p>
+                    </div>
+                    <Separator />
+                    <ScrollArea className="max-h-[30vh]">
+                        <div className="whitespace-pre-wrap text-sm leading-relaxed pr-4">
+                            {previewingAlert.description}
+                        </div>
+                    </ScrollArea>
+                </div>
+            )}
+            <DialogFooter className="flex-row justify-end space-x-2">
+                <Button variant="outline" onClick={() => { handleDenyAlert(previewingAlert!.id); setPreviewingAlert(null); }}>Deny</Button>
+                <Button onClick={() => { handleApproveAlert(previewingAlert!.id); setPreviewingAlert(null); }}>Approve Alert</Button>
+            </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <div className="flex items-center mb-6"><h1 className="text-lg font-semibold md:text-2xl font-headline">Admin Panel</h1></div>
       <div className="flex-1 space-y-6">
           {/* Residents Approval */}
@@ -646,7 +687,16 @@ export default function AdminPage() {
                     <TableBody>
                         {!pendingAlertsLoading && pendingAlerts && pendingAlerts.length > 0 ? (
                         pendingAlerts.map((alert) => (
-                            <TableRow key={alert.id}><TableCell className="font-medium">{alert.title}</TableCell><TableCell><Badge variant="secondary">{alert.category}</Badge></TableCell><TableCell>{alert.author}</TableCell><TableCell className="text-right space-x-2"><Button variant="outline" size="sm" onClick={() => handleDenyAlert(alert.id)}>Deny</Button><Button size="sm" onClick={() => handleApproveAlert(alert.id)}>Approve</Button></TableCell></TableRow>
+                            <TableRow key={alert.id}>
+                                <TableCell className="font-medium">{alert.title}</TableCell>
+                                <TableCell><Badge variant="secondary">{alert.category}</Badge></TableCell>
+                                <TableCell>{alert.author}</TableCell>
+                                <TableCell className="text-right space-x-2">
+                                    <Button variant="ghost" size="sm" onClick={() => setPreviewingAlert(alert)}><Eye className="h-4 w-4 mr-1" /> View</Button>
+                                    <Button variant="outline" size="sm" onClick={() => handleDenyAlert(alert.id)}>Deny</Button>
+                                    <Button size="sm" onClick={() => handleApproveAlert(alert.id)}>Approve</Button>
+                                </TableCell>
+                            </TableRow>
                         ))
                         ) : (<TableRow><TableCell colSpan={4} className="h-24 text-center text-muted-foreground">No pending alerts.</TableCell></TableRow>)}
                     </TableBody>
