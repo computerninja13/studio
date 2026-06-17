@@ -20,7 +20,35 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Shield, Megaphone, FileText, PlusCircle, Image as ImageIcon, Trash2, Pencil, Home, Upload, Users, Check, ChevronsUpDown, Newspaper, CalendarDays, Loader2, ExternalLink, Download, ArrowUp, ArrowDown, Send, HardDrive, AlertTriangle, Bell, BellOff, Layers, Eye } from "lucide-react";
+import { 
+  Shield, 
+  Megaphone, 
+  FileText, 
+  PlusCircle, 
+  Image as ImageIcon, 
+  Trash2, 
+  Pencil, 
+  Home, 
+  Upload, 
+  Users, 
+  Check, 
+  ChevronsUpDown, 
+  Newspaper, 
+  CalendarDays, 
+  Loader2, 
+  ExternalLink, 
+  Download, 
+  ArrowUp, 
+  ArrowDown, 
+  Send, 
+  HardDrive, 
+  AlertTriangle, 
+  Bell, 
+  BellOff, 
+  Layers, 
+  Eye,
+  Presentation
+} from "lucide-react";
 import type { Newsletter, Event, ClientError } from "@/context/residents-context";
 import { useState, useRef, useMemo, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -819,8 +847,8 @@ export default function AdminPage() {
                         <div className="flex items-center gap-3">
                             <HardDrive className="w-6 h-6 text-accent" />
                             <div>
-                                <CardTitle className="text-xl font-bold font-headline">Troubleshooting</CardTitle>
-                                <CardDescription>Tools to diagnose and resolve portal issues.</CardDescription>
+                                <CardTitle className="text-xl font-bold font-headline">Troubleshooting & Tools</CardTitle>
+                                <CardDescription>Diagnostics and board presentation tools.</CardDescription>
                             </div>
                         </div>
                          <CollapsibleTrigger asChild>
@@ -831,13 +859,24 @@ export default function AdminPage() {
                     </CardHeader>
                     <CollapsibleContent>
                         <CardContent className="space-y-8">
-                             <Alert variant="destructive">
-                                <AlertTriangle className="h-4 w-4" />
-                                <AlertTitle>Admin Only</AlertTitle>
-                                <AlertDescription>
-                                These tools are for technical diagnostics. Use with caution.
-                                </AlertDescription>
-                            </Alert>
+                             <div className="flex flex-col md:flex-row gap-4">
+                                <Alert variant="destructive" className="flex-1">
+                                    <AlertTriangle className="h-4 w-4" />
+                                    <AlertTitle>Admin Only</AlertTitle>
+                                    <AlertDescription>
+                                    These tools are for technical diagnostics. Use with caution.
+                                    </AlertDescription>
+                                </Alert>
+                                <div className="flex-1 p-4 border-2 border-primary/20 bg-background rounded-lg flex items-center justify-between shadow-sm">
+                                    <div className="space-y-1">
+                                        <h3 className="font-bold flex items-center gap-2"><Presentation className="h-5 w-5 text-primary" /> Board Presentation</h3>
+                                        <p className="text-sm text-muted-foreground">Ready to present the portal to the board?</p>
+                                    </div>
+                                    <Button asChild>
+                                        <Link href="/admin/presentation">Launch Presentation</Link>
+                                    </Button>
+                                </div>
+                             </div>
 
                             {/* Email Testing */}
                              <div className="rounded-lg border p-4 space-y-4 bg-card shadow-sm">
