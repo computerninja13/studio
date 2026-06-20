@@ -656,8 +656,16 @@ export default function AdminPage() {
     <div className="flex flex-col flex-1">
       <AlertDialog open={!!itemToNotify} onOpenChange={() => setItemToNotify(null)}>
         <AlertDialogContent>
-            <AlertDialogHeader><AlertDialogTitle>Notify Subscribers?</AlertDialogTitle><AlertDialogDescription>Do you want to send an email notification to all subscribed residents for this {itemToNotify?.type}?</AlertDialogDescription></AlertDialogHeader>
-            <AlertDialogFooter><AlertDialogCancel>No</AlertDialogCancel><AlertDialogAction onClick={handleConfirmNotification}>Yes, Send Emails</AlertDialogAction></AlertDialogFooter>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Changes Saved</AlertDialogTitle>
+              <AlertDialogDescription>
+                The {itemToNotify?.type} has been updated successfully. Would you like to send an email notification to all subscribed residents now?
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>No, just save</AlertDialogCancel>
+              <AlertDialogAction onClick={handleConfirmNotification}>Yes, Send Emails</AlertDialogAction>
+            </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
 
