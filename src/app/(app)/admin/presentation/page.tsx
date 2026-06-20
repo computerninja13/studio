@@ -25,7 +25,7 @@ import { Badge } from "@/components/ui/badge";
 const slides = [
   {
     title: "Silver Lake Portal",
-    subtitle: "A Private Digital Hub for Cannon Township Residents",
+    subtitle: "A Private Digital Hub for Silver Lake Residents",
     icon: Layout,
     content: [
       "Exclusive community platform for residents.",
@@ -39,7 +39,7 @@ const slides = [
     icon: Users,
     content: [
       "Private household listings.",
-      "Searchable by name, address, or interest.",
+      "Searchable by name or address",
       "Household grouping logic (multiple residents per address).",
       "Manual member support for those without internet access.",
     ],
@@ -49,9 +49,9 @@ const slides = [
     subtitle: "Timely & Verified Information",
     icon: Megaphone,
     content: [
-      "Reporting for lost pets, suspicious activity, or announcements.",
+      "The ability to create alerts for lost pets, suspicious activity, or announcements.",
       "Admin review process ensures accuracy and prevents spam.",
-      "Instant reach: Automated email notifications to all residents.",
+      "Instant reach: Automated email notifications and push notifications to all residents.",
       "Reliable delivery via Resend integration.",
     ],
   },
@@ -61,9 +61,9 @@ const slides = [
     icon: Newspaper,
     content: [
       "Digital Newsletter Archive: Access PDF newsletters anytime.",
-      "Events Calendar: Shared view of BBQs, meetings, and cleanup days.",
+      "Events Calendar: Shared view of events, meetings, and lake treatment days.",
       "Rules & Tips: Centralized location for community guidelines.",
-      "Legacy Document Archive: Secure 'File Cabinet' for board records.",
+      "Legacy Document Archive: Secure 'File Cabinet' for legacy information and documents.",
     ],
   },
   {
@@ -84,7 +84,7 @@ const slides = [
     content: [
       "Efficient approval workflow for new residents and alerts.",
       "Easy management of newsletters, events, and community rules.",
-      "Troubleshooting tools: Email diagnostics and error logging.",
+      "Directory Spreadsheet Download: Latest contact information can be downloaded for printing.",
       "Complete User Deletion: Securely syncing directory with authentication.",
     ],
   },
@@ -104,9 +104,9 @@ const slides = [
     subtitle: "The Road Ahead",
     icon: CheckCircle,
     content: [
-      "Improved transparency and record-keeping.",
-      "Faster response times for neighborhood safety alerts.",
-      "Reduction in paper costs via digital newsletters.",
+      "Reducing reliance on social media platforms.",
+      "Faster response times for alerts.",
+      "Reduction in potential paper media costs.",
       "Fostering a stronger, more engaged sense of community.",
     ],
   },

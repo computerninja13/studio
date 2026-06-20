@@ -47,7 +47,10 @@ import {
   BellOff, 
   Layers, 
   Eye,
-  Presentation
+  Presentation,
+  Clock,
+  MapPin,
+  X
 } from "lucide-react";
 import type { Newsletter, Event, ClientError } from "@/context/residents-context";
 import { useState, useRef, useMemo, useEffect } from "react";
@@ -142,6 +145,8 @@ export default function AdminPage() {
     imageHint: "event photo",
   };
   const [newEvent, setNewEvent] = useState<Omit<Event, 'id'>>(initialNewEventState);
+  const [eventImageFile, setEventImageFile] = useState<File | null>(null);
+  const [isSubmittingEvent, setIsSubmittingEvent] = useState(false);
   
   // Unified state for broadcasting notifications
   const [itemToNotify, setItemToNotify] = useState<{ type: 'newsletter' | 'event' | 'alert', data: any } | null>(null);
@@ -552,26 +557,44 @@ export default function AdminPage() {
         setNewEvent(initialNewEventState);
         setEditingEvent(null);
     }
+    setEventImageFile(null);
     setIsEventDialogOpen(true);
   };
   
   const handleSaveEvent = async () => {
-    if (!firestore) return;
+    if (!firestore || !storage) return;
+    setIsSubmittingEvent(true);
     const isEditing = !!editingEvent;
+    
     try {
-      const payload: Omit<Event, 'id'> = { ...newEvent };
-      let finalId = "";
+      const docId = isEditing ? editingEvent!.id : doc(collection(firestore, 'events')).id;
+      let finalImageUrl = newEvent.image;
+
+      if (eventImageFile) {
+          const imageRef = storageRef(storage, `events/${docId}/${eventImageFile.name}`);
+          await uploadBytes(imageRef, eventImageFile);
+          finalImageUrl = await getDownloadURL(imageRef);
+      }
+    
+      const payload: Omit<Event, 'id'> = { 
+          ...newEvent,
+          image: finalImageUrl
+      };
+
       if (isEditing && editingEvent) {
         await setDoc(doc(firestore, 'events', editingEvent.id), payload, { merge: true });
-        finalId = editingEvent.id;
       } else {
-        const docRef = await addDoc(collection(firestore, 'events'), payload);
-        finalId = docRef.id;
+        await setDoc(doc(firestore, 'events', docId), payload);
       }
+      
       setIsEventDialogOpen(false);
-      setItemToNotify({ type: 'event', data: { ...payload, id: finalId } });
+      setItemToNotify({ type: 'event', data: { ...payload, id: docId } });
+      toast({ title: isEditing ? "Event Updated" : "Event Created" });
     } catch (e) {
-      toast({ title: "Failed", variant: "destructive" });
+      console.error(e);
+      toast({ title: "Failed to save event", variant: "destructive" });
+    } finally {
+      setIsSubmittingEvent(false);
     }
   };
 
@@ -778,15 +801,95 @@ export default function AdminPage() {
                         <Dialog open={isEventDialogOpen} onOpenChange={setIsEventDialogOpen}>
                             <DialogContent className="sm:max-w-2xl">
                                 <DialogHeader><DialogTitle>{editingEvent ? 'Edit' : 'Add'} Event</DialogTitle></DialogHeader>
-                                <div className="grid gap-4 py-4"><div className="space-y-2"><Label>Title</Label><Input value={newEvent.title} onChange={e => setNewEvent({...newEvent, title: e.target.value})} /></div><div className="space-y-2"><Label>Date</Label><Input type="date" value={newEvent.date} onChange={e => setNewEvent({...newEvent, date: e.target.value})} /></div></div>
-                                <DialogFooter><Button onClick={handleSaveEvent}>Save</Button></DialogFooter>
+                                <ScrollArea className="max-h-[70vh] pr-4">
+                                    <div className="grid gap-6 py-4">
+                                        <div className="space-y-2">
+                                            <Label>Title</Label>
+                                            <Input value={newEvent.title} onChange={e => setNewEvent({...newEvent, title: e.target.value})} placeholder="e.g., Summer BBQ" />
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <div className="space-y-2">
+                                                <Label className="flex items-center gap-2"><CalendarDays className="w-4 h-4" /> Date</Label>
+                                                <Input type="date" value={newEvent.date} onChange={e => setNewEvent({...newEvent, date: e.target.value})} />
+                                            </div>
+                                            <div className="space-y-2">
+                                                <Label className="flex items-center gap-2"><Clock className="w-4 h-4" /> Time</Label>
+                                                <Input value={newEvent.time} onChange={e => setNewEvent({...newEvent, time: e.target.value})} placeholder="e.g., 5:00 PM - 8:00 PM" />
+                                            </div>
+                                        </div>
+                                        <div className="space-y-2">
+                                            <Label className="flex items-center gap-2"><MapPin className="w-4 h-4" /> Location</Label>
+                                            <Input value={newEvent.location} onChange={e => setNewEvent({...newEvent, location: e.target.value})} placeholder="e.g., Wilkinson Drive Cul-de-sac" />
+                                        </div>
+                                        <div className="space-y-2">
+                                            <Label>Description</Label>
+                                            <Textarea 
+                                                value={newEvent.description} 
+                                                onChange={e => setNewEvent({...newEvent, description: e.target.value})} 
+                                                rows={4}
+                                                placeholder="Describe the event details..."
+                                            />
+                                        </div>
+                                        <div className="space-y-2">
+                                            <Label>Event Image</Label>
+                                            <div className="flex flex-col gap-4">
+                                                {(eventImageFile || newEvent.image) && (
+                                                    <div className="relative aspect-video w-full rounded-md overflow-hidden bg-muted group">
+                                                        <Image 
+                                                            src={eventImageFile ? URL.createObjectURL(eventImageFile) : newEvent.image!} 
+                                                            alt="Event preview" 
+                                                            fill 
+                                                            className="object-cover"
+                                                        />
+                                                        <Button 
+                                                            variant="destructive" 
+                                                            size="icon" 
+                                                            className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity"
+                                                            onClick={() => { setEventImageFile(null); setNewEvent({...newEvent, image: null}); }}
+                                                        >
+                                                            <X className="h-4 w-4" />
+                                                        </Button>
+                                                    </div>
+                                                )}
+                                                <Button 
+                                                    variant="outline" 
+                                                    className="w-full border-dashed" 
+                                                    onClick={() => eventImageInputRef.current?.click()}
+                                                >
+                                                    <Upload className="mr-2 h-4 w-4" />
+                                                    {eventImageFile ? 'Change Selected Image' : (newEvent.image ? 'Replace Image' : 'Upload Event Photo')}
+                                                </Button>
+                                                <input 
+                                                    type="file" 
+                                                    ref={eventImageInputRef} 
+                                                    onChange={e => setEventImageFile(e.target.files?.[0] || null)} 
+                                                    className="hidden" 
+                                                    accept="image/*" 
+                                                />
+                                            </div>
+                                        </div>
+                                    </div>
+                                </ScrollArea>
+                                <DialogFooter>
+                                    <Button variant="outline" onClick={() => setIsEventDialogOpen(false)}>Cancel</Button>
+                                    <Button onClick={handleSaveEvent} disabled={isSubmittingEvent}>
+                                        {isSubmittingEvent ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                                        {isSubmittingEvent ? 'Saving...' : 'Save Event'}
+                                    </Button>
+                                </DialogFooter>
                             </DialogContent>
                         </Dialog>
                         <Table>
                             <TableHeader><TableRow><TableHead>Title</TableHead><TableHead>Date</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
                             <TableBody>
                                 {liveEvents?.map(e => (
-                                    <TableRow key={e.id}><TableCell className="font-medium">{e.title}</TableCell><TableCell>{e.date}</TableCell><TableCell className="text-right space-x-2"><Button variant="outline" size="icon" onClick={() => openEventDialog(e)}><Pencil className="h-4 w-4" /></Button></TableCell></TableRow>
+                                    <TableRow key={e.id}>
+                                        <TableCell className="font-medium">{e.title}</TableCell>
+                                        <TableCell>{e.date}</TableCell>
+                                        <TableCell className="text-right space-x-2">
+                                            <Button variant="outline" size="icon" onClick={() => openEventDialog(e)}><Pencil className="h-4 w-4" /></Button>
+                                        </TableCell>
+                                    </TableRow>
                                 ))}
                             </TableBody>
                         </Table>
