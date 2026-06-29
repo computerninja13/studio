@@ -6,9 +6,9 @@ import Image from 'next/image';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
-import { Search, Shield, Settings as SettingsIcon, Trash2, Download, Mail, Phone, PlusCircle, Users } from 'lucide-react';
+import { Search, Shield, Settings as SettingsIcon, Trash2, Download, Mail, Phone, PlusCircle, Users, Loader2 } from 'lucide-react';
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription as DialogDesc, DialogHeader, DialogTitle as DialogT } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription as DialogDesc, DialogHeader, DialogTitle as DialogT, DialogFooter } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
@@ -20,59 +20,99 @@ import { getFunctions, httpsCallable } from 'firebase/functions';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
 import { AddMemberDialog } from './AddMemberDialog';
+import { Label } from '@/components/ui/label';
 import type { ManualMember, BoardMember as BoardMemberType } from '@/context/residents-context';
 
-function ManageUserDialog({ userToManage, open, onOpenChange }: { userToManage: User; open: boolean; onOpenChange: (open: boolean) => void; }) {
+function ManageResidentDialog({ residentToManage, open, onOpenChange }: { residentToManage: User | ManualMember; open: boolean; onOpenChange: (open: boolean) => void; }) {
     const { firestore } = useFirebase();
     const { toast } = useToast();
-    const [currentRole, setCurrentRole] = useState(userToManage.role);
+    const [name, setName] = useState("");
+    const [phone, setPhone] = useState("");
+    const [role, setRole] = useState<'admin' | 'user'>('user');
+    const [isSaving, setIsSaving] = useState(false);
 
     useEffect(() => {
-        if (userToManage) {
-            setCurrentRole(userToManage.role);
+        if (residentToManage) {
+            setName(residentToManage.name || "");
+            setPhone(residentToManage.phone || "");
+            setRole(residentToManage.role as 'admin' | 'user');
         }
-    }, [userToManage]);
+    }, [residentToManage]);
 
-    const handleRoleChange = async (newRole: 'admin' | 'user') => {
-        if (!firestore) return;
-        const userRef = doc(firestore, 'users', userToManage.id);
-        await setDoc(userRef, { role: newRole }, { merge: true });
-        toast({
-            title: "Role Updated",
-            description: `${userToManage.name}'s role has been changed to ${newRole}.`
-        });
+    const handleSave = async () => {
+        if (!firestore || !residentToManage) return;
+        setIsSaving(true);
+        try {
+            const isManual = residentToManage.providerId === 'manual';
+            const collectionName = isManual ? 'manualMembers' : 'users';
+            const docRef = doc(firestore, collectionName, residentToManage.id);
+            
+            const payload: any = {
+                name: name.trim(),
+                phone: phone.trim(),
+            };
+            
+            if (!isManual) {
+                payload.role = role;
+            }
+
+            await setDoc(docRef, payload, { merge: true });
+            
+            toast({
+                title: "Resident Updated",
+                description: `Information for ${name} has been saved.`
+            });
+            onOpenChange(false);
+        } catch (error) {
+            console.error("Error updating resident:", error);
+            toast({
+                title: "Update Failed",
+                description: "Could not update the resident's information.",
+                variant: "destructive"
+            });
+        } finally {
+            setIsSaving(false);
+        }
     };
     
+    if (!residentToManage) return null;
+    const isManual = residentToManage.providerId === 'manual';
+
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent>
+            <DialogContent className="sm:max-w-md">
                 <DialogHeader>
-                    <DialogT>Manage Resident: {userToManage.name}</DialogT>
+                    <DialogT>Manage Resident</DialogT>
                     <DialogDesc>
-                        Update the role for this resident within the {userToManage.address} household.
+                        Update details for {residentToManage.name}.
                     </DialogDesc>
                 </DialogHeader>
                 <div className="space-y-4 py-4">
-                    <div className="flex items-center justify-between p-2 border rounded-md">
-                        <div className="flex items-center gap-3">
-                             <Avatar className="h-10 w-10">
-                                 <AvatarImage src={userToManage.avatar || undefined} data-ai-hint="person portrait" />
-                                 <AvatarFallback>{userToManage.name.charAt(0)}</AvatarFallback>
-                             </Avatar>
-                             <div className="flex flex-col">
-                                <div className="flex items-center gap-2">
-                                  <span className="font-medium">{userToManage.name}</span>
-                                  {currentRole === 'admin' && <Badge variant="secondary"><Shield className="h-3 w-3 mr-1"/>Admin</Badge>}
-                                </div>
-                                <span className="text-xs text-muted-foreground">{userToManage.email}</span>
-                             </div>
-                        </div>
-                        <div className="flex items-center gap-1">
+                    <div className="space-y-2">
+                        <Label htmlFor="manage-name">Full Name</Label>
+                        <Input 
+                            id="manage-name" 
+                            value={name} 
+                            onChange={(e) => setName(e.target.value)} 
+                        />
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="manage-phone">Phone Number</Label>
+                        <Input 
+                            id="manage-phone" 
+                            value={phone} 
+                            onChange={(e) => setPhone(e.target.value)} 
+                            placeholder="No phone number provided"
+                        />
+                    </div>
+                    {!isManual && (
+                        <div className="space-y-2">
+                            <Label htmlFor="manage-role">Role</Label>
                             <Select 
-                                value={currentRole} 
-                                onValueChange={(value: 'admin' | 'user') => handleRoleChange(value)}
+                                value={role} 
+                                onValueChange={(value: 'admin' | 'user') => setRole(value)}
                             >
-                                <SelectTrigger className="w-[120px]">
+                                <SelectTrigger id="manage-role" className="w-full">
                                     <SelectValue placeholder="Select role" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -81,8 +121,15 @@ function ManageUserDialog({ userToManage, open, onOpenChange }: { userToManage: 
                                 </SelectContent>
                             </Select>
                         </div>
-                    </div>
+                    )}
                 </div>
+                <DialogFooter>
+                    <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+                    <Button onClick={handleSave} disabled={isSaving || !name.trim()}>
+                        {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Save Changes
+                    </Button>
+                </DialogFooter>
             </DialogContent>
         </Dialog>
     )
@@ -127,7 +174,7 @@ function DirectoryPageContents() {
     const [searchTerm, setSearchTerm] = useState("");
     const [alphabetFilter, setAlphabetFilter] = useState('All');
     const [selectedHousehold, setSelectedHousehold] = useState<(User | ManualMember)[] | null>(null);
-    const [userToManage, setUserToManage] = useState<User | null>(null);
+    const [residentToManage, setResidentToManage] = useState<(User | ManualMember) | null>(null);
     const [userToDelete, setUserToDelete] = useState<(User | ManualMember) | null>(null);
     const [isAddMemberDialogOpen, setIsAddMemberDialogOpen] = useState(false);
     const [selectedImage, setSelectedImage] = useState<string | null>(null);
@@ -253,7 +300,6 @@ function DirectoryPageContents() {
 
         try {
             if (isManualMember) {
-                // Manual members only exist in Firestore, no Auth account.
                 const docRef = doc(firestore, 'manualMembers', userToDelete.id);
                 await deleteDoc(docRef);
                 toast({
@@ -262,7 +308,6 @@ function DirectoryPageContents() {
                     variant: "destructive"
                 });
             } else {
-                // Users with logins need to be deleted via the Cloud Function
                 const deleteUserFunction = httpsCallable(functions, 'deleteUser');
                 await deleteUserFunction({ uid: userToDelete.id });
                 toast({
@@ -389,12 +434,10 @@ function DirectoryPageContents() {
                                     </div>
                                     {user && user.role === 'admin' && (
                                         <div className="flex items-center justify-end gap-2">
-                                            {'providerId' in resident && resident.providerId !== 'manual' && (
-                                                <Button size="sm" variant="ghost" onClick={() => { setUserToManage(resident as User); setSelectedHousehold(null); }}>
-                                                    <SettingsIcon className="mr-2 h-4 w-4"/>
-                                                    Manage Role
-                                                </Button>
-                                            )}
+                                            <Button size="sm" variant="ghost" onClick={() => { setResidentToManage(resident); setSelectedHousehold(null); }}>
+                                                <SettingsIcon className="mr-2 h-4 w-4"/>
+                                                Manage
+                                            </Button>
                                             <Button size="sm" variant="destructive" onClick={() => handleDeleteClick(resident)}>
                                                 <Trash2 className="mr-2 h-4 w-4" />
                                                 Remove
@@ -408,11 +451,11 @@ function DirectoryPageContents() {
                 </DialogContent>
             </Dialog>
 
-            {userToManage && (
-              <ManageUserDialog 
-                userToManage={userToManage}
-                open={!!userToManage}
-                onOpenChange={(open) => !open && setUserToManage(null)}
+            {residentToManage && (
+              <ManageResidentDialog 
+                residentToManage={residentToManage}
+                open={!!residentToManage}
+                onOpenChange={(open) => !open && setResidentToManage(null)}
               />
             )}
              <AddMemberDialog
@@ -469,5 +512,3 @@ export default function DirectoryPage() {
 
     return <DirectoryPageContents />;
 }
-
-    
