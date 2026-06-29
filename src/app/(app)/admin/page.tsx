@@ -25,21 +25,15 @@ import {
   Megaphone, 
   FileText, 
   PlusCircle, 
-  Image as ImageIcon, 
   Trash2, 
   Pencil, 
   Home, 
   Upload, 
-  Users, 
-  Check, 
   ChevronsUpDown, 
   Newspaper, 
   CalendarDays, 
   Loader2, 
-  ExternalLink, 
-  Download, 
   ArrowUp, 
-  ArrowDown, 
   Send, 
   HardDrive, 
   AlertTriangle, 
@@ -60,15 +54,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import Image from "next/image";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import type { RuleAndTip, BoardMember, Alert as PendingAlertType, ManualMember } from "@/context/residents-context";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
-import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
-import { collection, query, where, doc, orderBy, writeBatch, setDoc, deleteDoc, serverTimestamp, addDoc, limit } from "firebase/firestore";
+import { collection, query, where, doc, orderBy, writeBatch, setDoc, deleteDoc, serverTimestamp, limit } from "firebase/firestore";
 import { getStorage, ref as storageRef, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
 import { getFunctions, httpsCallable } from "firebase/functions";
 import { getMessaging, getToken, isSupported } from "firebase/messaging";
@@ -88,8 +80,6 @@ export default function AdminPage() {
   const { firestore, firebaseApp } = useFirebase();
   const storage = useMemo(() => firebaseApp ? getStorage(firebaseApp) : null, [firebaseApp]);
   const functions = useMemo(() => firebaseApp ? getFunctions(firebaseApp) : null, [firebaseApp]);
-  const { user } = useUser();
-  const router = useRouter();
   
   const [isRuleDialogOpen, setIsRuleDialogOpen] = useState(false);
   const [editingRule, setEditingRule] = useState<RuleAndTip | null>(null);
@@ -102,9 +92,7 @@ export default function AdminPage() {
   };
   const [newRule, setNewRule] = useState(initialNewRuleState);
   
-
   const ruleImageInputRef = useRef<HTMLInputElement>(null);
-  const addressCsvInputRef = useRef<HTMLInputElement>(null);
   const eventImageInputRef = useRef<HTMLInputElement>(null);
   const newsletterPdfInputRef = useRef<HTMLInputElement>(null);
   
@@ -119,7 +107,6 @@ export default function AdminPage() {
     responsibilities: [],
   };
   const [newBoardMember, setNewBoardMember] = useState(initialNewBoardMemberState);
-  const [openResidentSelect, setOpenResidentSelect] = useState(false);
   const [responsibilitiesInput, setResponsibilitiesInput] = useState("");
 
   const [isNewsletterDialogOpen, setIsNewsletterDialogOpen] = useState(false);
@@ -178,11 +165,8 @@ export default function AdminPage() {
   const manualMembersQuery = useMemoFirebase(() => firestore ? collection(firestore, 'manualMembers') : null, [firestore]);
   const { data: manualMembers, isLoading: manualMembersLoading } = useCollection<ManualMember>(manualMembersQuery);
   
-  const liveBoardMembersQuery = useMemoFirebase(() => firestore ? collection(firestore, 'boardMembers') : null, [firestore]);
-  const { data: liveBoardMembers, isLoading: boardMembersLoading } = useCollection<BoardMember>(liveBoardMembersQuery);
-
   const rulesQuery = useMemoFirebase(() => firestore ? collection(firestore, "rules") : null, [firestore]);
-  const { data: rawRulesAndTips, isLoading: rulesLoading } = useCollection<RuleAndTip>(rulesQuery);
+  const { data: rawRulesAndTips } = useCollection<RuleAndTip>(rulesQuery);
   
   const rulesAndTips = useMemo(() => {
     if (!rawRulesAndTips) return null;
@@ -194,13 +178,13 @@ export default function AdminPage() {
   }, [rawRulesAndTips]);
 
   const liveNewslettersQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'newsletters'), orderBy("publishedDate", "desc")) : null, [firestore]);
-  const { data: liveNewsletters, isLoading: newslettersLoading } = useCollection<Newsletter>(liveNewslettersQuery);
+  const { data: liveNewsletters } = useCollection<Newsletter>(liveNewslettersQuery);
 
   const liveEventsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'events'), orderBy("date", "desc")) : null, [firestore]);
-  const { data: liveEvents, isLoading: eventsLoading } = useCollection<Event>(liveEventsQuery);
+  const { data: liveEvents } = useCollection<Event>(liveEventsQuery);
   
   const addressesQuery = useMemoFirebase(() => firestore ? collection(firestore, 'addresses') : null, [firestore]);
-  const { data: addressDocs, isLoading: addressesLoading } = useCollection(addressesQuery);
+  const { data: addressDocs } = useCollection(addressesQuery);
   const addresses = useMemo(() => addressDocs?.map(doc => doc.id).sort() || [], [addressDocs]);
 
   const allResidentsForDropdown = useMemo(() => {
@@ -209,21 +193,6 @@ export default function AdminPage() {
     const combined = [...approvedLoginUsers, ...manual].sort((a, b) => a.name.localeCompare(b.name));
     return combined;
   }, [liveUsers, manualMembers]);
-
-  const boardMembersForDisplay = useMemo(() => {
-    if (!liveBoardMembers || !liveUsers || !manualMembers) return [];
-    const usersMap = new Map(liveUsers.map(u => [u.id, u]));
-    const manualMembersMap = new Map(manualMembers.map(m => [m.id, m]));
-
-    return liveBoardMembers.map(member => {
-        const user = usersMap.get(member.userId) || manualMembersMap.get(member.userId);
-        return {
-            ...member,
-            primaryMember: user?.name || member.primaryMember,
-            address: user?.address || "Unknown Address",
-        };
-    });
-  }, [liveBoardMembers, liveUsers, manualMembers]);
 
   useEffect(() => {
     isSupported().then(supported => {
@@ -420,21 +389,6 @@ export default function AdminPage() {
     toast({ title: "Alert Denied", variant: "destructive" });
   };
 
-  const handleRuleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        if (editingRule) {
-            setEditingRule(prev => ({...prev!, image: reader.result as string}));
-        } else {
-            setNewRule(prev => ({...prev, image: reader.result as string}));
-        }
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
   const handleSaveRule = () => {
     if (!firestore) return;
     const ruleToSave = editingRule || newRule;
@@ -469,12 +423,6 @@ export default function AdminPage() {
     batch.update(doc(firestore, 'rules', ruleToMove.id), { order: ruleToSwap.order });
     batch.update(doc(firestore, 'rules', ruleToSwap.id), { order: ruleToMove.order });
     await batch.commit();
-  };
-
-  const handleDeleteRule = (id: string) => {
-    if (!firestore) return;
-    deleteDoc(doc(firestore, 'rules', id));
-    toast({ title: "Rule Deleted", variant: "destructive" });
   };
 
   const handleAddAddress = () => {
@@ -613,8 +561,8 @@ export default function AdminPage() {
         let html = "";
         
         if (type === 'alert') {
-            subject = `New Alert: ${data.title}`;
-            html = `<h1>A new neighborhood alert has been published.</h1><p><strong>${data.title}</strong></p><p>${data.description}</p><br/><a href="{{APP_BASE_URL}}/alerts">View the alert</a>`;
+            subject = `Official Neighborhood Alert: ${data.title}`;
+            html = `<h1>Important Neighborhood Alert</h1><p><strong>${data.title}</strong></p><p>${data.description}</p><br/><a href="{{APP_BASE_URL}}/alerts">View alert details on the portal</a>`;
         } else {
             subject = type === 'newsletter' ? `New Newsletter: ${data.name}` : `New Event: ${data.title}`;
             html = `<h1>A new ${type} is available!</h1><p><a href="{{APP_BASE_URL}}/${type}s/${data.id}">Click here to view details.</a></p>`;
@@ -637,20 +585,6 @@ export default function AdminPage() {
   };
 
   const closeRuleDialog = () => { setIsRuleDialogOpen(false); setEditingRule(null); };
-  const closeBoardMemberDialog = () => { setIsBoardMemberDialogOpen(false); setEditingBoardMember(null); };
-
-  const handleSaveBoardMember = () => {
-      if (!firestore) return;
-      const data = editingBoardMember || newBoardMember;
-      const res = allResidentsForDropdown.find(u => u.id === data.userId);
-      if (!res) return;
-      const payload: BoardMember = { userId: data.userId, primaryMember: res.name, district: data.district, responsibilities: responsibilitiesInput.split(',').map(r => r.trim()).filter(Boolean) };
-      setDoc(doc(firestore, 'boardMembers', payload.userId), payload, {});
-      setIsBoardMemberDialogOpen(false);
-  };
-
-  const currentRuleData = editingRule || newRule;
-  const setCurrentRuleData = (editingRule ? setEditingRule : setNewRule) as React.Dispatch<React.SetStateAction<any>>;
 
   return (
     <div className="flex flex-col flex-1">
@@ -673,8 +607,8 @@ export default function AdminPage() {
       <Dialog open={!!previewingAlert} onOpenChange={() => setPreviewingAlert(null)}>
         <DialogContent className="sm:max-w-2xl">
             <DialogHeader>
-                <DialogTitle>Preview Neighborhood Alert</DialogTitle>
-                <DialogDescription>Review full details before approval.</DialogDescription>
+                <DialogTitle>Preview Official Alert</DialogTitle>
+                <DialogDescription>Review details before publishing to the neighborhood.</DialogDescription>
             </DialogHeader>
             {previewingAlert && (
                 <div className="space-y-4 py-4">
@@ -688,7 +622,6 @@ export default function AdminPage() {
                         <Badge variant="secondary" className="mt-1">{previewingAlert.category}</Badge>
                     </div>
                     <div className="text-xs text-muted-foreground space-y-1">
-                        <p><strong>Submitted By:</strong> {previewingAlert.author}</p>
                         <p><strong>Date:</strong> {previewingAlert.timestamp ? format(previewingAlert.timestamp.toDate(), 'PPpp') : 'N/A'}</p>
                     </div>
                     <Separator />
@@ -700,8 +633,8 @@ export default function AdminPage() {
                 </div>
             )}
             <DialogFooter className="flex-row justify-end space-x-2">
-                <Button variant="outline" onClick={() => { handleDenyAlert(previewingAlert!.id); setPreviewingAlert(null); }}>Deny</Button>
-                <Button onClick={() => { handleApproveAlert(previewingAlert!.id); setPreviewingAlert(null); }}>Approve Alert</Button>
+                <Button variant="outline" onClick={() => { handleDenyAlert(previewingAlert!.id); setPreviewingAlert(null); }}>Discard Draft</Button>
+                <Button onClick={() => { handleApproveAlert(previewingAlert!.id); setPreviewingAlert(null); }}>Publish & Send</Button>
             </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -736,13 +669,13 @@ export default function AdminPage() {
           <Card>
             <Collapsible>
               <CardHeader className="flex flex-row items-center justify-between">
-                  <div className="flex items-center gap-3"><Megaphone className="w-6 h-6 text-primary" /><div><CardTitle className="text-xl font-bold font-headline">Approve Neighborhood Alerts</CardTitle><CardDescription>Review and publish alerts submitted by residents.</CardDescription></div></div>
+                  <div className="flex items-center gap-3"><Megaphone className="w-6 h-6 text-primary" /><div><CardTitle className="text-xl font-bold font-headline">Approve Draft Alerts</CardTitle><CardDescription>Review and publish official alerts.</CardDescription></div></div>
                   <CollapsibleTrigger asChild><Button variant="ghost" size="icon"><ChevronsUpDown className="h-5 w-5" /></Button></CollapsibleTrigger>
               </CardHeader>
               <CollapsibleContent>
                 <CardContent>
                     <Table>
-                    <TableHeader><TableRow><TableHead>Title</TableHead><TableHead>Category</TableHead><TableHead>Author</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
+                    <TableHeader><TableRow><TableHead>Title</TableHead><TableHead>Category</TableHead><TableHead>Drafted By</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
                     <TableBody>
                         {!pendingAlertsLoading && pendingAlerts && pendingAlerts.length > 0 ? (
                         pendingAlerts.map((alert) => (
@@ -752,12 +685,12 @@ export default function AdminPage() {
                                 <TableCell>{alert.author}</TableCell>
                                 <TableCell className="text-right space-x-2">
                                     <Button variant="ghost" size="sm" onClick={() => setPreviewingAlert(alert)}><Eye className="h-4 w-4 mr-1" /> View</Button>
-                                    <Button variant="outline" size="sm" onClick={() => handleDenyAlert(alert.id)}>Deny</Button>
-                                    <Button size="sm" onClick={() => handleApproveAlert(alert.id)}>Approve</Button>
+                                    <Button variant="outline" size="sm" onClick={() => handleDenyAlert(alert.id)}>Discard</Button>
+                                    <Button size="sm" onClick={() => handleApproveAlert(alert.id)}>Publish</Button>
                                 </TableCell>
                             </TableRow>
                         ))
-                        ) : (<TableRow><TableCell colSpan={4} className="h-24 text-center text-muted-foreground">No pending alerts.</TableCell></TableRow>)}
+                        ) : (<TableRow><TableCell colSpan={4} className="h-24 text-center text-muted-foreground">No pending drafts.</TableCell></TableRow>)}
                     </TableBody>
                     </Table>
                 </CardContent>
@@ -918,7 +851,7 @@ export default function AdminPage() {
                         <Dialog open={isRuleDialogOpen} onOpenChange={setIsRuleDialogOpen}>
                             <DialogContent className="sm:max-w-2xl">
                                 <DialogHeader><DialogTitle>{editingRule ? 'Edit' : 'Add'} Rule</DialogTitle></DialogHeader>
-                                <div className="space-y-4 py-4"><div className="space-y-2"><Label>Title</Label><Input value={currentRuleData.title} onChange={e => setCurrentRuleData({...currentRuleData, title: e.target.value})} /></div></div>
+                                <div className="space-y-4 py-4"><div className="space-y-2"><Label>Title</Label><Input value={editingRule ? editingRule.title : newRule.title} onChange={e => editingRule ? setEditingRule({...editingRule, title: e.target.value}) : setNewRule({...newRule, title: e.target.value})} /></div></div>
                                 <DialogFooter><Button onClick={handleSaveRule}>Save</Button></DialogFooter>
                             </DialogContent>
                         </Dialog>

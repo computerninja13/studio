@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import Image from "next/image";
@@ -33,7 +32,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { PlusCircle, Image as ImageIcon, Mail, Phone, User, Trash2 } from "lucide-react";
+import { PlusCircle, Image as ImageIcon, Trash2 } from "lucide-react";
 import { useState, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useCollection, useFirebase, useMemoFirebase } from "@/firebase";
@@ -58,7 +57,6 @@ function AlertSkeleton() {
             </CardContent>
             <CardFooter className="flex-col items-start gap-3 bg-muted/50 p-4">
                 <Skeleton className="h-5 w-1/2" />
-                <Skeleton className="h-5 w-3/4" />
             </CardFooter>
         </Card>
     );
@@ -146,11 +144,11 @@ function AlertsPageContents() {
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         to: adminEmails,
-                        subject: 'New Neighborhood Alert Pending Approval',
+                        subject: 'New Neighborhood Alert Drafted',
                         html: `
-                            <h1>New Alert Submitted</h1>
-                            <p>A new alert titled "<strong>${newAlert.title}</strong>" has been submitted by <strong>${user.name}</strong> and is waiting for approval.</p>
-                            <p>Please visit the admin panel to review and publish it.</p>
+                            <h1>Official Alert Drafted</h1>
+                            <p>A new alert titled "<strong>${newAlert.title}</strong>" has been drafted by <strong>${user.name}</strong> and is waiting for review.</p>
+                            <p>Please visit the admin panel to review and publish it to the neighborhood.</p>
                             <a href="{{APP_BASE_URL}}/admin">Go to Admin Panel</a>
                         `,
                         fromName: 'Silver Lake Admin'
@@ -160,8 +158,8 @@ function AlertsPageContents() {
         }
 
         toast({
-            title: "Alert Submitted",
-            description: "Your alert has been sent to an admin for approval.",
+            title: "Alert Drafted",
+            description: "The alert has been saved as a draft. Go to the Admin Panel to publish it.",
         });
         setOpen(false);
         setNewAlert(initialNewAlertState);
@@ -228,90 +226,91 @@ function AlertsPageContents() {
         <h1 className="text-lg font-semibold md:text-2xl font-headline">
           Neighborhood Alerts
         </h1>
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild>
-            <Button>
-              <PlusCircle className="mr-2 h-4 w-4" />
-              Create Alert
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle>Create New Alert</DialogTitle>
-              <DialogDescription>
-                Fill out the details below. Your alert will be reviewed by an admin
-                before it is published.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="grid gap-4 py-4">
-              <div className="space-y-2">
-                <Label htmlFor="title">
-                  Title
-                </Label>
-                <Input
-                  id="title"
-                  value={newAlert.title}
-                  onChange={(e) => setNewAlert({ ...newAlert, title: e.target.value })}
-                />
+        {user?.role === 'admin' && (
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+              <Button>
+                <PlusCircle className="mr-2 h-4 w-4" />
+                Create Alert
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-md">
+              <DialogHeader>
+                <DialogTitle>Create Official Alert</DialogTitle>
+                <DialogDescription>
+                  Fill out the details below. The alert will be saved as a draft until you publish it from the Admin Panel.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="grid gap-4 py-4">
+                <div className="space-y-2">
+                  <Label htmlFor="title">
+                    Title
+                  </Label>
+                  <Input
+                    id="title"
+                    value={newAlert.title}
+                    onChange={(e) => setNewAlert({ ...newAlert, title: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="category">
+                    Category
+                  </Label>
+                  <Select
+                    value={newAlert.category}
+                    onValueChange={(value) => setNewAlert({ ...newAlert, category: value })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select a category" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Announcement">Announcement</SelectItem>
+                      <SelectItem value="Lost/Found Pet">Lost/Found Pet</SelectItem>
+                      <SelectItem value="Lost/Found Item">Lost/Found Item</SelectItem>
+                      <SelectItem value="Suspicious Activity">Suspicious Activity</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="description">
+                    Description
+                  </Label>
+                  <Textarea
+                    id="description"
+                    value={newAlert.description}
+                    onChange={(e) => setNewAlert({ ...newAlert, description: e.target.value })}
+                    rows={3}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Image (Optional)</Label>
+                  {newAlert.image ? (
+                      <div className="relative aspect-video w-full">
+                          <Image src={newAlert.image} alt="Alert preview" fill className="rounded-md object-cover"/>
+                          <Button variant="destructive" size="sm" className="absolute top-2 right-2" onClick={() => setNewAlert({...newAlert, image: null})}>Remove</Button>
+                      </div>
+                  ) : (
+                      <Button variant="outline" className="w-full" onClick={() => fileInputRef.current?.click()}>
+                          <ImageIcon className="mr-2 h-4 w-4"/>
+                          Upload Image
+                      </Button>
+                  )}
+                  <Input 
+                      type="file" 
+                      ref={fileInputRef}
+                      onChange={handlePhotoChange}
+                      className="hidden"
+                      accept="image/*"
+                  />
+                </div>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="category">
-                  Category
-                </Label>
-                <Select
-                  value={newAlert.category}
-                  onValueChange={(value) => setNewAlert({ ...newAlert, category: value })}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select a category" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Announcement">Announcement</SelectItem>
-                    <SelectItem value="Lost/Found Pet">Lost/Found Pet</SelectItem>
-                    <SelectItem value="Lost/Found Item">Lost/Found Item</SelectItem>
-                    <SelectItem value="Suspicious Activity">Suspicious Activity</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-               <div className="space-y-2">
-                <Label htmlFor="description">
-                  Description
-                </Label>
-                <Textarea
-                  id="description"
-                  value={newAlert.description}
-                  onChange={(e) => setNewAlert({ ...newAlert, description: e.target.value })}
-                  rows={3}
-                />
-              </div>
-              <div className="space-y-2">
-                 <Label>Image (Optional)</Label>
-                 {newAlert.image ? (
-                    <div className="relative aspect-video w-full">
-                        <Image src={newAlert.image} alt="Alert preview" fill className="rounded-md object-cover"/>
-                        <Button variant="destructive" size="sm" className="absolute top-2 right-2" onClick={() => setNewAlert({...newAlert, image: null})}>Remove</Button>
-                    </div>
-                 ) : (
-                    <Button variant="outline" className="w-full" onClick={() => fileInputRef.current?.click()}>
-                        <ImageIcon className="mr-2 h-4 w-4"/>
-                        Upload Image
-                    </Button>
-                 )}
-                <Input 
-                    type="file" 
-                    ref={fileInputRef}
-                    onChange={handlePhotoChange}
-                    className="hidden"
-                    accept="image/*"
-                />
-              </div>
-            </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => { setOpen(false); setNewAlert(initialNewAlertState)}}>Cancel</Button>
-              <Button type="submit" onClick={handleCreateAlert}>Submit for Approval</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => { setOpen(false); setNewAlert(initialNewAlertState)}}>Cancel</Button>
+                <Button type="submit" onClick={handleCreateAlert}>Save Draft</Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        )}
       </div>
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {alertsLoading && Array.from({length: 3}).map((_, i) => <AlertSkeleton key={i} />)}
@@ -352,27 +351,10 @@ function AlertsPageContents() {
               </p>
             </CardContent>
             <CardFooter className="flex-col items-start gap-3 bg-muted/50 p-4">
-                <div className="flex items-center gap-2 text-sm">
-                    <User className="h-4 w-4 text-muted-foreground" />
-                    <span className="font-medium">Contact:</span>
-                    <span className="text-muted-foreground">{alert.author}</span>
-                </div>
-                {alert.authorEmail && (
-                    <a href={`mailto:${alert.authorEmail}`} className="flex items-center gap-2 text-sm text-primary hover:underline">
-                        <Mail className="h-4 w-4" />
-                        {alert.authorEmail}
-                    </a>
-                )}
-                {alert.authorPhone && (
-                     <a href={`tel:${alert.authorPhone}`} className="flex items-center gap-2 text-sm text-primary hover:underline">
-                        <Phone className="h-4 w-4" />
-                        {alert.authorPhone}
-                    </a>
-                )}
-                {(user.role === 'admin' || user.id === alert.authorId) && (
+                {(user.role === 'admin') && (
                      <AlertDialog>
                         <AlertDialogTrigger asChild>
-                             <Button variant="destructive" size="sm" className="mt-2 w-full">
+                             <Button variant="destructive" size="sm" className="w-full">
                                 <Trash2 className="mr-2 h-4 w-4"/>
                                 Delete Alert
                             </Button>
@@ -409,8 +391,6 @@ function AlertsPageContents() {
 export default function AlertsPage() {
   const { isLoading: isUserLoading } = useUser();
   
-  // The main layout now acts as a gatekeeper. We just need to show a loading state
-  // while the user context and approval status are being resolved.
   if (isUserLoading) {
       return (
         <>
@@ -426,8 +406,5 @@ export default function AlertsPage() {
       )
   }
 
-  // If this page renders, the user is guaranteed to be approved.
   return <AlertsPageContents />;
 }
-
-    

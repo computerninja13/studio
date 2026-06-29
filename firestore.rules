@@ -74,14 +74,14 @@ service cloud.firestore {
       // Approved users or admins can read alerts.
       allow read: if request.auth != null && (isApproved() || isAdmin());
 
-      // An approved user can create a new alert.
-      allow create: if request.auth != null && isApproved();
+      // Only an admin can create an official neighborhood alert.
+      allow create: if request.auth != null && isAdmin();
 
       // An admin can update an alert (e.g., to approve it).
       allow update: if request.auth != null && isAdmin();
         
-      // An admin or the original author can delete an alert.
-      allow delete: if request.auth != null && (isAdmin() || resource.data.authorId == request.auth.uid);
+      // An admin can delete an alert.
+      allow delete: if request.auth != null && isAdmin();
     }
 
     match /legacyDocuments/{documentId} {
