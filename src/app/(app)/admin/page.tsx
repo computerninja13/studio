@@ -562,7 +562,9 @@ export default function AdminPage() {
         
         if (type === 'alert') {
             subject = `Official Neighborhood Alert: ${data.title}`;
-            html = `<h1>Important Neighborhood Alert</h1><p><strong>${data.title}</strong></p><p>${data.description}</p><br/><a href="{{APP_BASE_URL}}/alerts">View alert details on the portal</a>`;
+            // Convert line breaks to HTML for email
+            const formattedDescription = data.description.replace(/\n/g, '<br/>');
+            html = `<h1>Important Neighborhood Alert</h1><p><strong>${data.title}</strong></p><p>${formattedDescription}</p><br/><a href="{{APP_BASE_URL}}/alerts">View alert details on the portal</a>`;
         } else {
             subject = type === 'newsletter' ? `New Newsletter: ${data.name}` : `New Event: ${data.title}`;
             html = `<h1>A new ${type} is available!</h1><p><a href="{{APP_BASE_URL}}/${type}s/${data.id}">Click here to view details.</a></p>`;

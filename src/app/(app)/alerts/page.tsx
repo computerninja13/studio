@@ -346,7 +346,7 @@ function AlertsPageContents() {
               </CardDescription>
             </CardHeader>
             <CardContent className="flex-1 space-y-4">
-              <p className="text-sm text-muted-foreground">
+              <p className="text-sm text-muted-foreground whitespace-pre-wrap">
                 {alert.description}
               </p>
             </CardContent>
