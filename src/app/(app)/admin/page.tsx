@@ -612,29 +612,29 @@ export default function AdminPage() {
                 <DialogTitle>Preview Official Alert</DialogTitle>
                 <DialogDescription>Review details before publishing to the neighborhood.</DialogDescription>
             </DialogHeader>
-            {previewingAlert && (
-                <div className="space-y-4 py-4">
-                    {previewingAlert.image && (
-                        <div className="relative aspect-video w-full rounded-md overflow-hidden bg-muted">
-                            <Image src={previewingAlert.image} alt={previewingAlert.title} fill className="object-cover" />
+            <ScrollArea className="max-h-[70vh] pr-4">
+                {previewingAlert && (
+                    <div className="space-y-4 py-4">
+                        {previewingAlert.image && (
+                            <div className="relative aspect-video w-full rounded-md overflow-hidden bg-muted">
+                                <Image src={previewingAlert.image} alt={previewingAlert.title} fill className="object-cover" />
+                            </div>
+                        )}
+                        <div>
+                            <h3 className="text-xl font-bold font-headline">{previewingAlert.title}</h3>
+                            <Badge variant="secondary" className="mt-1">{previewingAlert.category}</Badge>
                         </div>
-                    )}
-                    <div>
-                        <h3 className="text-xl font-bold font-headline">{previewingAlert.title}</h3>
-                        <Badge variant="secondary" className="mt-1">{previewingAlert.category}</Badge>
-                    </div>
-                    <div className="text-xs text-muted-foreground space-y-1">
-                        <p><strong>Date:</strong> {previewingAlert.timestamp ? format(previewingAlert.timestamp.toDate(), 'PPpp') : 'N/A'}</p>
-                    </div>
-                    <Separator />
-                    <ScrollArea className="max-h-[30vh]">
-                        <div className="whitespace-pre-wrap text-sm leading-relaxed pr-4">
+                        <div className="text-xs text-muted-foreground space-y-1">
+                            <p><strong>Date:</strong> {previewingAlert.timestamp ? format(previewingAlert.timestamp.toDate(), 'PPpp') : 'N/A'}</p>
+                        </div>
+                        <Separator />
+                        <div className="whitespace-pre-wrap text-sm leading-relaxed">
                             {previewingAlert.description}
                         </div>
-                    </ScrollArea>
-                </div>
-            )}
-            <DialogFooter className="flex-row justify-end space-x-2">
+                    </div>
+                )}
+            </ScrollArea>
+            <DialogFooter className="flex-row justify-end space-x-2 pt-4">
                 <Button variant="outline" onClick={() => { handleDenyAlert(previewingAlert!.id); setPreviewingAlert(null); }}>Discard Draft</Button>
                 <Button onClick={() => { handleApproveAlert(previewingAlert!.id); setPreviewingAlert(null); }}>Publish & Send</Button>
             </DialogFooter>
