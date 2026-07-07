@@ -310,14 +310,14 @@ function DirectoryPageContents() {
                     variant: "destructive"
                 });
             } else {
-                // Ensure the function is called with the correct region
                 const deleteUserFunction = httpsCallable(functions, 'deleteUser', { timeout: 30000 });
                 const result = await deleteUserFunction({ uid: userToDelete.id });
                 
-                const responseData = result.data as { success: boolean, message: string };
+                const responseData = result.data as { success: boolean, message: string, authDeleted: boolean };
+                
                 if (responseData.success) {
                     toast({
-                        title: "Resident Removed",
+                        title: responseData.authDeleted ? "Resident Removed" : "Database Records Cleaned",
                         description: responseData.message,
                     });
                 } else {
@@ -332,18 +332,9 @@ function DirectoryPageContents() {
 
         } catch (error: any) {
             console.error("Error deleting resident:", error);
-            let errorMessage = "An unexpected error occurred. Please try again.";
-            
-            // Check for explicit server-side error messages
-            if (error.details?.message) {
-                errorMessage = error.details.message;
-            } else if (error.message) {
-                errorMessage = error.message;
-            }
-
             toast({
                 title: "Deletion Failed",
-                description: errorMessage,
+                description: error.message || "An unexpected error occurred.",
                 variant: "destructive"
             });
         } finally {

@@ -1,6 +1,5 @@
 
 import { onCall, HttpsError } from "firebase-functions/v2/https";
-import { onDocumentUpdated } from "firebase-functions/v2/firestore";
 import * as logger from "firebase-functions/logger";
 import * as admin from "firebase-admin";
 
@@ -10,57 +9,51 @@ if (admin.apps.length === 0) {
 }
 
 const db = admin.firestore();
-const messaging = admin.messaging();
 
 /**
- * Securely deletes a user from both Firebase Auth and Firestore.
- * This is an administrative function.
+ * Securely deletes a user from Firestore, and attempts to delete from Firebase Auth.
+ * If Auth deletion fails (e.g. permission issues), it logs the error but still
+ * completes the database cleanup to ensure the resident is removed from the UI.
  */
 export const deleteUser = onCall({ region: "us-central1", cors: true }, async (request) => {
-  // 1. Verify Authentication
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "The function must be called while authenticated.");
   }
 
   const callerUid = request.auth.uid;
-  const data = request.data || {};
-  const uidToDelete = data.uid;
+  const uidToDelete = request.data?.uid;
+
+  if (!uidToDelete) {
+    throw new HttpsError("invalid-argument", "The function must be called with a 'uid' argument.");
+  }
 
   logger.info(`Admin ${callerUid} initiated deletion of resident: ${uidToDelete}`);
 
   try {
-    // 2. Verify Authorization (Admin Check)
+    // 1. Verify Authorization (Admin Check)
     const callerDoc = await db.collection("users").doc(callerUid).get();
-    const callerData = callerDoc.data();
-    
-    if (!callerDoc.exists || callerData?.role !== "admin") {
+    if (!callerDoc.exists || callerDoc.data()?.role !== "admin") {
       logger.warn(`Unauthorized attempt to delete user by: ${callerUid}`);
       throw new HttpsError("permission-denied", "Only administrators can perform this action.");
     }
 
-    if (!uidToDelete || typeof uidToDelete !== "string") {
-      throw new HttpsError("invalid-argument", "A valid 'uid' string must be provided.");
-    }
-
-    // 3. Delete from Firebase Authentication
-    // We handle the "not-found" case gracefully to allow database cleanup of ghost accounts.
+    // 2. Attempt Auth Deletion (Non-Blocking Failure)
+    let authDeleted = false;
     try {
       await admin.auth().deleteUser(uidToDelete);
-      logger.info(`Deleted auth record for UID: ${uidToDelete}`);
+      authDeleted = true;
+      logger.info(`Successfully deleted Auth record for UID: ${uidToDelete}`);
     } catch (authError: any) {
       if (authError.code === "auth/user-not-found") {
-        logger.info(`Auth record for ${uidToDelete} not found. Proceeding with database cleanup.`);
+        logger.info(`Auth record for ${uidToDelete} already missing. Skipping.`);
       } else {
-        logger.error(`Error deleting auth user ${uidToDelete}:`, authError);
-        // If it's a permission issue or something else, we still want to try to cleanup DB
-        // but it's helpful to know.
+        // Log the permission or network error, but DON'T stop the database cleanup
+        logger.error(`CRITICAL: Failed to delete Auth record for ${uidToDelete}. Proceeding with DB cleanup.`, authError);
       }
     }
 
-    // 4. Delete from all database collections (Batch Write)
+    // 3. Database Cleanup (Batch Write)
     const batch = db.batch();
-    
-    // Cleanup all possible locations
     batch.delete(db.collection("users").doc(uidToDelete));
     batch.delete(db.collection("boardMembers").doc(uidToDelete));
     batch.delete(db.collection("manualMembers").doc(uidToDelete));
@@ -70,89 +63,15 @@ export const deleteUser = onCall({ region: "us-central1", cors: true }, async (r
 
     return { 
       success: true, 
-      message: `Resident has been successfully removed from the directory.` 
+      authDeleted,
+      message: authDeleted 
+        ? "Resident and login account successfully removed." 
+        : "Resident removed from directory. Login account removal failed (manual cleanup may be required)." 
     };
 
   } catch (error: any) {
     logger.error(`Critical failure in deleteUser for ${uidToDelete}:`, error);
-    
-    if (error instanceof HttpsError) {
-      throw error;
-    }
-    
-    throw new HttpsError("internal", error.message || "An unexpected server error occurred during deletion.");
-  }
-});
-
-/**
- * Diagnostic tool to send a test push notification.
- */
-export const sendTestPush = onCall({ region: "us-central1", cors: true }, async (request) => {
-  const token = request.data.token;
-  if (!token) {
-    throw new HttpsError("invalid-argument", "The function must be called with a 'token' argument.");
-  }
-
-  const message = {
-    token: token,
-    data: {
-      title: "Test Notification",
-      body: "This is a test push notification from your application.",
-      link: "/admin/push-test",
-    },
-  };
-
-  try {
-    const response = await messaging.send(message);
-    return { success: true, response: response };
-  } catch (error: any) {
-    logger.error("Error sending test message:", error);
-    throw new HttpsError("unknown", error.message, { code: error.code });
-  }
-});
-
-/**
- * Handles PUSH notifications when an alert is approved.
- */
-export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async (event) => {
-  const beforeData = event.data?.before.data();
-  const afterData = event.data?.after.data();
-
-  if (!beforeData || !afterData) return;
-
-  if (beforeData.approved === false && afterData.approved === true) {
-    const alertTitle = afterData.title;
-    const alertDescription = afterData.description;
-    const alertId = event.params.alertId;
-
-    const usersSnapshot = await db.collection("users").where("approved", "==", true).get();
-
-    if (usersSnapshot.empty) return;
-
-    const tokensToSend: string[] = [];
-    usersSnapshot.forEach((userDoc) => {
-      const user = userDoc.data();
-      if (user.subscriptions?.alerts !== false && Array.isArray(user.fcmTokens)) {
-        user.fcmTokens.forEach((token: string) => tokensToSend.push(token));
-      }
-    });
-
-    if (tokensToSend.length > 0) {
-      const uniqueTokens = [...new Set(tokensToSend)];
-      const message: admin.messaging.MulticastMessage = {
-        tokens: uniqueTokens,
-        data: {
-          title: `New Alert: ${alertTitle}`,
-          body: alertDescription,
-          link: `/alerts/${alertId}`,
-        },
-      };
-
-      try {
-        await messaging.sendEachForMulticast(message);
-      } catch (error) {
-        logger.error("Error sending push multicast:", error);
-      }
-    }
+    if (error instanceof HttpsError) throw error;
+    throw new HttpsError("internal", error.message || "An unexpected server error occurred.");
   }
 });
