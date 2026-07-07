@@ -5,68 +5,72 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     // Helper functions for checking access
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
     function isApproved() {
-      return request.auth != null && 
+      return isAuthenticated() && 
              exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.approved == true;
     }
 
     function isAdmin() {
-      return request.auth != null && 
+      return isAuthenticated() && 
              exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
     match /users/{userId} {
-      allow get, list: if request.auth != null;
-      allow update: if request.auth != null && (request.auth.uid == userId || isAdmin());
-      allow create: if request.auth != null && request.auth.uid == userId;
-      allow delete: if request.auth != null && isAdmin();
+      allow get, list: if isAuthenticated();
+      allow update: if isAuthenticated() && (request.auth.uid == userId || isAdmin());
+      allow create: if isAuthenticated() && request.auth.uid == userId;
+      allow delete: if isAuthenticated() && isAdmin();
     }
     
     match /manualMembers/{memberId} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null && isAdmin();
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && isAdmin();
     }
 
     match /addresses/{addressId} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null && isAdmin();
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && isAdmin();
     }
 
     match /events/{eventId} {
-      allow read: if request.auth != null && (isApproved() || isAdmin());
-      allow write: if request.auth != null && isAdmin();
+      allow read: if isAuthenticated() && (isApproved() || isAdmin());
+      allow write: if isAuthenticated() && isAdmin();
     }
 
     match /newsletters/{newsletterId} {
-      allow read: if request.auth != null && (isApproved() || isAdmin());
-      allow write: if request.auth != null && isAdmin();
+      allow read: if isAuthenticated() && (isApproved() || isAdmin());
+      allow write: if isAuthenticated() && isAdmin();
     }
 
     match /rules/{ruleId} {
-      allow read: if request.auth != null && (isApproved() || isAdmin());
-      allow write: if request.auth != null && isAdmin();
+      allow read: if isAuthenticated() && (isApproved() || isAdmin());
+      allow write: if isAuthenticated() && isAdmin();
     }
 
     match /boardMembers/{memberId} {
-      allow read: if request.auth != null && (isApproved() || isAdmin());
-      allow write: if request.auth != null && isAdmin();
+      allow read: if isAuthenticated() && (isApproved() || isAdmin());
+      allow write: if isAuthenticated() && isAdmin();
     }
 
     match /alerts/{alertId} {
-      allow read: if request.auth != null && (isApproved() || isAdmin());
-      allow create, update, delete: if request.auth != null && isAdmin();
+      allow read: if isAuthenticated() && (isApproved() || isAdmin());
+      allow create, update, delete: if isAuthenticated() && isAdmin();
     }
 
     match /legacyDocuments/{documentId} {
-      allow read: if request.auth != null && (isApproved() || isAdmin());
-      allow write: if request.auth != null && isAdmin();
+      allow read: if isAuthenticated() && (isApproved() || isAdmin());
+      allow write: if isAuthenticated() && isAdmin();
     }
 
     match /client_errors/{errorId} {
-      allow create: if request.auth != null;
-      allow read: if request.auth != null && isAdmin();
+      allow create: if isAuthenticated();
+      allow read: if isAuthenticated() && isAdmin();
       allow update, delete: if false;
     }
   }
