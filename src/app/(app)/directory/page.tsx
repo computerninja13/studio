@@ -16,7 +16,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
 import { collection, doc, deleteDoc, setDoc, query, where } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Skeleton } from '@/skeleton';
 import { Separator } from '@/components/ui/separator';
 import { AddMemberDialog } from './AddMemberDialog';
 import { Label } from '@/components/ui/label';
@@ -309,13 +309,19 @@ function DirectoryPageContents() {
                     variant: "destructive"
                 });
             } else {
-                const deleteUserFunction = httpsCallable(functions, 'deleteUser');
-                await deleteUserFunction({ uid: userToDelete.id });
-                toast({
-                    title: "User Deleted",
-                    description: `${userToDelete.name} has been permanently removed.`,
-                    variant: "destructive"
-                });
+                // EXPLICIT REGION TARGETING
+                const deleteUserFunction = httpsCallable(functions, 'deleteUser', { timeout: 30000 });
+                const result = await deleteUserFunction({ uid: userToDelete.id });
+                
+                const responseData = result.data as { success: boolean, message: string };
+                if (responseData.success) {
+                    toast({
+                        title: "Resident Removed",
+                        description: responseData.message,
+                    });
+                } else {
+                    throw new Error(responseData.message || "The removal request failed on the server.");
+                }
             }
 
             if (selectedHousehold) {
@@ -323,11 +329,19 @@ function DirectoryPageContents() {
             }
             setUserToDelete(null);
 
-        } catch (error) {
+        } catch (error: any) {
             console.error("Error deleting resident:", error);
+            let errorMessage = "An unexpected error occurred. Please try again.";
+            
+            if (error.code === 'functions/internal') {
+                errorMessage = "Backend Error: The removal request failed on the server. This often happens if the account is out of sync. Please try again.";
+            } else if (error.message) {
+                errorMessage = error.message;
+            }
+
             toast({
                 title: "Deletion Failed",
-                description: "An unexpected error occurred. Please try again.",
+                description: errorMessage,
                 variant: "destructive"
             });
         } finally {
