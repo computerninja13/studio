@@ -302,6 +302,7 @@ function DirectoryPageContents() {
 
         try {
             // 1. Perform Firestore Deletion on the Client
+            // Since the user is an admin, they have permission to do this via security rules.
             const batch = writeBatch(firestore);
             
             if (isManualMember) {
@@ -315,6 +316,7 @@ function DirectoryPageContents() {
             console.log("[Directory] Directory documents removed successfully on client.");
 
             // 2. Attempt Authentication Cleanup via Backend (if not manual)
+            // We treat this as non-blocking for the UI since the record is already gone from Firestore.
             if (!isManualMember) {
                 console.log("[Directory] Attempting backend Auth cleanup for UID:", userToDelete.id);
                 try {
@@ -332,7 +334,7 @@ function DirectoryPageContents() {
                         console.warn("[Directory] Backend reported failure during Auth cleanup:", responseData.message);
                         toast({
                             title: "Resident Removed",
-                            description: "The directory record was removed, but the login account could not be deleted (restricted server permissions).",
+                            description: "The directory record was removed, but the login account remains active due to a backend connection issue.",
                         });
                     }
                 } catch (backendError: any) {
