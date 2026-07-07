@@ -12,8 +12,10 @@ const db = admin.firestore();
 
 /**
  * Securely deletes a user from Firestore, and attempts to delete from Firebase Auth.
- * If Auth deletion fails (e.g. permission issues), it logs the error but still
- * completes the database cleanup to ensure the resident is removed from the UI.
+ * This version is 'soft-fail' regarding Auth: if the backend service account
+ * lacks permissions to delete the Login account, it will log the error but
+ * proceed to clean up the Firestore directory records so the user is removed
+ * from the app UI.
  */
 export const deleteUser = onCall({ region: "us-central1", cors: true }, async (request) => {
   if (!request.auth) {
@@ -37,22 +39,25 @@ export const deleteUser = onCall({ region: "us-central1", cors: true }, async (r
       throw new HttpsError("permission-denied", "Only administrators can perform this action.");
     }
 
-    // 2. Attempt Auth Deletion (Non-Blocking Failure)
+    // 2. Attempt Auth Deletion (Non-Blocking / Soft-Fail)
     let authDeleted = false;
+    let authErrorDetail = null;
     try {
       await admin.auth().deleteUser(uidToDelete);
       authDeleted = true;
       logger.info(`Successfully deleted Auth record for UID: ${uidToDelete}`);
     } catch (authError: any) {
+      authErrorDetail = authError.message || String(authError);
       if (authError.code === "auth/user-not-found") {
         logger.info(`Auth record for ${uidToDelete} already missing. Skipping.`);
       } else {
         // Log the permission or network error, but DON'T stop the database cleanup
-        logger.error(`CRITICAL: Failed to delete Auth record for ${uidToDelete}. Proceeding with DB cleanup.`, authError);
+        logger.error(`Backend Permission Issue: Failed to delete Auth record for ${uidToDelete}. This usually means the service account lacks 'Identity' permissions. Proceeding with DB cleanup.`, authError);
       }
     }
 
     // 3. Database Cleanup (Batch Write)
+    // We remove the user from all relevant collections to ensure they are gone from the UI
     const batch = db.batch();
     batch.delete(db.collection("users").doc(uidToDelete));
     batch.delete(db.collection("boardMembers").doc(uidToDelete));
@@ -66,7 +71,7 @@ export const deleteUser = onCall({ region: "us-central1", cors: true }, async (r
       authDeleted,
       message: authDeleted 
         ? "Resident and login account successfully removed." 
-        : "Resident removed from directory. Login account removal failed (manual cleanup may be required)." 
+        : "Resident removed from directory. Login account removal failed (manual cleanup in Firebase Console may be required)." 
     };
 
   } catch (error: any) {

@@ -38,7 +38,7 @@ exports.deleteUser = (0, https_1.onCall)({ region: "us-central1", cors: true }, 
                 logger.info(`Auth record for ${uidToDelete} already missing. Skipping.`);
             }
             else {
-                logger.error(`CRITICAL: Failed to delete Auth record for ${uidToDelete}. Proceeding with DB cleanup.`, authError);
+                logger.error(`Backend Permission Issue: Failed to delete Auth record for ${uidToDelete}. Proceeding with DB cleanup.`, authError);
             }
         }
         const batch = db.batch();
@@ -52,7 +52,7 @@ exports.deleteUser = (0, https_1.onCall)({ region: "us-central1", cors: true }, 
             authDeleted,
             message: authDeleted
                 ? "Resident and login account successfully removed."
-                : "Resident removed from directory. Login account removal failed (manual cleanup may be required)."
+                : "Resident removed from directory. Login account removal failed (manual cleanup in Firebase Console may be required)."
         };
     }
     catch (error) {

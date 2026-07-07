@@ -317,7 +317,7 @@ function DirectoryPageContents() {
                 
                 if (responseData.success) {
                     toast({
-                        title: responseData.authDeleted ? "Resident Removed" : "Database Records Cleaned",
+                        title: responseData.authDeleted ? "Resident Removed" : "Directory Cleaned",
                         description: responseData.message,
                     });
                 } else {
