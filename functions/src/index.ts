@@ -1,18 +1,15 @@
+
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import * as logger from "firebase-functions/logger";
 import * as admin from "firebase-admin";
 
-// Initialize admin SDK
 if (admin.apps.length === 0) {
   admin.initializeApp();
 }
 
-const db = admin.firestore();
-
 /**
- * Securely deletes a user from Firestore, and attempts to delete from Firebase Auth.
- * Uses a robust 'soft-fail' strategy: if Auth deletion fails (e.g. permission issues),
- * it logs the specific error but proceeds to clean up Firestore records so the user is removed from UI.
+ * Cloud Function to handle high-level Authentication account deletion.
+ * Document deletion is now handled on the client-side for better reliability.
  */
 export const deleteUser = onCall({ region: "us-central1", cors: true }, async (request) => {
   if (!request.auth) {
@@ -26,70 +23,49 @@ export const deleteUser = onCall({ region: "us-central1", cors: true }, async (r
     throw new HttpsError("invalid-argument", "The function must be called with a 'uid' argument.");
   }
 
-  logger.info(`[deleteUser] Start: Admin ${callerUid} initiated deletion of resident: ${uidToDelete}`);
+  logger.info(`[deleteUser] Start: Admin ${callerUid} attempting Auth removal for: ${uidToDelete}`);
 
   try {
-    // 1. Verify Authorization (Admin Check)
-    logger.info(`[deleteUser] Verifying admin status for caller UID: ${callerUid}`);
+    // 1. Verify Authorization
+    const db = admin.firestore();
     const callerDoc = await db.collection("users").doc(callerUid).get();
     
-    if (!callerDoc.exists) {
-        logger.error(`[deleteUser] Caller profile document not found for UID: ${callerUid}`);
-        throw new HttpsError("permission-denied", "Administrator profile not found in database.");
-    }
-    
-    const callerData = callerDoc.data();
-    logger.info(`[deleteUser] Caller role retrieved: ${callerData?.role}`);
-    
-    if (callerData?.role !== "admin") {
-      logger.warn(`[deleteUser] Unauthorized attempt by non-admin: ${callerUid}`);
-      throw new HttpsError("permission-denied", "Only administrators can perform this action.");
+    if (!callerDoc.exists || callerDoc.data()?.role !== "admin") {
+        logger.warn(`[deleteUser] Unauthorized attempt by user: ${callerUid}`);
+        throw new HttpsError("permission-denied", "Only administrators can perform this action.");
     }
 
-    // 2. Attempt Auth Deletion (SOFT-FAIL)
-    let authDeleted = false;
-    let authErrorMessage = null;
+    // 2. Attempt Authentication Deletion
     try {
-      logger.info(`[deleteUser] Attempting Firebase Auth deletion for UID: ${uidToDelete}`);
+      logger.info(`[deleteUser] Calling admin.auth().deleteUser(${uidToDelete})`);
       await admin.auth().deleteUser(uidToDelete);
-      authDeleted = true;
-      logger.info(`[deleteUser] Auth record deleted successfully.`);
+      logger.info(`[deleteUser] Auth account removed successfully.`);
+      return { 
+        success: true, 
+        authDeleted: true,
+        message: "Login account successfully removed." 
+      };
     } catch (authError: any) {
-      authErrorMessage = authError.message || String(authError);
       if (authError.code === "auth/user-not-found") {
-        logger.info(`[deleteUser] Auth record for ${uidToDelete} already missing. Proceeding with DB cleanup.`);
-        authDeleted = true;
-      } else {
-        // LOG the specific error but DO NOT throw. This allows the DB cleanup to finish.
-        // This is crucial if the service account lacks high-level Identity permissions.
-        logger.error(`[deleteUser] Auth Deletion FAILED. This usually indicates restricted service account permissions. Error: ${authErrorMessage}`);
+        logger.info(`[deleteUser] Auth record already missing. No action needed.`);
+        return { success: true, authDeleted: true, message: "Login account was already removed." };
       }
+      
+      // If it fails due to restricted service account permissions, we log it and return false
+      logger.error(`[deleteUser] Auth Deletion FAILED. This usually indicates restricted Identity Platform permissions. Error: ${authError.message}`);
+      return { 
+        success: false, 
+        authDeleted: false,
+        message: `Could not remove login account from the authentication server: ${authError.message}`
+      };
     }
-
-    // 3. Database Cleanup (Batch Write)
-    logger.info(`[deleteUser] Executing Firestore cleanup batch for UID: ${uidToDelete}`);
-    const batch = db.batch();
-    batch.delete(db.collection("users").doc(uidToDelete));
-    batch.delete(db.collection("boardMembers").doc(uidToDelete));
-    batch.delete(db.collection("manualMembers").doc(uidToDelete));
-
-    await batch.commit();
-    logger.info(`[deleteUser] Firestore records removed successfully.`);
-
-    return { 
-      success: true, 
-      authDeleted,
-      message: authDeleted 
-        ? "Resident and login account successfully removed." 
-        : `Resident removed from directory. (Note: Login removal failed on server: ${authErrorMessage})`
-    };
 
   } catch (error: any) {
-    logger.error(`[deleteUser] CRITICAL FAILURE for ${uidToDelete}:`, error);
-    
+    logger.error(`[deleteUser] Critical Function failure:`, error);
+    if (error instanceof HttpsError) throw error;
     return {
         success: false,
-        message: error instanceof HttpsError ? error.message : (error.message || "An unexpected server error occurred.")
+        message: error.message || "An unexpected server error occurred."
     };
   }
 });

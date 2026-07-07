@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState, useMemo, useEffect } from 'react';
@@ -14,7 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { useUser, type User } from '@/context/user-context';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
-import { collection, doc, deleteDoc, setDoc, query, where } from 'firebase/firestore';
+import { collection, doc, deleteDoc, setDoc, query, where, writeBatch } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
@@ -300,30 +301,56 @@ function DirectoryPageContents() {
         const isManualMember = userToDelete.providerId === 'manual';
 
         try {
+            // 1. Perform Firestore Deletion on the Client
+            // This ensures the resident disappears from the UI immediately
+            const batch = writeBatch(firestore);
+            
             if (isManualMember) {
-                const docRef = doc(firestore, 'manualMembers', userToDelete.id);
-                await deleteDoc(docRef);
+                batch.delete(doc(firestore, 'manualMembers', userToDelete.id));
+            } else {
+                batch.delete(doc(firestore, 'users', userToDelete.id));
+                batch.delete(doc(firestore, 'boardMembers', userToDelete.id));
+            }
+            
+            await batch.commit();
+            console.log("[Directory] Directory documents removed successfully on client.");
+
+            // 2. Attempt Authentication Cleanup via Backend (if not manual)
+            if (!isManualMember) {
+                console.log("[Directory] Attempting backend Auth cleanup for UID:", userToDelete.id);
+                try {
+                    const deleteUserFunction = httpsCallable(functions, 'deleteUser', { timeout: 30000 });
+                    const result = await deleteUserFunction({ uid: userToDelete.id });
+                    
+                    const responseData = result.data as { success: boolean, message: string, authDeleted: boolean };
+                    
+                    if (responseData.success) {
+                        toast({
+                            title: responseData.authDeleted ? "Resident Removed" : "Directory Cleaned",
+                            description: responseData.message,
+                        });
+                    } else {
+                        // The user is already gone from directory, so this is just a status update
+                        console.warn("[Directory] Backend reported failure during Auth cleanup:", responseData.message);
+                        toast({
+                            title: "Resident Removed",
+                            description: "The directory record was removed, but the login account could not be deleted (restricted server permissions).",
+                        });
+                    }
+                } catch (backendError: any) {
+                    // Backend call itself failed (CORS, 500, etc.)
+                    console.error("[Directory] Backend connection error during Auth cleanup:", backendError);
+                    toast({
+                        title: "Resident Removed",
+                        description: "The directory record was removed. The login account remains active due to a backend connection issue.",
+                    });
+                }
+            } else {
                 toast({
                     title: "Resident Deleted",
                     description: `${userToDelete.name} has been removed from the directory.`,
                     variant: "destructive"
                 });
-            } else {
-                console.log("[Directory] Initiating backend removal for UID:", userToDelete.id);
-                const deleteUserFunction = httpsCallable(functions, 'deleteUser', { timeout: 30000 });
-                const result = await deleteUserFunction({ uid: userToDelete.id });
-                
-                console.log("[Directory] Backend response:", result.data);
-                const responseData = result.data as { success: boolean, message: string, authDeleted: boolean };
-                
-                if (responseData.success) {
-                    toast({
-                        title: responseData.authDeleted ? "Resident Removed" : "Directory Cleaned",
-                        description: responseData.message,
-                    });
-                } else {
-                    throw new Error(responseData.message || "The removal request failed on the server.");
-                }
             }
 
             if (selectedHousehold) {
@@ -332,7 +359,7 @@ function DirectoryPageContents() {
             setUserToDelete(null);
 
         } catch (error: any) {
-            console.error("[Directory] Deletion error detail:", error);
+            console.error("[Directory] Client-side deletion failed:", error);
             toast({
                 title: "Deletion Failed",
                 description: error.message || "An unexpected error occurred during removal.",
