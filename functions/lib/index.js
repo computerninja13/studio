@@ -6,14 +6,12 @@ const firestore_1 = require("firebase-functions/v2/firestore");
 const https_1 = require("firebase-functions/v2/https");
 const logger = require("firebase-functions/logger");
 const admin = require("firebase-admin");
-const resend_1 = require("resend");
 admin.initializeApp();
 const db = admin.firestore();
 const messaging = admin.messaging();
-const resend = new resend_1.Resend(process.env.RESEND_API_KEY);
+
 const isUserAdmin = async (uid) => {
-    if (!uid)
-        return false;
+    if (!uid) return false;
     try {
         const userDoc = await db.collection('users').doc(uid).get();
         return userDoc.exists && userDoc.data()?.role === 'admin';
@@ -23,13 +21,14 @@ const isUserAdmin = async (uid) => {
         return false;
     }
 };
+
 exports.deleteUser = (0, https_1.onCall)({ cors: true }, async (request) => {
     if (!request.auth || !(await isUserAdmin(request.auth.uid))) {
-        throw new https_1.https_1.HttpsError('permission-denied', 'You must be an admin to perform this action.');
+        throw new https_1.HttpsError('permission-denied', 'You must be an admin to perform this action.');
     }
     const uidToDelete = request.data.uid;
     if (!uidToDelete || typeof uidToDelete !== 'string') {
-        throw new https_1.https_1.HttpsError('invalid-argument', 'The function must be called with a "uid" string.');
+        throw new https_1.HttpsError('invalid-argument', 'The function must be called with a "uid" string.');
     }
     try {
         logger.log(`Admin ${request.auth.uid} is deleting resident: ${uidToDelete}`);
@@ -39,10 +38,10 @@ exports.deleteUser = (0, https_1.onCall)({ cors: true }, async (request) => {
         }
         catch (authError) {
             if (authError.code === 'auth/user-not-found') {
-                logger.log(`Auth user ${uidToDelete} not found, skipping auth deletion.`);
+                logger.log(`Auth user ${uidToDelete} not found, proceeding.`);
             }
             else {
-                logger.error(`Auth deletion failed for ${uidToDelete}:`, authError);
+                logger.error(`Auth deletion error for ${uidToDelete}:`, authError);
             }
         }
         const batch = db.batch();
@@ -55,13 +54,14 @@ exports.deleteUser = (0, https_1.onCall)({ cors: true }, async (request) => {
     }
     catch (error) {
         logger.error(`Failed to delete user ${uidToDelete}:`, error);
-        throw new https_1.https_1.HttpsError('internal', error.message || 'An internal error occurred during deletion.');
+        throw new https_1.HttpsError('internal', error.message || 'An internal error occurred.');
     }
 });
+
 exports.sendTestPush = (0, https_1.onCall)({ cors: true }, async (request) => {
     const token = request.data.token;
     if (!token) {
-        throw new https_1.https_1.HttpsError('invalid-argument', "The function must be called with a 'token' argument.");
+        throw new https_1.HttpsError('invalid-argument', "The function must be called with a 'token' argument.");
     }
     const message = {
         token: token,
@@ -77,9 +77,10 @@ exports.sendTestPush = (0, https_1.onCall)({ cors: true }, async (request) => {
     }
     catch (error) {
         logger.error("Error sending test message:", error);
-        throw new https_1.https_1.HttpsError('unknown', error.message, { code: error.code });
+        throw new https_1.HttpsError('unknown', error.message, { code: error.code });
     }
 });
+
 exports.sendAlertNotification = (0, firestore_1.onDocumentUpdated)("alerts/{alertId}", async (event) => {
     const beforeData = event.data?.before.data();
     const afterData = event.data?.after.data();

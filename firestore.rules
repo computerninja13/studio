@@ -25,6 +25,7 @@ service cloud.firestore {
       allow get, list: if isAuthenticated();
       allow update: if isAuthenticated() && (request.auth.uid == userId || isAdmin());
       allow create: if isAuthenticated() && request.auth.uid == userId;
+      // Allow deletion by admins. Note: the deleteUser Cloud Function bypasses these rules using Admin SDK.
       allow delete: if isAuthenticated() && isAdmin();
     }
     

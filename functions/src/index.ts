@@ -9,7 +9,6 @@ admin.initializeApp();
 
 const db = admin.firestore();
 const messaging = admin.messaging();
-const resend = new Resend(process.env.RESEND_API_KEY);
 
 /**
  * Helper function to check if a user is an admin.
@@ -27,7 +26,7 @@ const isUserAdmin = async (uid: string | undefined): Promise<boolean> => {
 
 /**
  * Securely deletes a user from both Firebase Auth and Firestore.
- * If Auth user is not found, it continues to clean up Firestore.
+ * Gracefully handles cases where the Auth user might already be missing.
  */
 export const deleteUser = onCall({ cors: true }, async (request) => {
     if (!request.auth || !(await isUserAdmin(request.auth.uid))) {
@@ -42,29 +41,30 @@ export const deleteUser = onCall({ cors: true }, async (request) => {
     try {
         logger.log(`Admin ${request.auth.uid} is deleting resident: ${uidToDelete}`);
 
-        // 1. Delete from Firebase Authentication
+        // 1. Attempt to delete from Firebase Authentication
         try {
             await admin.auth().deleteUser(uidToDelete);
             logger.log(`Deleted auth record for: ${uidToDelete}`);
         } catch (authError: any) {
             if (authError.code === 'auth/user-not-found') {
-                logger.log(`Auth user ${uidToDelete} not found, skipping auth deletion and proceeding to database cleanup.`);
+                logger.log(`Auth user ${uidToDelete} not found, proceeding to database cleanup.`);
             } else {
-                logger.error(`Auth deletion failed for ${uidToDelete}, but attempting Firestore cleanup:`, authError);
+                logger.error(`Auth deletion error for ${uidToDelete}:`, authError);
+                // We proceed anyway to clean up database records
             }
         }
         
-        // 2. Delete from collections
+        // 2. Delete from Firestore collections
         const batch = db.batch();
         batch.delete(db.collection('users').doc(uidToDelete));
         batch.delete(db.collection('boardMembers').doc(uidToDelete));
-        batch.delete(db.collection('manualMembers').doc(uidToDelete)); // Just in case it was a manual member
+        batch.delete(db.collection('manualMembers').doc(uidToDelete));
         await batch.commit();
 
         logger.log(`Successfully removed resident ${uidToDelete} from Firestore.`);
         return { success: true, message: `Resident ${uidToDelete} removed.` };
     } catch (error: any) {
-        logger.error(`Failed to delete user ${uidToDelete}:`, error);
+        logger.error(`Critical failure deleting user ${uidToDelete}:`, error);
         throw new HttpsError('internal', error.message || 'An internal error occurred during deletion.');
     }
 });
