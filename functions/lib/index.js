@@ -16,47 +16,54 @@ exports.deleteUser = (0, https_1.onCall)({ region: "us-central1", cors: true }, 
         throw new https_1.HttpsError("unauthenticated", "The function must be called while authenticated.");
     }
     const callerUid = request.auth.uid;
-    const uidToDelete = request.data?.uid;
+    const uidToDelete = (request.data && request.data.uid) ? request.data.uid : null;
     if (!uidToDelete) {
         throw new https_1.HttpsError("invalid-argument", "The function must be called with a 'uid' argument.");
     }
-    logger.info(`Admin ${callerUid} initiated deletion of resident: ${uidToDelete}`);
+    logger.info(`[deleteUser] Start: Admin ${callerUid} initiated deletion of resident: ${uidToDelete}`);
     try {
+        logger.info(`[deleteUser] Verifying admin status for caller: ${callerUid}`);
         const callerDoc = await db.collection("users").doc(callerUid).get();
         if (!callerDoc.exists || callerDoc.data()?.role !== "admin") {
-            logger.warn(`Unauthorized attempt to delete user by: ${callerUid}`);
+            logger.warn(`[deleteUser] Unauthorized attempt by: ${callerUid}`);
             throw new https_1.HttpsError("permission-denied", "Only administrators can perform this action.");
         }
+        logger.info(`[deleteUser] Admin verified.`);
         let authDeleted = false;
+        let authErrorMessage = null;
         try {
+            logger.info(`[deleteUser] Attempting Firebase Auth deletion for: ${uidToDelete}`);
             await admin.auth().deleteUser(uidToDelete);
             authDeleted = true;
-            logger.info(`Successfully deleted Auth record for UID: ${uidToDelete}`);
+            logger.info(`[deleteUser] Auth record deleted successfully.`);
         }
         catch (authError) {
+            authErrorMessage = authError.message || String(authError);
             if (authError.code === "auth/user-not-found") {
-                logger.info(`Auth record for ${uidToDelete} already missing. Skipping.`);
+                logger.info(`[deleteUser] Auth record for ${uidToDelete} already missing. Skipping.`);
+                authDeleted = true;
             }
             else {
-                logger.error(`Backend Permission Issue: Failed to delete Auth record for ${uidToDelete}. Proceeding with DB cleanup.`, authError);
+                logger.error(`[deleteUser] Auth Deletion FAILED. Error: ${authErrorMessage}`);
             }
         }
+        logger.info(`[deleteUser] Executing Firestore cleanup batch for: ${uidToDelete}`);
         const batch = db.batch();
         batch.delete(db.collection("users").doc(uidToDelete));
         batch.delete(db.collection("boardMembers").doc(uidToDelete));
         batch.delete(db.collection("manualMembers").doc(uidToDelete));
         await batch.commit();
-        logger.info(`Database records for ${uidToDelete} successfully removed.`);
+        logger.info(`[deleteUser] Firestore records removed successfully.`);
         return {
             success: true,
             authDeleted,
             message: authDeleted
                 ? "Resident and login account successfully removed."
-                : "Resident removed from directory. Login account removal failed (manual cleanup in Firebase Console may be required)."
+                : "Resident removed from directory. (Note: Login removal failed on server: " + authErrorMessage + ")"
         };
     }
     catch (error) {
-        logger.error(`Critical failure in deleteUser for ${uidToDelete}:`, error);
+        logger.error(`[deleteUser] CRITICAL FAILURE for ${uidToDelete}:`, error);
         if (error instanceof https_1.HttpsError)
             throw error;
         throw new https_1.HttpsError("internal", error.message || "An unexpected server error occurred.");
