@@ -51,19 +51,17 @@ export const deleteUser = onCall({ cors: true }, async (request) => {
         logger.log(`Admin ${request.auth.uid} is deleting resident: ${uidToDelete}`);
 
         // 3. Attempt to delete from Firebase Authentication
-        // We do this in a try-catch to handle the "Yahoo" duplicate/ghost account scenario
+        // We handle this gracefully if the user is already gone from Auth (ghost account cleanup)
         try {
             await admin.auth().deleteUser(uidToDelete);
             logger.log(`Successfully deleted auth record for: ${uidToDelete}`);
         } catch (authError: any) {
-            // If the user isn't in Auth, we don't want the whole function to crash.
-            // We log it and proceed to clean up the database records.
             if (authError.code === 'auth/user-not-found') {
                 logger.log(`Auth record for ${uidToDelete} not found. Proceeding to database cleanup.`);
             } else {
                 logger.error(`Unexpected error deleting auth user ${uidToDelete}:`, authError);
-                // For other errors (like network), we return a failure instead of crashing
-                return { success: false, message: `Failed to delete auth record: ${authError.message}` };
+                // We return a failure object instead of crashing to give UI better context
+                return { success: false, message: `Auth removal failed: ${authError.message}` };
             }
         }
         
