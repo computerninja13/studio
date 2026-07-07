@@ -304,7 +304,7 @@ function DirectoryPageContents() {
 
         try {
             if (isManualMember) {
-                // Direct Firestore deletion for manual members
+                // Direct Firestore deletion for manual members - this relies on Security Rules
                 const docRef = doc(firestore, 'manualMembers', userToDelete.id);
                 await deleteDoc(docRef);
                 toast({
@@ -340,7 +340,7 @@ function DirectoryPageContents() {
             
             let message = "An unexpected error occurred.";
             if (error.code === 'permission-denied' || error.code === 'functions/permission-denied') {
-                message = "Permission Denied: Admin access required.";
+                message = "Permission Denied: Admin access required or security rules blocking request.";
             } else if (error.code === 'internal' || error.code === 'functions/internal') {
                 // We show the message from the backend if it exists
                 message = error.message || "Backend Error: The removal request failed on the server. Please try again.";

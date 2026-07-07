@@ -17,8 +17,9 @@ exports.deleteUser = (0, https_1.onCall)({ region: "us-central1", cors: true }, 
         throw new https_1.HttpsError("unauthenticated", "The function must be called while authenticated.");
     }
     const callerUid = request.auth.uid;
-    const uidToDelete = request.data.uid;
-    logger.log(`Admin ${callerUid} initiated deletion of resident: ${uidToDelete}`);
+    const data = request.data || {};
+    const uidToDelete = data.uid;
+    logger.info(`Admin ${callerUid} initiated deletion of resident: ${uidToDelete}`);
     try {
         const callerDoc = await db.collection("users").doc(callerUid).get();
         const callerData = callerDoc.data();
@@ -27,15 +28,15 @@ exports.deleteUser = (0, https_1.onCall)({ region: "us-central1", cors: true }, 
             throw new https_1.HttpsError("permission-denied", "Only administrators can perform this action.");
         }
         if (!uidToDelete || typeof uidToDelete !== "string") {
-            throw new https_1.HttpsError("invalid-argument", 'A valid "uid" string must be provided.');
+            throw new https_1.HttpsError("invalid-argument", "A valid 'uid' string must be provided.");
         }
         try {
             await admin.auth().deleteUser(uidToDelete);
-            logger.log(`Deleted auth record for UID: ${uidToDelete}`);
+            logger.info(`Deleted auth record for UID: ${uidToDelete}`);
         }
         catch (authError) {
             if (authError.code === "auth/user-not-found") {
-                logger.log(`Auth record for ${uidToDelete} not found. Proceeding with database cleanup.`);
+                logger.info(`Auth record for ${uidToDelete} not found. Proceeding with database cleanup.`);
             }
             else {
                 logger.error(`Error deleting auth user ${uidToDelete}:`, authError);
@@ -46,10 +47,10 @@ exports.deleteUser = (0, https_1.onCall)({ region: "us-central1", cors: true }, 
         batch.delete(db.collection("boardMembers").doc(uidToDelete));
         batch.delete(db.collection("manualMembers").doc(uidToDelete));
         await batch.commit();
-        logger.log(`Database records for ${uidToDelete} successfully removed.`);
+        logger.info(`Database records for ${uidToDelete} successfully removed.`);
         return {
             success: true,
-            message: `Resident ${uidToDelete} has been successfully removed from the directory.`
+            message: `Resident has been successfully removed from the directory.`
         };
     }
     catch (error) {

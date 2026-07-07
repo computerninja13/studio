@@ -22,9 +22,10 @@ export const deleteUser = onCall({ region: "us-central1", cors: true }, async (r
   }
 
   const callerUid = request.auth.uid;
-  const uidToDelete = request.data.uid;
+  const data = request.data || {};
+  const uidToDelete = data.uid;
 
-  logger.log(`Admin ${callerUid} initiated deletion of resident: ${uidToDelete}`);
+  logger.info(`Admin ${callerUid} initiated deletion of resident: ${uidToDelete}`);
 
   try {
     // 2. Verify Authorization (Admin Check)
@@ -37,47 +38,41 @@ export const deleteUser = onCall({ region: "us-central1", cors: true }, async (r
     }
 
     if (!uidToDelete || typeof uidToDelete !== "string") {
-      throw new HttpsError("invalid-argument", 'A valid "uid" string must be provided.');
+      throw new HttpsError("invalid-argument", "A valid 'uid' string must be provided.");
     }
 
     // 3. Delete from Firebase Authentication
     // We handle the "not-found" case gracefully to allow database cleanup of ghost accounts.
     try {
       await admin.auth().deleteUser(uidToDelete);
-      logger.log(`Deleted auth record for UID: ${uidToDelete}`);
+      logger.info(`Deleted auth record for UID: ${uidToDelete}`);
     } catch (authError: any) {
       if (authError.code === "auth/user-not-found") {
-        logger.log(`Auth record for ${uidToDelete} not found. Proceeding with database cleanup.`);
+        logger.info(`Auth record for ${uidToDelete} not found. Proceeding with database cleanup.`);
       } else {
         logger.error(`Error deleting auth user ${uidToDelete}:`, authError);
-        // We don't throw here so we can still attempt to clean up the Firestore records
       }
     }
 
     // 4. Delete from all database collections (Batch Write)
     const batch = db.batch();
     
-    // Root resident document
+    // Cleanup all possible locations
     batch.delete(db.collection("users").doc(uidToDelete));
-    
-    // Board member record
     batch.delete(db.collection("boardMembers").doc(uidToDelete));
-    
-    // Manual member record (in case it was linked or a duplicate)
     batch.delete(db.collection("manualMembers").doc(uidToDelete));
 
     await batch.commit();
-    logger.log(`Database records for ${uidToDelete} successfully removed.`);
+    logger.info(`Database records for ${uidToDelete} successfully removed.`);
 
     return { 
       success: true, 
-      message: `Resident ${uidToDelete} has been successfully removed from the directory.` 
+      message: `Resident has been successfully removed from the directory.` 
     };
 
   } catch (error: any) {
     logger.error(`Critical failure in deleteUser for ${uidToDelete}:`, error);
     
-    // Ensure we return a structured HttpsError
     if (error instanceof HttpsError) {
       throw error;
     }

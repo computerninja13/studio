@@ -8,16 +8,18 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Simplified admin check to prevent internal timeouts or recursion issues.
-    // We check the 'users' collection directly using the request's UID.
+    // Robust admin check: verifies the user exists and has the admin role.
+    // Using exists() prevents 'internal' rule errors if the doc is missing.
     function isAdmin() {
       return isAuthenticated() && 
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
     // Check for approved status
     function isApproved() {
       return isAuthenticated() && 
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.approved == true;
     }
 
