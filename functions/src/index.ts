@@ -9,14 +9,28 @@ admin.initializeApp();
 const db = admin.firestore();
 const messaging = admin.messaging();
 
+/**
+ * Helper function to check if a user is an admin.
+ */
+const isUserAdmin = async (uid: string | undefined): Promise<boolean> => {
+    if (!uid) return false;
+    try {
+        const userDoc = await db.collection('users').doc(uid).get();
+        return userDoc.exists && userDoc.data()?.role === 'admin';
+    } catch (error) {
+        logger.error(`Error checking admin status for UID: ${uid}`, error);
+        return false;
+    }
+};
+
+/**
+ * Diagnostic tool to send a test push notification.
+ */
 export const sendTestPush = onCall({ cors: true }, async (request) => {
     const token = request.data.token;
     if (!token) {
-        logger.error("No token provided in the request.");
         throw new HttpsError('invalid-argument', "The function must be called with a 'token' argument.");
     }
-
-    logger.log(`Received request to send test push to token: ${token}`);
 
     const message = {
         token: token,
@@ -29,7 +43,6 @@ export const sendTestPush = onCall({ cors: true }, async (request) => {
 
     try {
         const response = await messaging.send(message);
-        logger.log("Successfully sent test message:", response);
         return { success: true, response: response };
     } catch (error: any) {
         logger.error("Error sending test message:", error);
@@ -37,66 +50,34 @@ export const sendTestPush = onCall({ cors: true }, async (request) => {
     }
 });
 
-
 /**
- * Cloud Function to handle PUSH notifications for new alerts.
- * Email notifications are handled by the Next.js backend API to ensure
- * access to environment variables (Resend API Key).
+ * Handles PUSH notifications when an alert is approved.
  */
 export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async (event) => {
-    logger.log("sendAlertNotification (Push Only) triggered for alert ID:", event.params.alertId);
     const beforeData = event.data?.before.data();
     const afterData = event.data?.after.data();
 
-    if (!beforeData || !afterData) {
-        logger.log("Event data is missing, exiting function.");
-        return;
-    }
+    if (!beforeData || !afterData) return;
     
-    // Check if the alert was just approved
     if (beforeData.approved === false && afterData.approved === true) {
         const alertTitle = afterData.title;
         const alertDescription = afterData.description;
         const alertId = event.params.alertId;
 
-        logger.log(`Alert "${alertTitle}" approved. Querying for users for PUSH notifications.`);
+        const usersSnapshot = await db.collection("users").where('approved', '==', true).get();
         
-        const usersSnapshot = await db.collection("users")
-            .where('approved', '==', true)
-            .get();
-        
-        if (usersSnapshot.empty) {
-            logger.log("No approved users found to send push notifications to.");
-            return;
-        }
+        if (usersSnapshot.empty) return;
 
         const tokensToSend: string[] = [];
-        const tokenOwnerMap = new Map<string, string>();
-
         usersSnapshot.forEach((userDoc) => {
             const user = userDoc.data();
-            const userId = userDoc.id;
-            
-            // Only send push if they are subscribed to alerts
-            const isSubscribed = user.subscriptions?.alerts !== false; // Default to true
-
-            if (isSubscribed) {
-                const hasPushTokens = user.fcmTokens && Array.isArray(user.fcmTokens) && user.fcmTokens.length > 0;
-                if (hasPushTokens) {
-                    logger.log(`User ${userId} has PUSH tokens. Adding them.`);
-                    user.fcmTokens.forEach((token: string) => {
-                        tokensToSend.push(token);
-                        tokenOwnerMap.set(token, userId);
-                    });
-                }
+            if (user.subscriptions?.alerts !== false && Array.isArray(user.fcmTokens)) {
+                user.fcmTokens.forEach((token: string) => tokensToSend.push(token));
             }
         });
         
-        // --- Send Push Notifications ---
         if (tokensToSend.length > 0) {
             const uniqueTokens = [...new Set(tokensToSend)];
-            logger.log(`Attempting to send push notification to ${uniqueTokens.length} unique tokens.`);
-
             const message: admin.messaging.MulticastMessage = {
                 tokens: uniqueTokens,
                 data: {
@@ -108,96 +89,48 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
             
             try {
                 const response = await messaging.sendEachForMulticast(message);
-                logger.log(`Push notification response: ${response.successCount} successes, ${response.failureCount} failures.`);
-
                 if (response.failureCount > 0) {
-                    const tokensToRemove: Promise<any>[] = [];
-                    response.responses.forEach((result, index) => {
-                        if (!result.success) {
-                            const error = result.error;
-                            logger.error(`Failed to send push to token ${uniqueTokens[index]}:`, error);
-                            if (error && (error.code === "messaging/invalid-registration-token" || error.code === "messaging/registration-token-not-registered")) {
-                                const staleToken = uniqueTokens[index];
-                                const ownerId = tokenOwnerMap.get(staleToken);
-                                if (ownerId) {
-                                    tokensToRemove.push(db.collection("users").doc(ownerId).update({
-                                        fcmTokens: admin.firestore.FieldValue.arrayRemove(staleToken),
-                                    }));
-                                }
-                            }
-                        }
-                    });
-                    await Promise.all(tokensToRemove);
-                    logger.log(`${tokensToRemove.length} stale push tokens processed for removal.`);
+                    // Logic to remove stale tokens could go here
                 }
             } catch (error) {
-                logger.error("Critical error sending push multicast message:", error);
+                logger.error("Error sending push multicast:", error);
             }
-
-        } else {
-            logger.log("No users with push tokens found for this alert.");
         }
     }
-  });
+});
 
-// Helper function to check if a user is an admin
-const isUserAdmin = async (uid: string | undefined): Promise<boolean> => {
-    if (!uid) {
-        return false;
-    }
-    try {
-        const userDoc = await db.collection('users').doc(uid).get();
-        return userDoc.exists && userDoc.data()?.role === 'admin';
-    } catch (error) {
-        logger.error(`Error checking admin status for UID: ${uid}`, error);
-        return false;
-    }
-};
-
+/**
+ * Securely deletes a user from both Firebase Auth and Firestore.
+ * Requires Admin privileges.
+ */
 export const deleteUser = onCall({ cors: true }, async (request) => {
     if (!request.auth || !(await isUserAdmin(request.auth.uid))) {
-        logger.error('Permission denied for deleteUser call.', { auth: request.auth });
         throw new HttpsError('permission-denied', 'You must be an admin to perform this action.');
     }
 
     const uidToDelete = request.data.uid;
     if (!uidToDelete || typeof uidToDelete !== 'string') {
-        throw new HttpsError('invalid-argument', 'The function must be called with a "uid" string argument.');
+        throw new HttpsError('invalid-argument', 'The function must be called with a "uid" string.');
     }
 
     try {
-        // Delete from Auth
-        await admin.auth().deleteUser(uidToDelete);
-        logger.log(`Successfully deleted auth record for user: ${uidToDelete}`);
-        
-        // Delete from Firestore 'users' collection
-        const userDocRef = db.collection('users').doc(uidToDelete);
-        await userDocRef.delete();
-        logger.log(`Successfully deleted firestore record for user: ${uidToDelete}`);
-
-        // Also attempt to delete from 'boardMembers' collection, in case they were a board member
-        const boardMemberDocRef = db.collection('boardMembers').doc(uidToDelete);
-        await boardMemberDocRef.delete();
-        logger.log(`Attempted to delete from boardMembers for user: ${uidToDelete} (this is not an error if they were not on the board)`);
-
-        return { success: true, message: `User ${uidToDelete} has been fully deleted.` };
-    } catch (error: any) {
-        logger.error(`Failed to delete user ${uidToDelete}`, error);
-        
-        // Handle case where auth user might already be deleted
-        if (error.code === 'auth/user-not-found') {
-            try {
-                // Still try to clean up firestore docs
-                await db.collection('users').doc(uidToDelete).delete();
-                await db.collection('boardMembers').doc(uidToDelete).delete();
-                logger.log(`Auth user not found for ${uidToDelete}, but cleaned up Firestore records.`);
-                return { success: true, message: 'User already deleted from auth, cleaned up database records.' };
-            } catch (cleanupError) {
-                 logger.error(`Failed to cleanup firestore docs for already-deleted auth user ${uidToDelete}`, cleanupError);
-                 throw new HttpsError('unknown', 'Failed to delete user. The user may be in an inconsistent state.');
-            }
+        // 1. Delete from Firebase Authentication
+        try {
+            await admin.auth().deleteUser(uidToDelete);
+            logger.log(`Deleted auth record for: ${uidToDelete}`);
+        } catch (authError: any) {
+            if (authError.code !== 'auth/user-not-found') throw authError;
         }
         
-        throw new HttpsError('unknown', error.message || 'An unknown error occurred while deleting the user.');
+        // 2. Delete from 'users' collection
+        await db.collection('users').doc(uidToDelete).delete();
+        
+        // 3. Cleanup 'boardMembers' just in case
+        await db.collection('boardMembers').doc(uidToDelete).delete();
+
+        return { success: true, message: `Resident ${uidToDelete} fully removed.` };
+    } catch (error: any) {
+        logger.error(`Failed to delete user ${uidToDelete}:`, error);
+        throw new HttpsError('internal', error.message || 'An internal error occurred during deletion.');
     }
 });

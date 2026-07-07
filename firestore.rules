@@ -4,99 +4,67 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // Helper functions for checking access
     function isApproved() {
-      let userDocPath = /databases/$(database)/documents/users/$(request.auth.uid);
-      return exists(userDocPath) && get(userDocPath).data.approved == true;
+      let userDoc = get(/databases/$(database)/documents/users/$(request.auth.uid));
+      return userDoc != null && userDoc.data.approved == true;
     }
 
     function isAdmin() {
-      let userDocPath = /databases/$(database)/documents/users/$(request.auth.uid);
-      return exists(userDocPath) && get(userDocPath).data.role == 'admin';
+      let userDoc = get(/databases/$(database)/documents/users/$(request.auth.uid));
+      return userDoc != null && userDoc.data.role == 'admin';
     }
 
     match /users/{userId} {
-      // Allow authenticated users to read user profiles for directory and cross-service rules.
       allow get, list: if request.auth != null;
-
-      // A user can update their own profile, or an admin can update any profile.
       allow update: if request.auth != null && (request.auth.uid == userId || isAdmin());
-
-      // A user can create their own user document during signup.
       allow create: if request.auth != null && request.auth.uid == userId;
-
-      // Only an admin can delete a user.
       allow delete: if request.auth != null && isAdmin();
     }
     
     match /manualMembers/{memberId} {
-      // Allow any signed-in user to read the list to check for an existing email during signup.
       allow read: if request.auth != null;
-      // Only admins can write manual members.
       allow write: if request.auth != null && isAdmin();
     }
 
     match /addresses/{addressId} {
-      // Any signed-in user can read the list of valid addresses for the signup form.
       allow read: if request.auth != null;
-      // Only admins can manage the list of valid addresses.
       allow write: if request.auth != null && isAdmin();
     }
 
     match /events/{eventId} {
-      // Approved users or admins can read events.
       allow read: if request.auth != null && (isApproved() || isAdmin());
-      // Only admins can write events.
       allow write: if request.auth != null && isAdmin();
     }
 
     match /newsletters/{newsletterId} {
-      // Approved users or admins can read newsletters.
       allow read: if request.auth != null && (isApproved() || isAdmin());
-      // Only admins can write newsletters.
       allow write: if request.auth != null && isAdmin();
     }
 
     match /rules/{ruleId} {
-      // Approved users or admins can read rules.
       allow read: if request.auth != null && (isApproved() || isAdmin());
-      // Only admins can write rules.
       allow write: if request.auth != null && isAdmin();
     }
 
     match /boardMembers/{memberId} {
-      // Approved users or admins can read board member info.
       allow read: if request.auth != null && (isApproved() || isAdmin());
-      // Only admins can write board member info.
       allow write: if request.auth != null && isAdmin();
     }
 
     match /alerts/{alertId} {
-      // Approved users or admins can read alerts.
       allow read: if request.auth != null && (isApproved() || isAdmin());
-
-      // Only an admin can create an official neighborhood alert.
-      allow create: if request.auth != null && isAdmin();
-
-      // An admin can update an alert (e.g., to approve it).
-      allow update: if request.auth != null && isAdmin();
-        
-      // An admin can delete an alert.
-      allow delete: if request.auth != null && isAdmin();
+      allow create, update, delete: if request.auth != null && isAdmin();
     }
 
     match /legacyDocuments/{documentId} {
-      // Approved users can view the archive structure.
       allow read: if request.auth != null && (isApproved() || isAdmin());
-      // Only admins can manage the archive.
       allow write: if request.auth != null && isAdmin();
     }
 
     match /client_errors/{errorId} {
-      // Any authenticated user can create an error log entry.
       allow create: if request.auth != null;
-      // Only admins can read the error logs.
       allow read: if request.auth != null && isAdmin();
-      // Logs should be immutable from the client.
       allow update, delete: if false;
     }
   }

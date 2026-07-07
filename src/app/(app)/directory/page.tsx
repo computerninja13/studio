@@ -176,6 +176,7 @@ function DirectoryPageContents() {
     const [selectedHousehold, setSelectedHousehold] = useState<(User | ManualMember)[] | null>(null);
     const [residentToManage, setResidentToManage] = useState<(User | ManualMember) | null>(null);
     const [userToDelete, setUserToDelete] = useState<(User | ManualMember) | null>(null);
+    const [isDeleting, setIsDeleting] = useState(false);
     const [isAddMemberDialogOpen, setIsAddMemberDialogOpen] = useState(false);
     const [selectedImage, setSelectedImage] = useState<string | null>(null);
     
@@ -296,6 +297,7 @@ function DirectoryPageContents() {
     const confirmDelete = async () => {
         if (!userToDelete || !firestore || !functions) return;
         
+        setIsDeleting(true);
         const isManualMember = userToDelete.providerId === 'manual';
 
         try {
@@ -309,7 +311,12 @@ function DirectoryPageContents() {
                 });
             } else {
                 const deleteUserFunction = httpsCallable(functions, 'deleteUser');
-                await deleteUserFunction({ uid: userToDelete.id });
+                const result = await deleteUserFunction({ uid: userToDelete.id });
+                
+                if (!(result.data as any).success) {
+                    throw new Error((result.data as any).message || "The deletion function returned an error.");
+                }
+
                 toast({
                     title: "User Deleted",
                     description: `${userToDelete.name} and their login account have been permanently deleted.`,
@@ -320,16 +327,17 @@ function DirectoryPageContents() {
             if (selectedHousehold) {
                 setSelectedHousehold(prev => prev ? prev.filter(r => r.id !== userToDelete.id) : null);
             }
+            setUserToDelete(null);
 
         } catch (error: any) {
             console.error("Error deleting resident:", error);
             toast({
                 title: "Deletion Failed",
-                description: error.message || "Could not remove the resident.",
+                description: error.message || "An unexpected error occurred. Please try again.",
                 variant: "destructive"
             });
         } finally {
-            setUserToDelete(null);
+            setIsDeleting(false);
         }
     };
     
@@ -463,24 +471,23 @@ function DirectoryPageContents() {
                 onOpenChange={setIsAddMemberDialogOpen}
                 addresses={addresses}
              />
-            {userToDelete && (
-                <AlertDialog open={!!userToDelete} onOpenChange={(open) => !open && setUserToDelete(null)}>
-                    <AlertDialogContent>
-                        <AlertDialogHeader>
-                            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                            <AlertDialogDescription>
-                                This will permanently delete the resident <span className="font-bold">{userToDelete.name}</span>. This action cannot be undone.
-                            </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                            <AlertDialogCancel onClick={() => setUserToDelete(null)}>Cancel</AlertDialogCancel>
-                            <AlertDialogAction onClick={confirmDelete}>
-                                Continue
-                            </AlertDialogAction>
-                        </AlertDialogFooter>
-                    </AlertDialogContent>
-                </AlertDialog>
-            )}
+            <AlertDialog open={!!userToDelete} onOpenChange={(open) => !open && !isDeleting && setUserToDelete(null)}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This will permanently delete the resident <span className="font-bold">{userToDelete?.name}</span>. This action cannot be undone and will also remove their login access.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel disabled={isDeleting} onClick={() => setUserToDelete(null)}>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={confirmDelete} disabled={isDeleting} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                            {isDeleting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                            {isDeleting ? 'Removing...' : 'Continue'}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
              <Dialog open={!!selectedImage} onOpenChange={() => setSelectedImage(null)}>
                 <DialogContent className="p-0 bg-transparent border-0 w-auto h-auto max-w-[90vw] max-h-[90vh]">
                     <DialogHeader className="sr-only">
