@@ -18,23 +18,24 @@ exports.deleteUser = (0, https_1.onCall)({ region: "us-central1", cors: true }, 
     }
     const callerUid = request.auth.uid;
     const uidToDelete = request.data.uid;
-    logger.log(`Admin ${callerUid} requested deletion of resident: ${uidToDelete}`);
+    logger.log(`Admin ${callerUid} initiated deletion of resident: ${uidToDelete}`);
     try {
         const callerDoc = await db.collection("users").doc(callerUid).get();
-        if (!callerDoc.exists || callerDoc.data()?.role !== "admin") {
+        const callerData = callerDoc.data();
+        if (!callerDoc.exists || callerData?.role !== "admin") {
             logger.warn(`Unauthorized attempt to delete user by: ${callerUid}`);
-            throw new https_1.HttpsError("permission-denied", "Only administrators can delete residents.");
+            throw new https_1.HttpsError("permission-denied", "Only administrators can perform this action.");
         }
         if (!uidToDelete || typeof uidToDelete !== "string") {
             throw new https_1.HttpsError("invalid-argument", 'A valid "uid" string must be provided.');
         }
         try {
             await admin.auth().deleteUser(uidToDelete);
-            logger.log(`Deleted auth record for: ${uidToDelete}`);
+            logger.log(`Deleted auth record for UID: ${uidToDelete}`);
         }
         catch (authError) {
             if (authError.code === "auth/user-not-found") {
-                logger.log(`Auth record for ${uidToDelete} not found. Skipping auth deletion.`);
+                logger.log(`Auth record for ${uidToDelete} not found. Proceeding with database cleanup.`);
             }
             else {
                 logger.error(`Error deleting auth user ${uidToDelete}:`, authError);
@@ -46,13 +47,17 @@ exports.deleteUser = (0, https_1.onCall)({ region: "us-central1", cors: true }, 
         batch.delete(db.collection("manualMembers").doc(uidToDelete));
         await batch.commit();
         logger.log(`Database records for ${uidToDelete} successfully removed.`);
-        return { success: true, message: `Resident ${uidToDelete} has been removed.` };
+        return {
+            success: true,
+            message: `Resident ${uidToDelete} has been successfully removed from the directory.`
+        };
     }
     catch (error) {
         logger.error(`Critical failure in deleteUser for ${uidToDelete}:`, error);
-        if (error instanceof https_1.HttpsError)
+        if (error instanceof https_1.HttpsError) {
             throw error;
-        throw new https_1.HttpsError("internal", error.message || "An internal error occurred during deletion.");
+        }
+        throw new https_1.HttpsError("internal", error.message || "An unexpected server error occurred during deletion.");
     }
 });
 

@@ -14,7 +14,6 @@ const messaging = admin.messaging();
 /**
  * Securely deletes a user from both Firebase Auth and Firestore.
  * This is an administrative function.
- * We explicitly set the region to us-central1.
  */
 export const deleteUser = onCall({ region: "us-central1", cors: true }, async (request) => {
   // 1. Verify Authentication
@@ -25,14 +24,16 @@ export const deleteUser = onCall({ region: "us-central1", cors: true }, async (r
   const callerUid = request.auth.uid;
   const uidToDelete = request.data.uid;
 
-  logger.log(`Admin ${callerUid} requested deletion of resident: ${uidToDelete}`);
+  logger.log(`Admin ${callerUid} initiated deletion of resident: ${uidToDelete}`);
 
   try {
     // 2. Verify Authorization (Admin Check)
     const callerDoc = await db.collection("users").doc(callerUid).get();
-    if (!callerDoc.exists || callerDoc.data()?.role !== "admin") {
+    const callerData = callerDoc.data();
+    
+    if (!callerDoc.exists || callerData?.role !== "admin") {
       logger.warn(`Unauthorized attempt to delete user by: ${callerUid}`);
-      throw new HttpsError("permission-denied", "Only administrators can delete residents.");
+      throw new HttpsError("permission-denied", "Only administrators can perform this action.");
     }
 
     if (!uidToDelete || typeof uidToDelete !== "string") {
@@ -40,33 +41,48 @@ export const deleteUser = onCall({ region: "us-central1", cors: true }, async (r
     }
 
     // 3. Delete from Firebase Authentication
-    // We catch errors here because the user might only exist in Firestore (ghost account)
+    // We handle the "not-found" case gracefully to allow database cleanup of ghost accounts.
     try {
       await admin.auth().deleteUser(uidToDelete);
-      logger.log(`Deleted auth record for: ${uidToDelete}`);
+      logger.log(`Deleted auth record for UID: ${uidToDelete}`);
     } catch (authError: any) {
       if (authError.code === "auth/user-not-found") {
-        logger.log(`Auth record for ${uidToDelete} not found. Skipping auth deletion.`);
+        logger.log(`Auth record for ${uidToDelete} not found. Proceeding with database cleanup.`);
       } else {
         logger.error(`Error deleting auth user ${uidToDelete}:`, authError);
+        // We don't throw here so we can still attempt to clean up the Firestore records
       }
     }
 
     // 4. Delete from all database collections (Batch Write)
     const batch = db.batch();
+    
+    // Root resident document
     batch.delete(db.collection("users").doc(uidToDelete));
+    
+    // Board member record
     batch.delete(db.collection("boardMembers").doc(uidToDelete));
+    
+    // Manual member record (in case it was linked or a duplicate)
     batch.delete(db.collection("manualMembers").doc(uidToDelete));
 
     await batch.commit();
     logger.log(`Database records for ${uidToDelete} successfully removed.`);
 
-    return { success: true, message: `Resident ${uidToDelete} has been removed.` };
+    return { 
+      success: true, 
+      message: `Resident ${uidToDelete} has been successfully removed from the directory.` 
+    };
+
   } catch (error: any) {
     logger.error(`Critical failure in deleteUser for ${uidToDelete}:`, error);
-    // Ensure we send back a structured error
-    if (error instanceof HttpsError) throw error;
-    throw new HttpsError("internal", error.message || "An internal error occurred during deletion.");
+    
+    // Ensure we return a structured HttpsError
+    if (error instanceof HttpsError) {
+      throw error;
+    }
+    
+    throw new HttpsError("internal", error.message || "An unexpected server error occurred during deletion.");
   }
 });
 

@@ -324,7 +324,7 @@ function DirectoryPageContents() {
 
                 toast({
                     title: "User Deleted",
-                    description: `${userToDelete.name} has been permanently removed.`,
+                    description: responseData.message || `${userToDelete.name} has been permanently removed.`,
                     variant: "destructive"
                 });
             }
@@ -336,13 +336,14 @@ function DirectoryPageContents() {
             setUserToDelete(null);
 
         } catch (error: any) {
-            console.error("Deletion full error object:", error);
+            console.error("Deletion Error Context:", error);
             
             let message = "An unexpected error occurred.";
             if (error.code === 'permission-denied' || error.code === 'functions/permission-denied') {
                 message = "Permission Denied: Admin access required.";
             } else if (error.code === 'internal' || error.code === 'functions/internal') {
-                message = "Backend Error: The removal request failed on the server. Please try again.";
+                // We show the message from the backend if it exists
+                message = error.message || "Backend Error: The removal request failed on the server. Please try again.";
             } else if (error.message) {
                 message = error.message;
             }

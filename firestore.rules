@@ -8,24 +8,26 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Simplified admin check to prevent internal timeouts or recursion issues
+    // Simplified admin check to prevent internal timeouts or recursion issues.
+    // We check the 'users' collection directly using the request's UID.
     function isAdmin() {
       return isAuthenticated() && 
-             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
     // Check for approved status
     function isApproved() {
       return isAuthenticated() && 
-             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.approved == true;
     }
 
     match /users/{userId} {
       allow get, list: if isAuthenticated();
+      // Allow updates to own profile or by an admin
       allow update: if isAuthenticated() && (request.auth.uid == userId || isAdmin());
+      // Allow creation of own profile during signup
       allow create: if isAuthenticated() && request.auth.uid == userId;
+      // Admins can delete users
       allow delete: if isAuthenticated() && isAdmin();
     }
     
