@@ -47,11 +47,11 @@ exports.deleteUser = (0, https_1.onCall)({ cors: true }, async (request) => {
         }
         catch (authError) {
             if (authError.code === 'auth/user-not-found') {
-                logger.log(`Auth user ${uidToDelete} not found. Proceeding to database cleanup.`);
+                logger.log(`Auth record for ${uidToDelete} not found. Proceeding to database cleanup.`);
             }
             else {
                 logger.error(`Unexpected error deleting auth user ${uidToDelete}:`, authError);
-                throw new https_1.HttpsError('internal', `Failed to delete authentication record: ${authError.message}`);
+                return { success: false, message: `Failed to delete auth record: ${authError.message}` };
             }
         }
         const batch = db.batch();
@@ -64,7 +64,7 @@ exports.deleteUser = (0, https_1.onCall)({ cors: true }, async (request) => {
     }
     catch (error) {
         logger.error(`Critical failure in deleteUser for ${uidToDelete}:`, error);
-        throw new https_1.HttpsError('internal', error.message || 'An internal error occurred during deletion.');
+        return { success: false, message: error.message || 'An internal error occurred during deletion.' };
     }
 });
 

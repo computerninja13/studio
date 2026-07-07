@@ -9,12 +9,13 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // A simpler, more robust admin check for rules
+    // Direct check for admin role to avoid nested function calls
     function isAdmin() {
       return isAuthenticated() && 
              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
+    // Direct check for approved status
     function isApproved() {
       return isAuthenticated() && 
              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.approved == true;
@@ -22,6 +23,7 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow get, list: if isAuthenticated();
+      // Allow self-updates or admin updates
       allow update: if isAuthenticated() && (request.auth.uid == userId || isAdmin());
       allow create: if isAuthenticated() && request.auth.uid == userId;
       allow delete: if isAuthenticated() && isAdmin();

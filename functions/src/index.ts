@@ -51,22 +51,23 @@ export const deleteUser = onCall({ cors: true }, async (request) => {
         logger.log(`Admin ${request.auth.uid} is deleting resident: ${uidToDelete}`);
 
         // 3. Attempt to delete from Firebase Authentication
+        // We do this in a try-catch to handle the "Yahoo" duplicate/ghost account scenario
         try {
             await admin.auth().deleteUser(uidToDelete);
             logger.log(`Successfully deleted auth record for: ${uidToDelete}`);
         } catch (authError: any) {
-            // If the user isn't in Auth, we don't want to crash. 
-            // We just log it and proceed to clean up the database.
+            // If the user isn't in Auth, we don't want the whole function to crash.
+            // We log it and proceed to clean up the database records.
             if (authError.code === 'auth/user-not-found') {
-                logger.log(`Auth user ${uidToDelete} not found. Proceeding to database cleanup.`);
+                logger.log(`Auth record for ${uidToDelete} not found. Proceeding to database cleanup.`);
             } else {
                 logger.error(`Unexpected error deleting auth user ${uidToDelete}:`, authError);
-                // We stop here if it's a real error (like network failure)
-                throw new HttpsError('internal', `Failed to delete authentication record: ${authError.message}`);
+                // For other errors (like network), we return a failure instead of crashing
+                return { success: false, message: `Failed to delete auth record: ${authError.message}` };
             }
         }
         
-        // 4. Delete from Firestore collections
+        // 4. Delete from all potential database collections
         const batch = db.batch();
         batch.delete(db.collection('users').doc(uidToDelete));
         batch.delete(db.collection('boardMembers').doc(uidToDelete));
@@ -78,7 +79,7 @@ export const deleteUser = onCall({ cors: true }, async (request) => {
         return { success: true, message: `Resident ${uidToDelete} has been fully removed.` };
     } catch (error: any) {
         logger.error(`Critical failure in deleteUser for ${uidToDelete}:`, error);
-        throw new HttpsError('internal', error.message || 'An internal error occurred during deletion.');
+        return { success: false, message: error.message || 'An internal error occurred during deletion.' };
     }
 });
 

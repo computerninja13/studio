@@ -181,7 +181,8 @@ function DirectoryPageContents() {
     const [selectedImage, setSelectedImage] = useState<string | null>(null);
     
     const { firestore, firebaseApp } = useFirebase();
-    const functions = useMemo(() => firebaseApp ? getFunctions(firebaseApp) : null, [firebaseApp]);
+    // Use the explicit region to ensure the function call is routed correctly
+    const functions = useMemo(() => firebaseApp ? getFunctions(firebaseApp, 'us-central1') : null, [firebaseApp]);
     const { user, isLoading: isUserLoading } = useUser();
     const { toast } = useToast();
 
@@ -302,6 +303,7 @@ function DirectoryPageContents() {
 
         try {
             if (isManualMember) {
+                // Direct Firestore deletion for manual members (handled by security rules)
                 const docRef = doc(firestore, 'manualMembers', userToDelete.id);
                 await deleteDoc(docRef);
                 toast({
@@ -310,7 +312,7 @@ function DirectoryPageContents() {
                     variant: "destructive"
                 });
             } else {
-                // Call Cloud Function for login users
+                // Call Cloud Function for login users to handle Auth + multiple collections
                 const deleteUserFunction = httpsCallable(functions, 'deleteUser');
                 const result = await deleteUserFunction({ uid: userToDelete.id });
                 
@@ -326,6 +328,7 @@ function DirectoryPageContents() {
                 });
             }
 
+            // UI Cleanup
             if (selectedHousehold) {
                 setSelectedHousehold(prev => prev ? prev.filter(r => r.id !== userToDelete.id) : null);
             }
@@ -333,12 +336,14 @@ function DirectoryPageContents() {
 
         } catch (error: any) {
             console.error("Deletion error details:", error);
+            
             let message = "An unexpected error occurred. Please try again.";
             
-            if (error.code === 'functions/permission-denied') {
-                message = "Permission Denied: You must be an administrator.";
-            } else if (error.code === 'functions/internal') {
-                message = "The backend server encountered an error. The logs have been updated.";
+            // Map specific Firebase/Backend errors to user-friendly messages
+            if (error.code === 'permission-denied' || error.code === 'functions/permission-denied') {
+                message = "Permission Denied: You must be an administrator to perform this action.";
+            } else if (error.code === 'internal' || error.code === 'functions/internal') {
+                message = "The backend service encountered an internal error. Please contact support.";
             } else if (error.message) {
                 message = error.message;
             }
