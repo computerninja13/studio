@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useState, useMemo, useEffect } from 'react';
@@ -310,9 +309,11 @@ function DirectoryPageContents() {
                     variant: "destructive"
                 });
             } else {
+                console.log("[Directory] Initiating backend removal for UID:", userToDelete.id);
                 const deleteUserFunction = httpsCallable(functions, 'deleteUser', { timeout: 30000 });
                 const result = await deleteUserFunction({ uid: userToDelete.id });
                 
+                console.log("[Directory] Backend response:", result.data);
                 const responseData = result.data as { success: boolean, message: string, authDeleted: boolean };
                 
                 if (responseData.success) {
@@ -331,7 +332,7 @@ function DirectoryPageContents() {
             setUserToDelete(null);
 
         } catch (error: any) {
-            console.error("Error deleting resident:", error);
+            console.error("[Directory] Deletion error detail:", error);
             toast({
                 title: "Deletion Failed",
                 description: error.message || "An unexpected error occurred during removal.",

@@ -1,4 +1,3 @@
-
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.deleteUser = void 0;
@@ -26,7 +25,7 @@ exports.deleteUser = (0, https_1.onCall)({ region: "us-central1", cors: true }, 
         const callerDoc = await db.collection("users").doc(callerUid).get();
         if (!callerDoc.exists) {
             logger.error(`[deleteUser] Caller profile document not found for UID: ${callerUid}`);
-            throw new https_1.HttpsError("permission-denied", "Administrator profile not found.");
+            throw new https_1.HttpsError("permission-denied", "Administrator profile not found in database.");
         }
         const callerData = callerDoc.data();
         logger.info(`[deleteUser] Caller role retrieved: ${callerData === null || callerData === void 0 ? void 0 : callerData.role}`);
