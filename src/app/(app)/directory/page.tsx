@@ -334,7 +334,7 @@ function DirectoryPageContents() {
             console.error("Error deleting resident:", error);
             toast({
                 title: "Deletion Failed",
-                description: error.message || "An unexpected error occurred.",
+                description: error.message || "An unexpected error occurred during removal.",
                 variant: "destructive"
             });
         } finally {
