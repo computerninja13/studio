@@ -1,4 +1,3 @@
-
 "use client";
 
 import Image from "next/image";
@@ -346,7 +345,7 @@ function AlertsPageContents() {
               </CardDescription>
             </CardHeader>
             <CardContent className="flex-1 space-y-4">
-              <p className="text-sm text-muted-foreground whitespace-pre-wrap">
+              <p className="text-sm text-muted-foreground">
                 {alert.description}
               </p>
             </CardContent>

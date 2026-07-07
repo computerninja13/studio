@@ -1,4 +1,3 @@
-
 "use client";
 
 import Image from "next/image";
@@ -119,7 +118,7 @@ export default function EventDetailPage() {
           <div className="grid md:grid-cols-5 gap-8">
             <div className="md:col-span-3">
               <CardTitle className="font-headline text-3xl mb-4">{event.title}</CardTitle>
-              <p className="text-muted-foreground text-lg mb-6 whitespace-pre-wrap">{event.description}</p>
+              <p className="text-muted-foreground text-lg mb-6">{event.description}</p>
               
               <div className="space-y-4 rounded-lg bg-muted/50 p-4">
                   <h3 className="font-semibold text-lg">Event Details</h3>

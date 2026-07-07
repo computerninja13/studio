@@ -180,7 +180,7 @@ function DirectoryPageContents() {
     const [selectedImage, setSelectedImage] = useState<string | null>(null);
     
     const { firestore, firebaseApp } = useFirebase();
-    const functions = useMemo(() => firebaseApp ? getFunctions(firebaseApp, 'us-central1') : null, [firebaseApp]);
+    const functions = firebaseApp ? getFunctions(firebaseApp) : null;
     const { user, isLoading: isUserLoading } = useUser();
     const { toast } = useToast();
 
@@ -294,17 +294,13 @@ function DirectoryPageContents() {
     };
 
     const confirmDelete = async () => {
-        if (!userToDelete || !firestore || !functions) {
-          toast({ title: "Error", description: "System not ready. Please refresh.", variant: "destructive" });
-          return;
-        }
-        
+        if (!userToDelete || !firestore || !functions) return;
         setIsDeleting(true);
+
         const isManualMember = userToDelete.providerId === 'manual';
 
         try {
             if (isManualMember) {
-                // Direct Firestore deletion for manual members - this relies on Security Rules
                 const docRef = doc(firestore, 'manualMembers', userToDelete.id);
                 await deleteDoc(docRef);
                 toast({
@@ -313,44 +309,25 @@ function DirectoryPageContents() {
                     variant: "destructive"
                 });
             } else {
-                // Call Cloud Function for login users - targeting us-central1 explicitly
                 const deleteUserFunction = httpsCallable(functions, 'deleteUser');
-                const result = await deleteUserFunction({ uid: userToDelete.id });
-                
-                const responseData = result.data as any;
-                if (!responseData.success) {
-                    throw new Error(responseData.message || "Failed to remove resident.");
-                }
-
+                await deleteUserFunction({ uid: userToDelete.id });
                 toast({
                     title: "User Deleted",
-                    description: responseData.message || `${userToDelete.name} has been permanently removed.`,
+                    description: `${userToDelete.name} has been permanently removed.`,
                     variant: "destructive"
                 });
             }
 
-            // UI Cleanup
             if (selectedHousehold) {
                 setSelectedHousehold(prev => prev ? prev.filter(r => r.id !== userToDelete.id) : null);
             }
             setUserToDelete(null);
 
-        } catch (error: any) {
-            console.error("Deletion Error Context:", error);
-            
-            let message = "An unexpected error occurred.";
-            if (error.code === 'permission-denied' || error.code === 'functions/permission-denied') {
-                message = "Permission Denied: Admin access required or security rules blocking request.";
-            } else if (error.code === 'internal' || error.code === 'functions/internal') {
-                // We show the message from the backend if it exists
-                message = error.message || "Backend Error: The removal request failed on the server. Please try again.";
-            } else if (error.message) {
-                message = error.message;
-            }
-
+        } catch (error) {
+            console.error("Error deleting resident:", error);
             toast({
                 title: "Deletion Failed",
-                description: message,
+                description: "An unexpected error occurred. Please try again.",
                 variant: "destructive"
             });
         } finally {

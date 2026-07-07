@@ -1,4 +1,3 @@
-
 "use client"
 
 import Link from "next/link";
@@ -218,7 +217,7 @@ export default function AdminPage() {
     setLog([]);
     addDiagnosticLog("Starting push notification test...");
 
-    if (!isClientPushSupported) {
+    if (!isClientSupported) {
         addDiagnosticLog("Error: Push notifications are not supported in this browser.");
         setIsTestingPush(false);
         return;
@@ -562,9 +561,7 @@ export default function AdminPage() {
         
         if (type === 'alert') {
             subject = `Official Neighborhood Alert: ${data.title}`;
-            // Convert line breaks to HTML for email
-            const formattedDescription = data.description.replace(/\n/g, '<br/>');
-            html = `<h1>Important Neighborhood Alert</h1><p><strong>${data.title}</strong></p><p>${formattedDescription}</p><br/><a href="{{APP_BASE_URL}}/alerts">View alert details on the portal</a>`;
+            html = `<h1>Important Neighborhood Alert</h1><p><strong>${data.title}</strong></p><p>${data.description}</p><br/><a href="{{APP_BASE_URL}}/alerts">View alert details on the portal</a>`;
         } else {
             subject = type === 'newsletter' ? `New Newsletter: ${data.name}` : `New Event: ${data.title}`;
             html = `<h1>A new ${type} is available!</h1><p><a href="{{APP_BASE_URL}}/${type}s/${data.id}">Click here to view details.</a></p>`;
@@ -612,29 +609,27 @@ export default function AdminPage() {
                 <DialogTitle>Preview Official Alert</DialogTitle>
                 <DialogDescription>Review details before publishing to the neighborhood.</DialogDescription>
             </DialogHeader>
-            <ScrollArea className="max-h-[70vh] pr-4">
-                {previewingAlert && (
-                    <div className="space-y-4 py-4">
-                        {previewingAlert.image && (
-                            <div className="relative aspect-video w-full rounded-md overflow-hidden bg-muted">
-                                <Image src={previewingAlert.image} alt={previewingAlert.title} fill className="object-cover" />
-                            </div>
-                        )}
-                        <div>
-                            <h3 className="text-xl font-bold font-headline">{previewingAlert.title}</h3>
-                            <Badge variant="secondary" className="mt-1">{previewingAlert.category}</Badge>
+            {previewingAlert && (
+                <div className="space-y-4 py-4">
+                    {previewingAlert.image && (
+                        <div className="relative aspect-video w-full rounded-md overflow-hidden bg-muted">
+                            <Image src={previewingAlert.image} alt={previewingAlert.title} fill className="object-cover" />
                         </div>
-                        <div className="text-xs text-muted-foreground space-y-1">
-                            <p><strong>Date:</strong> {previewingAlert.timestamp ? format(previewingAlert.timestamp.toDate(), 'PPpp') : 'N/A'}</p>
-                        </div>
-                        <Separator />
-                        <div className="whitespace-pre-wrap text-sm leading-relaxed">
-                            {previewingAlert.description}
-                        </div>
+                    )}
+                    <div>
+                        <h3 className="text-xl font-bold font-headline">{previewingAlert.title}</h3>
+                        <Badge variant="secondary" className="mt-1">{previewingAlert.category}</Badge>
                     </div>
-                )}
-            </ScrollArea>
-            <DialogFooter className="flex-row justify-end space-x-2 pt-4">
+                    <div className="text-xs text-muted-foreground space-y-1">
+                        <p><strong>Date:</strong> {previewingAlert.timestamp ? format(previewingAlert.timestamp.toDate(), 'PPpp') : 'N/A'}</p>
+                    </div>
+                    <Separator />
+                    <div className="max-h-48 overflow-y-auto text-sm leading-relaxed">
+                        {previewingAlert.description}
+                    </div>
+                </div>
+            )}
+            <DialogFooter className="flex-row justify-end space-x-2">
                 <Button variant="outline" onClick={() => { handleDenyAlert(previewingAlert!.id); setPreviewingAlert(null); }}>Discard Draft</Button>
                 <Button onClick={() => { handleApproveAlert(previewingAlert!.id); setPreviewingAlert(null); }}>Publish & Send</Button>
             </DialogFooter>
