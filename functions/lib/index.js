@@ -6,7 +6,11 @@ const firestore_1 = require("firebase-functions/v2/firestore");
 const https_1 = require("firebase-functions/v2/https");
 const logger = require("firebase-functions/logger");
 const admin = require("firebase-admin");
-admin.initializeApp();
+
+if (admin.apps.length === 0) {
+    admin.initializeApp();
+}
+
 const db = admin.firestore();
 const messaging = admin.messaging();
 
@@ -14,7 +18,8 @@ const isUserAdmin = async (uid) => {
     if (!uid) return false;
     try {
         const userDoc = await db.collection('users').doc(uid).get();
-        return userDoc.exists && userDoc.data()?.role === 'admin';
+        const data = userDoc.data();
+        return userDoc.exists && data?.role === 'admin';
     }
     catch (error) {
         logger.error(`Error checking admin status for UID: ${uid}`, error);
@@ -23,8 +28,12 @@ const isUserAdmin = async (uid) => {
 };
 
 exports.deleteUser = (0, https_1.onCall)({ cors: true }, async (request) => {
-    if (!request.auth || !(await isUserAdmin(request.auth.uid))) {
-        throw new https_1.HttpsError('permission-denied', 'You must be an admin to perform this action.');
+    if (!request.auth) {
+        throw new https_1.HttpsError('unauthenticated', 'The function must be called while authenticated.');
+    }
+    const isAdmin = await isUserAdmin(request.auth.uid);
+    if (!isAdmin) {
+        throw new https_1.HttpsError('permission-denied', 'Only administrators can delete residents.');
     }
     const uidToDelete = request.data.uid;
     if (!uidToDelete || typeof uidToDelete !== 'string') {
@@ -34,14 +43,15 @@ exports.deleteUser = (0, https_1.onCall)({ cors: true }, async (request) => {
         logger.log(`Admin ${request.auth.uid} is deleting resident: ${uidToDelete}`);
         try {
             await admin.auth().deleteUser(uidToDelete);
-            logger.log(`Deleted auth record for: ${uidToDelete}`);
+            logger.log(`Successfully deleted auth record for: ${uidToDelete}`);
         }
         catch (authError) {
             if (authError.code === 'auth/user-not-found') {
-                logger.log(`Auth user ${uidToDelete} not found, proceeding.`);
+                logger.log(`Auth user ${uidToDelete} not found. Proceeding to database cleanup.`);
             }
             else {
-                logger.error(`Auth deletion error for ${uidToDelete}:`, authError);
+                logger.error(`Unexpected error deleting auth user ${uidToDelete}:`, authError);
+                throw new https_1.HttpsError('internal', `Failed to delete authentication record: ${authError.message}`);
             }
         }
         const batch = db.batch();
@@ -49,12 +59,12 @@ exports.deleteUser = (0, https_1.onCall)({ cors: true }, async (request) => {
         batch.delete(db.collection('boardMembers').doc(uidToDelete));
         batch.delete(db.collection('manualMembers').doc(uidToDelete));
         await batch.commit();
-        logger.log(`Successfully removed resident ${uidToDelete} from Firestore.`);
-        return { success: true, message: `Resident ${uidToDelete} removed.` };
+        logger.log(`Successfully removed all database records for: ${uidToDelete}`);
+        return { success: true, message: `Resident ${uidToDelete} has been fully removed.` };
     }
     catch (error) {
-        logger.error(`Failed to delete user ${uidToDelete}:`, error);
-        throw new https_1.HttpsError('internal', error.message || 'An internal error occurred.');
+        logger.error(`Critical failure in deleteUser for ${uidToDelete}:`, error);
+        throw new https_1.HttpsError('internal', error.message || 'An internal error occurred during deletion.');
     }
 });
 

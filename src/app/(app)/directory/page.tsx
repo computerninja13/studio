@@ -310,11 +310,13 @@ function DirectoryPageContents() {
                     variant: "destructive"
                 });
             } else {
+                // Call Cloud Function for login users
                 const deleteUserFunction = httpsCallable(functions, 'deleteUser');
                 const result = await deleteUserFunction({ uid: userToDelete.id });
                 
-                if (!(result.data as any).success) {
-                    throw new Error((result.data as any).message || "The deletion function returned an error.");
+                const responseData = result.data as any;
+                if (!responseData.success) {
+                    throw new Error(responseData.message || "The deletion function returned an error.");
                 }
 
                 toast({
@@ -330,10 +332,20 @@ function DirectoryPageContents() {
             setUserToDelete(null);
 
         } catch (error: any) {
-            console.error("Error deleting resident:", error);
+            console.error("Deletion error details:", error);
+            let message = "An unexpected error occurred. Please try again.";
+            
+            if (error.code === 'functions/permission-denied') {
+                message = "Permission Denied: You must be an administrator.";
+            } else if (error.code === 'functions/internal') {
+                message = "The backend server encountered an error. The logs have been updated.";
+            } else if (error.message) {
+                message = error.message;
+            }
+
             toast({
                 title: "Deletion Failed",
-                description: error.message || "An unexpected error occurred. Please try again.",
+                description: message,
                 variant: "destructive"
             });
         } finally {
