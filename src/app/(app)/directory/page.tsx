@@ -302,7 +302,6 @@ function DirectoryPageContents() {
 
         try {
             // 1. Perform Firestore Deletion on the Client
-            // This ensures the resident disappears from the UI immediately
             const batch = writeBatch(firestore);
             
             if (isManualMember) {
@@ -330,7 +329,6 @@ function DirectoryPageContents() {
                             description: responseData.message,
                         });
                     } else {
-                        // The user is already gone from directory, so this is just a status update
                         console.warn("[Directory] Backend reported failure during Auth cleanup:", responseData.message);
                         toast({
                             title: "Resident Removed",
@@ -338,11 +336,10 @@ function DirectoryPageContents() {
                         });
                     }
                 } catch (backendError: any) {
-                    // Backend call itself failed (CORS, 500, etc.)
-                    console.error("[Directory] Backend connection error during Auth cleanup:", backendError);
+                    console.error("[Directory] Backend call failed:", backendError.code, backendError.message);
                     toast({
                         title: "Resident Removed",
-                        description: "The directory record was removed. The login account remains active due to a backend connection issue.",
+                        description: `The directory record was removed. The login account persists (${backendError.code || 'connection issue'}).`,
                     });
                 }
             } else {
