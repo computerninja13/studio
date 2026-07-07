@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useState, useMemo, useEffect } from 'react';
@@ -181,7 +180,6 @@ function DirectoryPageContents() {
     const [selectedImage, setSelectedImage] = useState<string | null>(null);
     
     const { firestore, firebaseApp } = useFirebase();
-    // Use the explicit region to ensure the function call is routed correctly
     const functions = useMemo(() => firebaseApp ? getFunctions(firebaseApp, 'us-central1') : null, [firebaseApp]);
     const { user, isLoading: isUserLoading } = useUser();
     const { toast } = useToast();
@@ -296,14 +294,17 @@ function DirectoryPageContents() {
     };
 
     const confirmDelete = async () => {
-        if (!userToDelete || !firestore || !functions) return;
+        if (!userToDelete || !firestore || !functions) {
+          toast({ title: "Error", description: "System not ready. Please refresh.", variant: "destructive" });
+          return;
+        }
         
         setIsDeleting(true);
         const isManualMember = userToDelete.providerId === 'manual';
 
         try {
             if (isManualMember) {
-                // Direct Firestore deletion for manual members (handled by security rules)
+                // Direct Firestore deletion for manual members
                 const docRef = doc(firestore, 'manualMembers', userToDelete.id);
                 await deleteDoc(docRef);
                 toast({
@@ -312,18 +313,18 @@ function DirectoryPageContents() {
                     variant: "destructive"
                 });
             } else {
-                // Call Cloud Function for login users to handle Auth + multiple collections
+                // Call Cloud Function for login users
                 const deleteUserFunction = httpsCallable(functions, 'deleteUser');
                 const result = await deleteUserFunction({ uid: userToDelete.id });
                 
                 const responseData = result.data as any;
                 if (!responseData.success) {
-                    throw new Error(responseData.message || "The deletion function returned an error.");
+                    throw new Error(responseData.message || "Failed to remove resident.");
                 }
 
                 toast({
                     title: "User Deleted",
-                    description: `${userToDelete.name} and their login account have been permanently deleted.`,
+                    description: `${userToDelete.name} has been permanently removed.`,
                     variant: "destructive"
                 });
             }
@@ -335,15 +336,11 @@ function DirectoryPageContents() {
             setUserToDelete(null);
 
         } catch (error: any) {
-            console.error("Deletion error details:", error);
+            console.error("Deletion error:", error);
             
-            let message = "An unexpected error occurred. Please try again.";
-            
-            // Map specific Firebase/Backend errors to user-friendly messages
+            let message = "An unexpected error occurred.";
             if (error.code === 'permission-denied' || error.code === 'functions/permission-denied') {
-                message = "Permission Denied: You must be an administrator to perform this action.";
-            } else if (error.code === 'internal' || error.code === 'functions/internal') {
-                message = "The backend service encountered an internal error. Please contact support.";
+                message = "Permission Denied: Admin access required.";
             } else if (error.message) {
                 message = error.message;
             }
@@ -493,7 +490,7 @@ function DirectoryPageContents() {
                     <AlertDialogHeader>
                         <AlertDialogTitle>Are you sure?</AlertDialogTitle>
                         <AlertDialogDescription>
-                            This will permanently delete the resident <span className="font-bold">{userToDelete?.name}</span>. This action cannot be undone and will also remove their login access.
+                            This will permanently delete the resident <span className="font-bold">{userToDelete?.name}</span>. This action cannot be undone.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
