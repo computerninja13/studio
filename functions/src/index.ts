@@ -3,11 +3,14 @@ import { onDocumentUpdated } from "firebase-functions/v2/firestore";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import * as logger from "firebase-functions/logger";
 import * as admin from "firebase-admin";
+import { Resend } from 'resend';
 
 admin.initializeApp();
 
 const db = admin.firestore();
 const messaging = admin.messaging();
+const resend = new Resend(process.env.RESEND_API_KEY);
+const fromEmail = process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev';
 
 /**
  * Helper function to check if a user is an admin.
@@ -22,6 +25,49 @@ const isUserAdmin = async (uid: string | undefined): Promise<boolean> => {
         return false;
     }
 };
+
+/**
+ * Securely deletes a user from both Firebase Auth and Firestore.
+ * Requires Admin privileges.
+ */
+export const deleteUser = onCall({ cors: true }, async (request) => {
+    if (!request.auth || !(await isUserAdmin(request.auth.uid))) {
+        throw new HttpsError('permission-denied', 'You must be an admin to perform this action.');
+    }
+
+    const uidToDelete = request.data.uid;
+    if (!uidToDelete || typeof uidToDelete !== 'string') {
+        throw new HttpsError('invalid-argument', 'The function must be called with a "uid" string.');
+    }
+
+    try {
+        logger.log(`Admin ${request.auth.uid} is deleting resident: ${uidToDelete}`);
+
+        // 1. Delete from Firebase Authentication
+        try {
+            await admin.auth().deleteUser(uidToDelete);
+            logger.log(`Deleted auth record for: ${uidToDelete}`);
+        } catch (authError: any) {
+            if (authError.code === 'auth/user-not-found') {
+                logger.log(`Auth user ${uidToDelete} not found, skipping auth deletion.`);
+            } else {
+                throw authError;
+            }
+        }
+        
+        // 2. Delete from 'users' collection
+        await db.collection('users').doc(uidToDelete).delete();
+        
+        // 3. Cleanup 'boardMembers' just in case
+        await db.collection('boardMembers').doc(uidToDelete).delete();
+
+        logger.log(`Successfully removed resident ${uidToDelete} from Auth and Firestore.`);
+        return { success: true, message: `Resident ${uidToDelete} fully removed.` };
+    } catch (error: any) {
+        logger.error(`Failed to delete user ${uidToDelete}:`, error);
+        throw new HttpsError('internal', error.message || 'An internal error occurred during deletion.');
+    }
+});
 
 /**
  * Diagnostic tool to send a test push notification.
@@ -88,49 +134,10 @@ export const sendAlertNotification = onDocumentUpdated("alerts/{alertId}", async
             };
             
             try {
-                const response = await messaging.sendEachForMulticast(message);
-                if (response.failureCount > 0) {
-                    // Logic to remove stale tokens could go here
-                }
+                await messaging.sendEachForMulticast(message);
             } catch (error) {
                 logger.error("Error sending push multicast:", error);
             }
         }
-    }
-});
-
-/**
- * Securely deletes a user from both Firebase Auth and Firestore.
- * Requires Admin privileges.
- */
-export const deleteUser = onCall({ cors: true }, async (request) => {
-    if (!request.auth || !(await isUserAdmin(request.auth.uid))) {
-        throw new HttpsError('permission-denied', 'You must be an admin to perform this action.');
-    }
-
-    const uidToDelete = request.data.uid;
-    if (!uidToDelete || typeof uidToDelete !== 'string') {
-        throw new HttpsError('invalid-argument', 'The function must be called with a "uid" string.');
-    }
-
-    try {
-        // 1. Delete from Firebase Authentication
-        try {
-            await admin.auth().deleteUser(uidToDelete);
-            logger.log(`Deleted auth record for: ${uidToDelete}`);
-        } catch (authError: any) {
-            if (authError.code !== 'auth/user-not-found') throw authError;
-        }
-        
-        // 2. Delete from 'users' collection
-        await db.collection('users').doc(uidToDelete).delete();
-        
-        // 3. Cleanup 'boardMembers' just in case
-        await db.collection('boardMembers').doc(uidToDelete).delete();
-
-        return { success: true, message: `Resident ${uidToDelete} fully removed.` };
-    } catch (error: any) {
-        logger.error(`Failed to delete user ${uidToDelete}:`, error);
-        throw new HttpsError('internal', error.message || 'An internal error occurred during deletion.');
     }
 });
