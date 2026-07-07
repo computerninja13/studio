@@ -339,7 +339,7 @@ function DirectoryPageContents() {
                     console.error("[Directory] Backend call failed:", backendError.code, backendError.message);
                     toast({
                         title: "Resident Removed",
-                        description: `The directory record was removed. The login account persists (${backendError.code || 'connection issue'}).`,
+                        description: `The directory record was removed. The login account remains active due to a backend connection issue.`,
                     });
                 }
             } else {
