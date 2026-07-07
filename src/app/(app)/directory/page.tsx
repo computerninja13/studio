@@ -313,7 +313,7 @@ function DirectoryPageContents() {
                     variant: "destructive"
                 });
             } else {
-                // Call Cloud Function for login users
+                // Call Cloud Function for login users - targeting us-central1 explicitly
                 const deleteUserFunction = httpsCallable(functions, 'deleteUser');
                 const result = await deleteUserFunction({ uid: userToDelete.id });
                 
@@ -336,11 +336,13 @@ function DirectoryPageContents() {
             setUserToDelete(null);
 
         } catch (error: any) {
-            console.error("Deletion error:", error);
+            console.error("Deletion full error object:", error);
             
             let message = "An unexpected error occurred.";
             if (error.code === 'permission-denied' || error.code === 'functions/permission-denied') {
                 message = "Permission Denied: Admin access required.";
+            } else if (error.code === 'internal' || error.code === 'functions/internal') {
+                message = "Backend Error: The removal request failed on the server. Please try again.";
             } else if (error.message) {
                 message = error.message;
             }

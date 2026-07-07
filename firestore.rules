@@ -8,15 +8,17 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Optimized check for admin role
+    // Simplified admin check to prevent internal timeouts or recursion issues
     function isAdmin() {
       return isAuthenticated() && 
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
     // Check for approved status
     function isApproved() {
       return isAuthenticated() && 
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.approved == true;
     }
 

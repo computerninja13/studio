@@ -12,27 +12,29 @@ if (admin.apps.length === 0) {
 const db = admin.firestore();
 const messaging = admin.messaging();
 
-exports.deleteUser = (0, https_1.onCall)({ cors: true }, async (request) => {
+exports.deleteUser = (0, https_1.onCall)({ region: "us-central1", cors: true }, async (request) => {
     if (!request.auth) {
         throw new https_1.HttpsError("unauthenticated", "The function must be called while authenticated.");
     }
-    const callerDoc = await db.collection("users").doc(request.auth.uid).get();
-    if (!callerDoc.exists || callerDoc.data()?.role !== "admin") {
-        throw new https_1.HttpsError("permission-denied", "Only administrators can delete residents.");
-    }
+    const callerUid = request.auth.uid;
     const uidToDelete = request.data.uid;
-    if (!uidToDelete || typeof uidToDelete !== "string") {
-        throw new https_1.HttpsError("invalid-argument", 'The function must be called with a "uid" string.');
-    }
+    logger.log(`Admin ${callerUid} requested deletion of resident: ${uidToDelete}`);
     try {
-        logger.log(`Admin ${request.auth.uid} is deleting resident: ${uidToDelete}`);
+        const callerDoc = await db.collection("users").doc(callerUid).get();
+        if (!callerDoc.exists || callerDoc.data()?.role !== "admin") {
+            logger.warn(`Unauthorized attempt to delete user by: ${callerUid}`);
+            throw new https_1.HttpsError("permission-denied", "Only administrators can delete residents.");
+        }
+        if (!uidToDelete || typeof uidToDelete !== "string") {
+            throw new https_1.HttpsError("invalid-argument", 'A valid "uid" string must be provided.');
+        }
         try {
             await admin.auth().deleteUser(uidToDelete);
             logger.log(`Deleted auth record for: ${uidToDelete}`);
         }
         catch (authError) {
             if (authError.code === "auth/user-not-found") {
-                logger.log(`Auth record for ${uidToDelete} not found. Proceeding with database cleanup.`);
+                logger.log(`Auth record for ${uidToDelete} not found. Skipping auth deletion.`);
             }
             else {
                 logger.error(`Error deleting auth user ${uidToDelete}:`, authError);
@@ -43,16 +45,18 @@ exports.deleteUser = (0, https_1.onCall)({ cors: true }, async (request) => {
         batch.delete(db.collection("boardMembers").doc(uidToDelete));
         batch.delete(db.collection("manualMembers").doc(uidToDelete));
         await batch.commit();
-        logger.log(`Successfully removed all database records for: ${uidToDelete}`);
-        return { success: true, message: `Resident ${uidToDelete} has been fully removed.` };
+        logger.log(`Database records for ${uidToDelete} successfully removed.`);
+        return { success: true, message: `Resident ${uidToDelete} has been removed.` };
     }
     catch (error) {
         logger.error(`Critical failure in deleteUser for ${uidToDelete}:`, error);
+        if (error instanceof https_1.HttpsError)
+            throw error;
         throw new https_1.HttpsError("internal", error.message || "An internal error occurred during deletion.");
     }
 });
 
-exports.sendTestPush = (0, https_1.onCall)({ cors: true }, async (request) => {
+exports.sendTestPush = (0, https_1.onCall)({ region: "us-central1", cors: true }, async (request) => {
     const token = request.data.token;
     if (!token) {
         throw new https_1.HttpsError("invalid-argument", "The function must be called with a 'token' argument.");
