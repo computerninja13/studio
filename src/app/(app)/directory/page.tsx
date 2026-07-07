@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState, useMemo, useEffect } from 'react';
@@ -180,7 +181,7 @@ function DirectoryPageContents() {
     const [selectedImage, setSelectedImage] = useState<string | null>(null);
     
     const { firestore, firebaseApp } = useFirebase();
-    const functions = firebaseApp ? getFunctions(firebaseApp) : null;
+    const functions = firebaseApp ? getFunctions(firebaseApp, 'us-central1') : null;
     const { user, isLoading: isUserLoading } = useUser();
     const { toast } = useToast();
 

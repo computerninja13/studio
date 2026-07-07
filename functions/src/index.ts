@@ -1,3 +1,4 @@
+
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { onDocumentUpdated } from "firebase-functions/v2/firestore";
 import * as logger from "firebase-functions/logger";
@@ -51,6 +52,8 @@ export const deleteUser = onCall({ region: "us-central1", cors: true }, async (r
         logger.info(`Auth record for ${uidToDelete} not found. Proceeding with database cleanup.`);
       } else {
         logger.error(`Error deleting auth user ${uidToDelete}:`, authError);
+        // If it's a permission issue or something else, we still want to try to cleanup DB
+        // but it's helpful to know.
       }
     }
 
