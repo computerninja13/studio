@@ -302,7 +302,6 @@ function DirectoryPageContents() {
 
         try {
             // 1. Perform Firestore Deletion on the Client
-            // Since the user is an admin, they have permission to do this via security rules.
             const batch = writeBatch(firestore);
             
             if (isManualMember) {
@@ -316,7 +315,6 @@ function DirectoryPageContents() {
             console.log("[Directory] Directory documents removed successfully on client.");
 
             // 2. Attempt Authentication Cleanup via Backend (if not manual)
-            // We treat this as non-blocking for the UI since the record is already gone from Firestore.
             if (!isManualMember) {
                 console.log("[Directory] Attempting backend Auth cleanup for UID:", userToDelete.id);
                 try {

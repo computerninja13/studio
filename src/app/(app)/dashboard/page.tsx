@@ -35,6 +35,7 @@ import { useMemo } from 'react';
 import { useCollection, useFirebase, useMemoFirebase } from '@/firebase';
 import { collection, query, where, orderBy, limit, Timestamp } from 'firebase/firestore';
 import type { User } from '@/context/user-context';
+import { format } from "date-fns";
 
 function DashboardSkeleton() {
     return (
@@ -99,7 +100,7 @@ function FullDashboardView({ stats, recentAlerts }: { stats: { residents: number
                   <CardContent>
                   <div className="text-2xl font-bold">{stats.residents} Households</div>
                   <p className="text-xs text-muted-foreground">
-                      Currently in the directory
+                      Verified residents in the directory
                   </p>
                   </CardContent>
               </Card>
@@ -115,7 +116,7 @@ function FullDashboardView({ stats, recentAlerts }: { stats: { residents: number
                   <CardContent>
                   <div className="text-2xl font-bold">{stats.events} Events</div>
                   <p className="text-xs text-muted-foreground">
-                      Scheduled for this summer
+                      Scheduled neighborhood events
                   </p>
                   </CardContent>
               </Card>
@@ -129,7 +130,7 @@ function FullDashboardView({ stats, recentAlerts }: { stats: { residents: number
                   <CardContent>
                   <div className="text-2xl font-bold">{stats.newsletters} Published</div>
                   <p className="text-xs text-muted-foreground">
-                      Catch up on the latest news
+                      Recent neighborhood updates
                   </p>
                   </CardContent>
               </Card>
@@ -143,7 +144,7 @@ function FullDashboardView({ stats, recentAlerts }: { stats: { residents: number
                   <CardContent>
                   <div className="text-2xl font-bold">{stats.alerts} Alerts</div>
                   <p className="text-xs text-muted-foreground">
-                      Currently active in the neighborhood
+                      Current neighborhood alerts
                   </p>
                   </CardContent>
               </Card>
@@ -194,7 +195,7 @@ function FullDashboardView({ stats, recentAlerts }: { stats: { residents: number
                       ))
                     ) : (
                         <TableRow>
-                            <TableCell colSpan={3} className="h-24 text-center">
+                            <TableCell colSpan={3} className="h-24 text-center text-muted-foreground">
                                 {"No recent alerts."}
                             </TableCell>
                         </TableRow>
@@ -212,6 +213,7 @@ function FullDashboardView({ stats, recentAlerts }: { stats: { residents: number
 function DashboardContents() {
     const { firestore } = useFirebase();
     const { user, isLoading: isUserLoadingHook } = useUser();
+    const today = format(new Date(), 'yyyy-MM-dd');
 
     const residentsQuery = useMemoFirebase(() => 
         firestore ? query(collection(firestore, 'users'), where('approved', '==', true)) : null, 
@@ -219,11 +221,11 @@ function DashboardContents() {
     );
     const { data: approvedUsers, isLoading: usersLoading } = useCollection<User>(residentsQuery);
 
-    const eventsQuery = useMemoFirebase(() => 
-        firestore ? collection(firestore, 'events') : null, 
-        [firestore]
+    const upcomingEventsQuery = useMemoFirebase(() => 
+        firestore ? query(collection(firestore, 'events'), where('date', '>=', today)) : null, 
+        [firestore, today]
     );
-    const { data: events, isLoading: eventsLoading } = useCollection(eventsQuery);
+    const { data: events, isLoading: eventsLoading } = useCollection(upcomingEventsQuery);
 
     const newslettersQuery = useMemoFirebase(() => 
         firestore ? collection(firestore, 'newsletters') : null, 
@@ -287,5 +289,3 @@ export default function Dashboard() {
         </>
     );
 }
-
-    
